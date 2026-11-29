@@ -94,6 +94,33 @@ public class TourConnectServiceImpl implements TourConnectService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public boolean isConnected(Long companyId) {
+
+        if (companyId == null) {
+            throw new RuntimeException("Company ID is required");
+        }
+
+        return repository.findByCompanyId(companyId)
+                .map(entity -> entity.getCompanyTourId() != null)
+                .orElse(false);
+    }
+
+    @Override
+    public void disconnect(Long companyId) {
+
+        if (companyId == null) {
+            throw new RuntimeException("Company ID is required");
+        }
+
+        TourConnectEntity entity = repository.findByCompanyId(companyId)
+                .orElseThrow(() ->
+                        new RuntimeException("Tour connection not found"));
+
+        repository.delete(entity);
+    }
+
+    @Override
     public TourConnectResponseDto update(
             Long id,
             TourConnectRequestDto dto) {
