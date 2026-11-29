@@ -12,6 +12,8 @@ import { useEffect, useMemo, useState } from "react";
 import TourLogin from "../component/tourloginmodal";
 import TourList, { Tour } from "../component/tourlist";
 import FormSubmissionList from "../component/FormSubmissionList";
+import tourConnectService from "@/app/apiservice/tourconnectservice";
+import Swal from "sweetalert2";
 
 const STATUSES = ["ALL", "RUNNING", "COMPLETED", "FAILED"];
 const MSG_FILTERS = ["ALL", "PENDING", "SENT", "DELIVERED", "READ", "FAILED"];
@@ -40,38 +42,59 @@ export default function CampaignsPage() {
     const [showTourList, setShowTourList] = useState(false);
     const [selectedTour, setSelectedTour] = useState<Tour | null>(null);
     const [showTmsLogin, setShowTmsLogin] = useState(false);
-    const [tmsEmail, setTmsEmail] = useState("");
-    const [tmsPassword, setTmsPassword] = useState("");
-    const [tmsLoading, setTmsLoading] = useState(false);
-    const [tmsError, setTmsError] = useState("");
-
     const [showFormSubmissions, setShowFormSubmissions] = useState(false);
     const [tmsConnected, setTmsConnected] = useState(false);
+    const [checkingTms, setCheckingTms] = useState(true);
+    const [disconnectingTms, setDisconnectingTms] = useState(false);
+
+    // WhatsApp company ID is used only to identify the database connection row.
+    const getCompanyId = (): number | null => {
+        const storedCompanyId = sessionStorage.getItem("companyId");
+        if (!storedCompanyId) return null;
+
+        const id = Number(storedCompanyId);
+        return Number.isInteger(id) && id > 0 ? id : null;
+    };
+
+    // The database, not sessionStorage, is the source of truth for connection status.
+    const checkTmsConnection = async (): Promise<boolean> => {
+        const companyId = getCompanyId();
+
+        if (!companyId) {
+            setTmsConnected(false);
+            setCheckingTms(false);
+            return false;
+        }
+
+        setCheckingTms(true);
+        try {
+            const connected = await tourConnectService.isConnected(companyId);
+            setTmsConnected(connected);
+            return connected;
+        } catch (e) {
+            setTmsConnected(false);
+            setError(apiError(e));
+            return false;
+        } finally {
+            setCheckingTms(false);
+        }
+    };
 
     useEffect(() => {
-        const checkTmsConnection = () => {
-            const connected =
-                sessionStorage.getItem("tms_connected") === "true" &&
-                !!sessionStorage.getItem("tms_access_token");
+        void checkTmsConnection();
 
-            setTmsConnected(connected);
+        const handleFocus = () => {
+            void checkTmsConnection();
         };
 
-        checkTmsConnection();
-
-        window.addEventListener("focus", checkTmsConnection);
-
-        return () => {
-            window.removeEventListener("focus", checkTmsConnection);
-        };
+        window.addEventListener("focus", handleFocus);
+        return () => window.removeEventListener("focus", handleFocus);
+        // checkTmsConnection intentionally reads the current session company ID.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    const handleTmsClick = () => {
-        const connected =
-            sessionStorage.getItem("tms_connected") === "true" &&
-            !!sessionStorage.getItem("tms_access_token");
-
-        setTmsConnected(connected);
+    const handleTmsClick = async () => {
+        const connected = await checkTmsConnection();
 
         if (connected) {
             setShowTourList(true);
@@ -80,14 +103,53 @@ export default function CampaignsPage() {
         }
     };
 
-    const getCompanyId = (): number | null => {
-        const storedCompanyId = sessionStorage.getItem("companyId");
+    const handleTmsDisconnect = async () => {
+        const companyId = getCompanyId();
 
-        if (!storedCompanyId) return null;
+        if (!companyId) {
+            setError("Company ID not found. Please login again.");
+            return;
+        }
 
-        const id = Number(storedCompanyId);
+        const confirmation = await Swal.fire({
+            title: "Disconnect TMS?",
+            text: "This will remove the TMS connection for this WhatsApp company.",
+            icon: "warning",
+            showCancelButton: true,
+            confirmButtonText: "Yes, disconnect",
+            cancelButtonText: "Cancel",
+            confirmButtonColor: "#dc2626",
+        });
 
-        return Number.isInteger(id) && id > 0 ? id : null;
+        if (!confirmation.isConfirmed) return;
+
+        setDisconnectingTms(true);
+        setError("");
+
+        try {
+            await tourConnectService.disconnect(companyId);
+
+            setTmsConnected(false);
+            setShowTourList(false);
+            setShowFormSubmissions(false);
+            setSelectedTour(null);
+
+            // Remove legacy flags only. The DB row is the connection authority.
+            sessionStorage.removeItem("tms_connected");
+            sessionStorage.removeItem("tms_access_token");
+            sessionStorage.removeItem("tms_login_response");
+
+            await Swal.fire({
+                title: "Disconnected",
+                text: "TMS has been disconnected successfully.",
+                icon: "success",
+                confirmButtonColor: "#064e45",
+            });
+        } catch (e) {
+            setError(apiError(e));
+        } finally {
+            setDisconnectingTms(false);
+        }
     };
 
     const loadList = async () => {
@@ -265,10 +327,32 @@ export default function CampaignsPage() {
                             type="button"
                             className="cmp-btn cmp-tms-btn"
                             onClick={handleTmsClick}
+                            disabled={checkingTms}
                         >
                             <i className="bi bi-link-45deg"></i>
-                            {tmsConnected ? "Select Tours" : "Connect TMS"}
+                            {checkingTms
+                                ? "Checking..."
+                                : tmsConnected
+                                    ? "Select Tours"
+                                    : "Connect TMS"}
                         </button>
+
+                        {tmsConnected && (
+                            <button
+                                type="button"
+                                className="cmp-btn"
+                                onClick={handleTmsDisconnect}
+                                disabled={disconnectingTms}
+                                style={{
+                                    background: "#dc2626",
+                                    color: "#fff",
+                                    borderColor: "#dc2626",
+                                }}
+                            >
+                                <i className="bi bi-unlink"></i>
+                                {disconnectingTms ? "Disconnecting..." : "Disconnect TMS"}
+                            </button>
+                        )}
                         <Link href="/campaign/create" className="cmp-btn">
                             + Create campaign
                         </Link>
@@ -586,15 +670,11 @@ export default function CampaignsPage() {
             </div>
             {showTmsLogin && (
                 <TourLogin
-                    onClose={() => {
+                    onClose={async () => {
                         setShowTmsLogin(false);
 
-                        const connected =
-                            sessionStorage.getItem("tms_connected") === "true" &&
-                            !!sessionStorage.getItem("tms_access_token");
-
-                        setTmsConnected(connected);
-
+                        // TourLogin must save the DB connection before invoking onClose.
+                        const connected = await checkTmsConnection();
                         if (connected) {
                             setShowTourList(true);
                         }

@@ -9,16 +9,14 @@ import templateService, {
 import { apiError } from "@/app/utils/apiError";
 
 interface Props {
-    /** The template whose buttons should trigger replies (template A). */
     template: TemplateResponse;
-    /** All templates of the company, used as reply choices. */
     templates: TemplateResponse[];
     onSaved?: () => void;
     onClose?: () => void;
 }
 
 interface QuickReplyButton {
-    index: number; // position inside the template: 0, 1, 2
+    index: number; 
     text: string;
 }
 

@@ -17,6 +17,8 @@ public interface TourConnectService {
     TourConnectResponseDto getByCompanyId(CompanyIdDto dto);
 
     TourConnectResponseDto update(Long id, TourConnectRequestDto dto);
+    boolean isConnected(Long companyId);
 
+    void disconnect(Long companyId);
     void delete(Long id);
 }

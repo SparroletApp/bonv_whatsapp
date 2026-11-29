@@ -60,6 +60,20 @@ const tourConnectService = {
         );
     },
 
+    isConnected: async (companyId: number): Promise<boolean> => {
+    return api.post<boolean>(
+        "/tour-connect/is-connected",
+        { companyId }
+    );
+},
+
+disconnect: async (companyId: number): Promise<string> => {
+    return api.post<string>(
+        "/tour-connect/disconnect",
+        { companyId }
+    );
+},
+
     delete: async ( 
         id: number
     ): Promise<string> => {

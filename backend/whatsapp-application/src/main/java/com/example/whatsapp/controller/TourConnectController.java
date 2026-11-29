@@ -38,6 +38,26 @@ public class TourConnectController {
         return ResponseEntity.ok(service.getAll());
     }
 
+    @PostMapping("/is-connected")
+    public ResponseEntity<Boolean> isConnected(
+            @RequestBody CompanyIdDto dto) {
+
+        return ResponseEntity.ok(
+                service.isConnected(dto.getCompanyId())
+        );
+    }
+
+    @PostMapping("/disconnect")
+    public ResponseEntity<String> disconnect(
+            @RequestBody CompanyIdDto dto) {
+
+        service.disconnect(dto.getCompanyId());
+
+        return ResponseEntity.ok(
+                "TMS disconnected successfully"
+        );
+    }
+
     @PostMapping("/get-by-id")
     public ResponseEntity<TourConnectResponseDto> getById(
             @RequestBody TourConnectRequestDto dto) {
