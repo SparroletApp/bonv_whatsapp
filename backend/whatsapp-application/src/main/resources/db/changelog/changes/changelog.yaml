@@ -261,3 +261,21 @@ databaseChangeLog:
             relativeToChangelogFile: true
 
 
+  - changeSet:
+      id: create_bot_flows
+      author: amrutha
+      changes:
+        - sqlFile:
+            path: sql/create_bot_flows.sql
+            relativeToChangelogFile: true
+
+  - changeSet:
+      id: create_bot_session
+      author: amrutha
+      changes:
+        - sqlFile:
+            path: sql/create_bot_session.sql
+            relativeToChangelogFile: true
+
+
+

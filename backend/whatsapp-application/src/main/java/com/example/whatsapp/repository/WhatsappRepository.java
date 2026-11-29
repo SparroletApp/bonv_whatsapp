@@ -19,7 +19,7 @@ public interface WhatsappRepository extends JpaRepository<WhatsappEntity, Long> 
     List<WhatsappEntity> findByStatusOrderByCreatedAtDesc(String status);
 
     List<WhatsappEntity> findAllByOrderByCreatedAtDesc();
-
+    Optional<WhatsappEntity> findFirstByWhatsappMessageId(String whatsappMessageId);
     Optional<WhatsappEntity> findByWhatsappMessageId(String whatsappMessageId);
 
     List<WhatsappEntity> findByCampaignIdOrderByIdAsc(Long campaignId);

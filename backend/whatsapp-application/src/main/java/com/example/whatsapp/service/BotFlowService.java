@@ -1,0 +1,281 @@
+package com.example.whatsapp.service;
+
+import com.example.whatsapp.dto.botdto.BotFlowRequestDto;
+import com.example.whatsapp.dto.botdto.BotFlowResponseDto;
+import com.example.whatsapp.entity.BotFlowEntity;
+import com.example.whatsapp.entity.Company;
+import com.example.whatsapp.entity.TemplateEntity;
+import com.example.whatsapp.repository.BotFlowRepository;
+import com.example.whatsapp.repository.CompanyRepository;
+import com.example.whatsapp.repository.TemplateRepository;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.regex.Pattern;
+
+@Service
+@RequiredArgsConstructor
+public class BotFlowService {
+
+    private static final Set<String> NODE_TYPES =
+            Set.of("trigger", "text", "image", "quickReply", "list", "input", "condition");
+
+    private static final Set<String> INPUT_TYPES =
+            Set.of("text", "number", "email", "phone");
+
+    private static final Set<String> OPERATORS =
+            Set.of("equals", "not_equals", "contains", "gt", "lt");
+
+    private static final Pattern VAR_NAME =
+            Pattern.compile("^[a-zA-Z_][a-zA-Z0-9_]{0,39}$");
+
+    private final BotFlowRepository flowRepo;
+    private final CompanyRepository companyRepo;
+    private final TemplateRepository templateRepo;
+    private final ObjectMapper mapper;
+
+    // ---------------------------------------------------------------- queries
+
+    @Transactional(readOnly = true)
+    public List<BotFlowResponseDto> list(Long companyId) {
+        return flowRepo.findByCompany_IdOrderByUpdatedAtDesc(companyId)
+                .stream()
+                .map(this::map)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public BotFlowResponseDto get(Long companyId, Long id) {
+        return map(load(companyId, id));
+    }
+
+    // --------------------------------------------------------------- commands
+
+    @Transactional
+    public BotFlowResponseDto create(Long companyId, BotFlowRequestDto r) {
+
+        Company company = companyRepo.findById(companyId)
+                .orElseThrow(() -> new IllegalArgumentException("Company not found: " + companyId));
+
+        TemplateEntity template = templateRepo.findById(r.templateId())
+                .orElseThrow(() -> new IllegalArgumentException("Template not found"));
+
+        if (template.getCompany() == null
+                || !companyId.equals(template.getCompany().getId())) {
+            throw new IllegalArgumentException("Template does not belong to this company");
+        }
+
+        validateGraph(r.graphJson());
+
+        BotFlowEntity flow = new BotFlowEntity();
+        flow.setCompany(company);
+        flow.setName(r.name().trim());
+        flow.setTemplateId(template.getId());
+        flow.setTemplateName(template.getName());
+        flow.setGraphJson(r.graphJson());
+        flow.setActive(r.active() == null || r.active());
+
+        return map(flowRepo.save(flow));
+    }
+
+    @Transactional
+    public BotFlowResponseDto update(Long companyId, Long id, BotFlowRequestDto r) {
+
+        BotFlowEntity flow = load(companyId, id);
+
+        validateGraph(r.graphJson());
+
+        flow.setName(r.name().trim());
+        flow.setGraphJson(r.graphJson());
+
+        if (r.active() != null) {
+            flow.setActive(r.active());
+        }
+
+        return map(flowRepo.save(flow));
+    }
+
+    @Transactional
+    public BotFlowResponseDto setActive(Long companyId, Long id, boolean active) {
+        BotFlowEntity flow = load(companyId, id);
+        flow.setActive(active);
+        return map(flowRepo.save(flow));
+    }
+
+    @Transactional
+    public void delete(Long companyId, Long id) {
+        flowRepo.delete(load(companyId, id));
+    }
+
+
+    private BotFlowEntity load(Long companyId, Long id) {
+        return flowRepo.findByIdAndCompany_Id(id, companyId)
+                .orElseThrow(() -> new IllegalArgumentException("Bot flow not found: " + id));
+    }
+
+    private BotFlowResponseDto map(BotFlowEntity f) {
+        return new BotFlowResponseDto(
+                f.getId(),
+                f.getName(),
+                f.getTemplateId(),
+                f.getTemplateName(),
+                f.isActive(),
+                f.getGraphJson(),
+                f.getCreatedAt(),
+                f.getUpdatedAt()
+        );
+    }
+
+    private static String str(JsonNode n, String field) {
+        JsonNode v = n.get(field);
+        return v == null || v.isNull() ? "" : v.asText();
+    }
+
+    private static String need(JsonNode data, String field, int max, String label) {
+        String v = str(data, field).trim();
+        if (v.isEmpty()) {
+            throw new IllegalArgumentException(label + " is required");
+        }
+        if (v.length() > max) {
+            throw new IllegalArgumentException(label + " is too long (max " + max + " characters)");
+        }
+        return v;
+    }
+
+    /**
+     * Validates the graph against WhatsApp limits so a bad flow can never be saved.
+     */
+    private void validateGraph(String json) {
+
+        JsonNode root;
+
+        try {
+            root = mapper.readTree(json);
+        } catch (JsonProcessingException e) {
+            throw new IllegalArgumentException("Flow data is not valid JSON");
+        }
+
+        JsonNode nodes = root.path("nodes");
+        JsonNode edges = root.path("edges");
+
+        if (!nodes.isArray() || !edges.isArray()) {
+            throw new IllegalArgumentException("Flow must contain nodes and edges");
+        }
+
+        if (nodes.size() > 100) {
+            throw new IllegalArgumentException("A flow can have at most 100 nodes");
+        }
+
+        Set<String> ids = new HashSet<>();
+
+        for (JsonNode node : nodes) {
+
+            String id = str(node, "id");
+            String type = str(node, "type");
+            JsonNode data = node.path("data");
+
+            if (id.isBlank() || !ids.add(id)) {
+                throw new IllegalArgumentException("Every node needs a unique id");
+            }
+
+            if (!NODE_TYPES.contains(type)) {
+                throw new IllegalArgumentException("Unsupported node type: " + type);
+            }
+
+            switch (type) {
+
+                case "trigger" -> need(data, "buttonText", 100, "Trigger button text");
+
+                case "text" -> need(data, "text", 4096, "Text message");
+
+                case "image" -> {
+                    String url = need(data, "url", 1000, "Image URL");
+                    if (!url.toLowerCase().startsWith("https://")) {
+                        throw new IllegalArgumentException("Image URL must start with https://");
+                    }
+                    if (str(data, "caption").length() > 1024) {
+                        throw new IllegalArgumentException("Image caption is too long (max 1024)");
+                    }
+                }
+
+                case "quickReply" -> {
+                    need(data, "text", 1024, "Quick reply message");
+                    validateOptions(data.path("buttons"), 3, 20, "Quick reply button");
+                }
+
+                case "list" -> {
+                    need(data, "text", 1024, "List message");
+                    need(data, "buttonLabel", 20, "List button label");
+                    validateOptions(data.path("rows"), 10, 24, "List row");
+                }
+
+                case "input" -> {
+                    need(data, "question", 4096, "Question");
+                    String variable = str(data, "variable").trim();
+                    if (!VAR_NAME.matcher(variable).matches()) {
+                        throw new IllegalArgumentException(
+                                "Variable name must use letters, numbers and underscores only"
+                        );
+                    }
+                    if (!INPUT_TYPES.contains(str(data, "inputType"))) {
+                        throw new IllegalArgumentException("Unsupported input type");
+                    }
+                }
+
+                case "condition" -> {
+                    String variable = str(data, "variable").trim();
+                    if (!VAR_NAME.matcher(variable).matches()) {
+                        throw new IllegalArgumentException("Condition needs a valid variable name");
+                    }
+                    if (!OPERATORS.contains(str(data, "operator"))) {
+                        throw new IllegalArgumentException("Unsupported condition operator");
+                    }
+                    if (str(data, "value").length() > 200) {
+                        throw new IllegalArgumentException("Condition value is too long");
+                    }
+                }
+
+                default -> throw new IllegalArgumentException("Unsupported node type: " + type);
+            }
+        }
+
+        for (JsonNode edge : edges) {
+            if (!ids.contains(str(edge, "source")) || !ids.contains(str(edge, "target"))) {
+                throw new IllegalArgumentException("A connection points to a node that does not exist");
+            }
+        }
+    }
+
+    private void validateOptions(JsonNode options, int maxCount, int maxTitle, String label) {
+
+        if (!options.isArray() || options.isEmpty()) {
+            throw new IllegalArgumentException(label + "s are required");
+        }
+
+        if (options.size() > maxCount) {
+            throw new IllegalArgumentException(
+                    "At most " + maxCount + " " + label.toLowerCase() + "s are allowed"
+            );
+        }
+
+        Set<String> optionIds = new HashSet<>();
+
+        for (JsonNode option : options) {
+
+            String id = str(option, "id").trim();
+
+            if (id.isEmpty() || id.length() > 200 || !optionIds.add(id)) {
+                throw new IllegalArgumentException(label + " has an invalid id");
+            }
+
+            need(option, "title", maxTitle, label + " title");
+        }
+    }
+}
