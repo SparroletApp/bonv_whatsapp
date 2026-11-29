@@ -76,13 +76,12 @@ const botService = {
             }
         ),
 
-    remove: async (id: number): Promise<void> => {
-        await api.delete(
+    remove: (id: number) =>
+        api.delete<void>(
             `/bot-flows/${id}`,
             undefined,
             getCompanyConfig()
-        );
-    },
+        ),
 };
 
 export default botService;
