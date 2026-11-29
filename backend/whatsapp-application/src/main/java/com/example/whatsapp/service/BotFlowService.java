@@ -24,8 +24,16 @@ import java.util.regex.Pattern;
 @RequiredArgsConstructor
 public class BotFlowService {
 
-    private static final Set<String> NODE_TYPES =
-            Set.of("trigger", "text", "image", "quickReply", "list", "input", "condition");
+    private static final Set<String> NODE_TYPES = Set.of(
+            "trigger",
+            "template",
+            "text",
+            "image",
+            "quickReply",
+            "list",
+            "input",
+            "condition"
+    );
 
     private static final Set<String> INPUT_TYPES =
             Set.of("text", "number", "email", "phone");
