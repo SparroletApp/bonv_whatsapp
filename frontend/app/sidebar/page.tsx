@@ -69,6 +69,11 @@ function Sidebar() {
             icon: "bi-file-earmark-text",
             path: "/templates"
         },
+         {
+            name: "Custom Message",
+            icon: "bi-basket",
+            path: "/custom-message"
+        },
         {
             name: "Inbox",
             icon: "bi-inbox",

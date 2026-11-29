@@ -1,0 +1,242 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import "./custome-message.css";
+import templateService, { TemplateResponse } from "@/app/apiservice/templateservice";
+import botService, { BotFlowResponse } from "@/app/apiservice/botservice";
+import { apiError } from "@/app/utils/apiError";
+import FlowCanvas, { FlowInitial } from "./canvas";
+
+
+
+
+type View = "list" | "pick" | "edit";
+
+const quickReplyCount = (t: TemplateResponse): number => {
+    try {
+        const all: { type: string }[] = t.buttonsJson ? JSON.parse(t.buttonsJson) : [];
+        return all.filter((b) => b.type === "QUICK_REPLY").length;
+    } catch {
+        return 0;
+    }
+};
+
+export default function BotBuilderPage() {
+    const [view, setView] = useState<View>("list");
+    const [flows, setFlows] = useState<BotFlowResponse[]>([]);
+    const [templates, setTemplates] = useState<TemplateResponse[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+    const [info, setInfo] = useState("");
+
+    const [template, setTemplate] = useState<TemplateResponse | null>(null);
+    const [flow, setFlow] = useState<BotFlowResponse | null>(null);
+    const [saving, setSaving] = useState(false);
+
+    const loadFlows = () => botService.list().then(setFlows);
+
+    useEffect(() => {
+        (async () => {
+            try {
+                await Promise.all([loadFlows(), templateService.list().then(setTemplates)]);
+            } catch (e) {
+                setError(apiError(e));
+            } finally {
+                setLoading(false);
+            }
+        })();
+    }, []);
+
+    const eligible = templates.filter((t) => quickReplyCount(t) > 0);
+
+    const startNew = () => {
+        setError("");
+        setInfo("");
+        setView("pick");
+    };
+
+    const choose = (t: TemplateResponse) => {
+        const existing = flows.find((f) => f.templateId === t.id) ?? null;
+        setTemplate(t);
+        setFlow(existing);
+        setView("edit");
+    };
+
+    const edit = (f: BotFlowResponse) => {
+        const t = templates.find((x) => x.id === f.templateId);
+
+        if (!t) {
+            setError("The template for this bot no longer exists in your account.");
+            return;
+        }
+
+        setTemplate(t);
+        setFlow(f);
+        setError("");
+        setInfo("");
+        setView("edit");
+    };
+
+    const save = async (name: string, active: boolean, graphJson: string) => {
+        if (!template) return;
+
+        setSaving(true);
+        setError("");
+
+        try {
+            const saved = flow
+                ? await botService.update(flow.id, { name, templateId: template.id, graphJson, active })
+                : await botService.create({ name, templateId: template.id, graphJson, active });
+
+            setFlow(saved);
+            await loadFlows();
+            setInfo(`Bot “${saved.name}” saved.`);
+        } catch (e) {
+            setError(apiError(e));
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const toggle = async (f: BotFlowResponse) => {
+        try {
+            await botService.setActive(f.id, !f.active);
+            await loadFlows();
+        } catch (e) {
+            setError(apiError(e));
+        }
+    };
+
+    const remove = async (f: BotFlowResponse) => {
+        if (!confirm(`Delete bot “${f.name}”?`)) return;
+
+        try {
+            await botService.remove(f.id);
+            await loadFlows();
+            setInfo("Bot deleted.");
+        } catch (e) {
+            setError(apiError(e));
+        }
+    };
+
+
+    if (view === "edit" && template) {
+        const initial: FlowInitial = {
+            name: flow?.name ?? `${template.name} bot`,
+            active: flow?.active ?? true,
+            graphJson: flow?.graphJson ?? null,
+        };
+
+        return (
+            <div className="bb-page">
+                <FlowCanvas
+                    key={`${template.id}-${flow?.id ?? "new"}`}
+                    template={template}
+                    initial={initial}
+                    saving={saving}
+                    error={error}
+                    onSave={save}
+                    onBack={() => {
+                        setView("list");
+                        setError("");
+                    }}
+                />
+                {info && <div className="bb-info">{info}</div>}
+            </div>
+        );
+    }
+
+    /* ---------------------------------------------------------------- pick */
+
+    if (view === "pick") {
+        return (
+            <div className="bb-page">
+                <div className="bb-head">
+                    <div>
+                        <h1>Step 1 · Select a template</h1>
+                        <p>Choose the template whose Quick Reply buttons should start the bot.</p>
+                    </div>
+                    <button className="bb-btn bb-btn-ghost" onClick={() => setView("list")}>← Back</button>
+                </div>
+
+                {eligible.length === 0 ? (
+                    <div className="bb-empty">
+                        <h3>No templates with Quick Reply buttons</h3>
+                        <p>Create a template with at least one Quick Reply button first, then come back.</p>
+                    </div>
+                ) : (
+                    <div className="bb-grid">
+                        {eligible.map((t) => {
+                            const has = flows.some((f) => f.templateId === t.id);
+
+                            return (
+                                <article key={t.id} className="bb-card" onClick={() => choose(t)}>
+                                    <div className="bb-card-top">
+                                        <h3>{t.name}</h3>
+                                        <span className={`bb-badge bb-s-${t.status.toLowerCase()}`}>{t.status}</span>
+                                    </div>
+                                    <p className="bb-snippet">{t.body}</p>
+                                    <div className="bb-card-foot">
+                                        <span>{quickReplyCount(t)} quick reply button(s)</span>
+                                        <strong>{has ? "Edit bot →" : "Design bot →"}</strong>
+                                    </div>
+                                </article>
+                            );
+                        })}
+                    </div>
+                )}
+            </div>
+        );
+    }
+
+    /* ---------------------------------------------------------------- list */
+
+    return (
+        <div className="bb-page">
+            <div className="bb-head">
+                <div>
+                    <h1>Bot builder</h1>
+                    <p>Reply automatically when customers tap a template button.</p>
+                </div>
+                <button className="bb-btn bb-btn-primary" onClick={startNew}>+ New bot</button>
+            </div>
+
+            {error && <div className="bb-alert">{error}</div>}
+            {info && <div className="bb-info">{info}</div>}
+
+            {loading ? (
+                <p>Loading…</p>
+            ) : flows.length === 0 ? (
+                <div className="bb-empty">
+                    <h3>No bots yet</h3>
+                    <p>Select a template, then design what each button replies with.</p>
+                </div>
+            ) : (
+                <table className="bb-table">
+                    <thead>
+                        <tr><th>Bot</th><th>Template</th><th>Status</th><th>Updated</th><th /></tr>
+                    </thead>
+                    <tbody>
+                        {flows.map((f) => (
+                            <tr key={f.id}>
+                                <td><strong>{f.name}</strong></td>
+                                <td>{f.templateName}</td>
+                                <td>
+                                    <label className="bb-switch">
+                                        <input type="checkbox" checked={f.active} onChange={() => toggle(f)} />
+                                        <span>{f.active ? "Active" : "Paused"}</span>
+                                    </label>
+                                </td>
+                                <td>{new Date(f.updatedAt).toLocaleString()}</td>
+                                <td className="bb-actions">
+                                    <button className="bb-btn bb-btn-ghost" onClick={() => edit(f)}>Edit</button>
+                                    <button className="bb-btn bb-btn-danger" onClick={() => remove(f)}>Delete</button>
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            )}
+        </div>
+    );
+}
