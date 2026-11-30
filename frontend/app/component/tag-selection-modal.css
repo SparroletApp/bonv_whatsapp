@@ -1,8 +1,4 @@
 
-/* =========================================
-   TAG SELECTION MODAL OVERLAY
-========================================= */
-
 .tag-selection-overlay {
     position: fixed !important;
     inset: 0 !important;
@@ -24,10 +20,6 @@
     animation: tagOverlayFadeIn 0.2s ease;
 }
 
-/* =========================================
-   MAIN MODAL
-========================================= */
-
 .tag-selection-modal {
     position: relative;
     z-index: 1000000 !important;
@@ -47,10 +39,6 @@
 
     animation: tagModalSlideIn 0.25s ease;
 }
-
-/* =========================================
-   HEADER
-========================================= */
 
 .tag-selection-header {
     display: flex;
@@ -129,19 +117,11 @@
     cursor: not-allowed;
 }
 
-/* =========================================
-   MODAL BODY
-========================================= */
-
 .tag-selection-body {
     padding: 23px 25px;
     overflow-y: auto;
     flex: 1;
 }
-
-/* =========================================
-   SELECTED CONTACT SUMMARY
-========================================= */
 
 .tag-contact-summary {
     display: flex;
@@ -186,9 +166,6 @@
     font-weight: 700;
 }
 
-/* =========================================
-   TAG SECTION HEADING
-========================================= */
 
 .tag-selection-heading {
     display: flex;
@@ -211,10 +188,6 @@
     color: #89938f;
     font-size: 12px;
 }
-
-/* =========================================
-   ADD TAG BUTTON
-========================================= */
 
 .tag-add-button {
     display: inline-flex;
@@ -247,10 +220,6 @@
 .tag-add-button i {
     font-size: 12px;
 }
-
-/* =========================================
-   ADD TAG FORM
-========================================= */
 
 .tag-add-form {
     display: flex;
@@ -325,10 +294,6 @@
     cursor: not-allowed;
 }
 
-/* =========================================
-   TAG LIST
-========================================= */
-
 .tag-selection-list {
     display: flex;
     flex-direction: column;
@@ -375,8 +340,6 @@
     cursor: not-allowed;
 }
 
-/* Tag icon */
-
 .tag-item-icon {
     width: 40px;
     height: 40px;
@@ -397,8 +360,6 @@
     background: #064e45;
     color: #ffffff;
 }
-
-/* Tag details */
 
 .tag-item-details {
     flex: 1;
@@ -424,8 +385,6 @@
     font-size: 11px;
 }
 
-/* Selection icon */
-
 .tag-selection-item > i:last-child {
     color: #aeb9b4;
     font-size: 19px;
@@ -434,10 +393,6 @@
 .tag-selection-item.selected > i:last-child {
     color: #064e45;
 }
-
-/* =========================================
-   EMPTY TAG STATE
-========================================= */
 
 .tag-selection-empty {
     display: flex;
@@ -473,10 +428,6 @@
     font-size: 12px;
 }
 
-/* =========================================
-   LOADING STATE
-========================================= */
-
 .tag-selection-loading {
     min-height: 110px;
 
@@ -499,10 +450,6 @@
 
     animation: tagSpin 0.7s linear infinite;
 }
-
-/* =========================================
-   ERROR MESSAGE
-========================================= */
 
 .tag-selection-error {
     display: flex;
@@ -527,10 +474,6 @@
     font-size: 15px;
 }
 
-/* =========================================
-   FOOTER
-========================================= */
-
 .tag-selection-footer {
     display: flex;
     align-items: center;
@@ -542,8 +485,6 @@
     background: #ffffff;
     border-top: 1px solid #edf0ef;
 }
-
-/* Cancel button */
 
 .tag-selection-cancel {
     height: 43px;
@@ -566,8 +507,6 @@
     background: #f4f6f5;
     border-color: #bdcbc4;
 }
-
-/* Save button */
 
 .tag-selection-save {
     min-width: 175px;
@@ -606,8 +545,6 @@
     transform: none;
 }
 
-/* Save button loading spinner */
-
 .tag-button-spinner {
     width: 16px;
     height: 16px;
@@ -618,10 +555,6 @@
 
     animation: tagSpin 0.7s linear infinite;
 }
-
-/* =========================================
-   SCROLLBAR
-========================================= */
 
 .tag-selection-body::-webkit-scrollbar,
 .tag-selection-list::-webkit-scrollbar {
@@ -644,10 +577,6 @@
 .tag-selection-list::-webkit-scrollbar-thumb:hover {
     background: #8da99c;
 }
-
-/* =========================================
-   ANIMATIONS
-========================================= */
 
 @keyframes tagSpin {
     to {
@@ -676,10 +605,6 @@
         transform: translateY(0) scale(1);
     }
 }
-
-/* =========================================
-   RESPONSIVE DESIGN
-========================================= */
 
 @media (max-width: 576px) {
     .tag-selection-overlay {

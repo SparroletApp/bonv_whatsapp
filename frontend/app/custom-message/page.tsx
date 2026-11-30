@@ -146,8 +146,6 @@ export default function BotBuilderPage() {
         );
     }
 
-    /* ---------------------------------------------------------------- pick */
-
     if (view === "pick") {
         return (
             <div className="bb-page">
@@ -189,7 +187,6 @@ export default function BotBuilderPage() {
         );
     }
 
-    /* ---------------------------------------------------------------- list */
 
     return (
         <div className="bb-page">

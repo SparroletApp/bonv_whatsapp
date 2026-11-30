@@ -5,6 +5,7 @@ import com.example.whatsapp.dto.inbox.*;
 import com.example.whatsapp.service.InboxService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -18,7 +19,6 @@ import java.util.List;
 public class InboxController {
 
     private final InboxService service;
-
     @GetMapping("/conversations")
     public List<ConversationDto> conversations(
             @RequestParam Long companyId
@@ -38,7 +38,7 @@ public class InboxController {
     public ResponseEntity<Void> markRead(
             @RequestParam Long companyId,
             @PathVariable String phone
-    ) {
+    ){
         service.markRead(companyId, phone);
         return ResponseEntity.noContent().build();
     }
@@ -48,7 +48,11 @@ public class InboxController {
             @PathVariable String phone,
             @Valid @RequestBody ReplyRequest req
     ) {
-        return service.reply(req.companyId(), phone, req.message());
+        return service.reply(
+                req.companyId(),
+                phone,
+                req.message()
+        );
     }
 
     @PostMapping(
@@ -61,7 +65,12 @@ public class InboxController {
             @RequestParam("file") MultipartFile file,
             @RequestParam(value = "caption", required = false) String caption
     ) {
-        return service.replyMedia(companyId, phone, file, caption);
+        return service.replyMedia(
+                companyId,
+                phone,
+                file,
+                caption
+        );
     }
 
     @GetMapping("/media/{mediaId}")
@@ -69,12 +78,24 @@ public class InboxController {
             @RequestParam Long companyId,
             @PathVariable String mediaId
     ) {
-        var f = service.media(companyId, mediaId);
+
+        var file = service.media(companyId, mediaId);
+
+        MediaType mediaType;
+
+        try {
+            mediaType = MediaType.parseMediaType(file.mimeType());
+        } catch (Exception e) {
+            mediaType = MediaType.APPLICATION_OCTET_STREAM;
+        }
 
         return ResponseEntity.ok()
-                .contentType(MediaType.parseMediaType(f.mimeType()))
-                .header("Cache-Control", "private, max-age=3600")
-                .body(f.data());
+                .contentType(mediaType)
+                .header(
+                        HttpHeaders.CACHE_CONTROL,
+                        "private, max-age=3600"
+                )
+                .body(file.data());
     }
 
     @PostMapping("/conversations/{phone}/send-template")
@@ -83,7 +104,11 @@ public class InboxController {
             @Valid @RequestBody InboxTemplateRequestDto request
     ) {
         return ResponseEntity.ok(
-                service.sendTemplate(request.getCompanyId(), phone, request)
+                service.sendTemplate(
+                        request.getCompanyId(),
+                        phone,
+                        request
+                )
         );
     }
 }

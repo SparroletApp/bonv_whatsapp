@@ -7,7 +7,12 @@ export interface TemplateButton {
     phoneNumber?: string;
 }
 
-export type TemplateCreateHeaderType = "NONE" | "TEXT" | "IMAGE";
+export type TemplateCreateHeaderType =
+    | "NONE"
+    | "TEXT"
+    | "IMAGE"
+    | "VIDEO"
+    | "DOCUMENT";
 
 export interface TemplateCreateRequest {
     name: string;
@@ -43,8 +48,6 @@ export interface TemplateResponse {
 export interface TemplateMediaUploadResponse {
     handle: string;
 }
-
-// ---------- Reply bot rules ----------
 
 export interface ButtonRule {
     id: number;
@@ -120,8 +123,6 @@ const templateService = {
                 headers: getCompanyHeaders(),
             }
         ),
-
-    // ---------- Reply bot rules ----------
 
     getButtonRules: (templateId: number) =>
         api.get<ButtonRule[]>(

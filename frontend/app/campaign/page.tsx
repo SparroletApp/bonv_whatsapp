@@ -46,8 +46,6 @@ export default function CampaignsPage() {
     const [tmsConnected, setTmsConnected] = useState(false);
     const [checkingTms, setCheckingTms] = useState(true);
     const [disconnectingTms, setDisconnectingTms] = useState(false);
-
-    // WhatsApp company ID is used only to identify the database connection row.
     const getCompanyId = (): number | null => {
         const storedCompanyId = sessionStorage.getItem("companyId");
         if (!storedCompanyId) return null;
@@ -55,8 +53,6 @@ export default function CampaignsPage() {
         const id = Number(storedCompanyId);
         return Number.isInteger(id) && id > 0 ? id : null;
     };
-
-    // The database, not sessionStorage, is the source of truth for connection status.
     const checkTmsConnection = async (): Promise<boolean> => {
         const companyId = getCompanyId();
 
@@ -89,8 +85,6 @@ export default function CampaignsPage() {
 
         window.addEventListener("focus", handleFocus);
         return () => window.removeEventListener("focus", handleFocus);
-        // checkTmsConnection intentionally reads the current session company ID.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     const handleTmsClick = async () => {
@@ -133,8 +127,6 @@ export default function CampaignsPage() {
             setShowTourList(false);
             setShowFormSubmissions(false);
             setSelectedTour(null);
-
-            // Remove legacy flags only. The DB row is the connection authority.
             sessionStorage.removeItem("tms_connected");
             sessionStorage.removeItem("tms_access_token");
             sessionStorage.removeItem("tms_login_response");
@@ -672,8 +664,6 @@ export default function CampaignsPage() {
                 <TourLogin
                     onClose={async () => {
                         setShowTmsLogin(false);
-
-                        // TourLogin must save the DB connection before invoking onClose.
                         const connected = await checkTmsConnection();
                         if (connected) {
                             setShowTourList(true);

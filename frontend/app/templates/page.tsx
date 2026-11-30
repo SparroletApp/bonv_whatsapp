@@ -31,19 +31,13 @@ export default function Template() {
     const [syncing, setSyncing] = useState(false);
     const [error, setError] = useState("");
     const [info, setInfo] = useState("");
-
     const [q, setQ] = useState("");
     const [status, setStatus] = useState<StatusFilter>("ALL");
     const [category, setCategory] = useState("ALL");
-
     const [selected, setSelected] = useState<TemplateResponse | null>(null);
     const [showForm, setShowForm] = useState(false);
-
-    // Reply bot: template whose button rules are being edited
     const [rulesFor, setRulesFor] = useState<TemplateResponse | null>(null);
-
     const load = () => templateService.list().then(setItems);
-
     const syncNow = async (silent = false) => {
         setSyncing(true);
         setError("");

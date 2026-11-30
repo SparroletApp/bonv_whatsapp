@@ -85,9 +85,6 @@ interface Props {
 const uid = (prefix: string) =>
     `${prefix}_${Math.random().toString(36).slice(2, 8)}`;
 
-/* ---------------------------------------------------------
-   NODE SHELL
---------------------------------------------------------- */
 
 function Shell({
     id,
@@ -162,9 +159,6 @@ function useSet(id: string) {
     };
 }
 
-/* ---------------------------------------------------------
-   TRIGGER NODE
---------------------------------------------------------- */
 
 function TemplateNode({ data }: NodeProps) {
     const d = data as unknown as {
@@ -208,10 +202,6 @@ function TemplateNode({ data }: NodeProps) {
 }
 
 
-/* ---------------------------------------------------------
-   TEXT NODE
---------------------------------------------------------- */
-
 function TextNode({ id, data }: NodeProps) {
     const d = data as unknown as TextData;
     const set = useSet(id);
@@ -235,9 +225,6 @@ function TextNode({ id, data }: NodeProps) {
         </Shell>
     );
 }
-/* ---------------------------------------------------------
-   IMAGE NODE
---------------------------------------------------------- */
 
 function ImageNode({ id, data }: NodeProps) {
     const d = data as unknown as ImageData;
@@ -263,16 +250,10 @@ function ImageNode({ id, data }: NodeProps) {
         event: React.ChangeEvent<HTMLInputElement>
     ) => {
         const file = event.target.files?.[0];
-
-        // Allow selecting the same image again.
         event.target.value = "";
-
         if (!file) return;
-
         setUploadError("");
-
         const allowedTypes = ["image/jpeg", "image/png"];
-
         if (!allowedTypes.includes(file.type)) {
             setUploadError("Only JPG and PNG images are allowed.");
             return;
@@ -357,7 +338,6 @@ function ImageNode({ id, data }: NodeProps) {
                     </div>
                 ) : (
                     <div className="bb-image-preview">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                             src={previewUrl}
                             alt="Selected image preview"
@@ -527,9 +507,6 @@ function QuickReplyNode({ id, data }: NodeProps) {
     );
 }
 
-/* ---------------------------------------------------------
-   LIST NODE
---------------------------------------------------------- */
 
 function ListNode({ id, data }: NodeProps) {
     const d = data as unknown as ListData;
@@ -650,10 +627,6 @@ function ListNode({ id, data }: NodeProps) {
     );
 }
 
-/* ---------------------------------------------------------
-   INPUT NODE
---------------------------------------------------------- */
-
 function InputNode({ id, data }: NodeProps) {
     const d = data as unknown as InputData;
     const set = useSet(id);
@@ -709,10 +682,6 @@ function InputNode({ id, data }: NodeProps) {
         </Shell>
     );
 }
-
-/* ---------------------------------------------------------
-   CONDITION NODE
---------------------------------------------------------- */
 
 function ConditionNode({ id, data }: NodeProps) {
     const d = data as unknown as ConditionData;
@@ -841,11 +810,6 @@ const PALETTE: {
         },
     ];
 
-
-/* ---------------------------------------------------------
-   DEFAULT NODE DATA
---------------------------------------------------------- */
-
 function defaultData(type: string): Record<string, unknown> {
     switch (type) {
         case "text":
@@ -895,10 +859,6 @@ function defaultData(type: string): Record<string, unknown> {
             return {};
     }
 }
-
-/* ---------------------------------------------------------
-   TEMPLATE QUICK REPLY BUTTONS
---------------------------------------------------------- */
 
 function quickReplyButtons(
     template: TemplateResponse
@@ -1097,10 +1057,6 @@ function serialise(
     };
 }
 
-/* ---------------------------------------------------------
-   EDITOR
---------------------------------------------------------- */
-
 function Editor({
     template,
     initial,
@@ -1142,10 +1098,6 @@ function Editor({
 
     const [localError, setLocalError] = useState("");
 
-    /* -----------------------------------------------------
-       ADD NODE
-    ----------------------------------------------------- */
-
     const addNode = (
         type: string,
         position: { x: number; y: number }
@@ -1160,10 +1112,6 @@ function Editor({
             },
         ]);
     };
-
-    /* -----------------------------------------------------
-       CANVAS CENTRE
-    ----------------------------------------------------- */
 
     const centre = () => {
         const rect = wrap.current?.getBoundingClientRect();
@@ -1232,11 +1180,6 @@ function Editor({
         );
     };
 
-
-    /* -----------------------------------------------------
-       DROP NODE
-    ----------------------------------------------------- */
-
     const onDrop = (
         event: React.DragEvent<HTMLDivElement>
     ) => {
@@ -1265,10 +1208,6 @@ function Editor({
         event.preventDefault();
         event.dataTransfer.dropEffect = "move";
     };
-
-    /* -----------------------------------------------------
-       SAVE
-    ----------------------------------------------------- */
 
     const handleSave = async () => {
         setLocalError("");
@@ -1311,10 +1250,6 @@ function Editor({
     const groups = Array.from(
         new Set(PALETTE.map((p) => p.group))
     );
-
-    /* -----------------------------------------------------
-       RENDER
-    ----------------------------------------------------- */
 
     return (
         <div className="bb-editor">
@@ -1458,10 +1393,6 @@ function Editor({
         </div>
     );
 }
-
-/* ---------------------------------------------------------
-   EXPORT
---------------------------------------------------------- */
 
 export default function FlowCanvas(props: Props) {
     return (

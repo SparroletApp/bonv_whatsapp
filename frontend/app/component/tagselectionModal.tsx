@@ -186,14 +186,8 @@ export default function TagSelectionModal({
 
             savedContactIds.push(response.id);
         }
-
-        // Notify parent component
         onSave(savedContactIds, selectedCategory);
-
-        // Close modal
         onClose();
-
-        // Show success toast
         Swal.fire({
             toast: true,
             position: "top-end",
