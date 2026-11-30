@@ -667,17 +667,21 @@ public class WhatsappClient {
         );
     }
 
+
     private JsonNode handle(HttpResponse<String> response)
             throws IOException {
+
+        String responseBody = response.body();
 
         JsonNode json;
 
         try {
-            json = mapper.readTree(response.body());
+            json = mapper.readTree(responseBody);
         } catch (Exception e) {
             throw new IllegalStateException(
-                    "Invalid response received from WhatsApp API. HTTP "
-                            + response.statusCode(),
+                    "Invalid response from Meta. HTTP "
+                            + response.statusCode()
+                            + ". Response: " + responseBody,
                     e
             );
         }
@@ -688,33 +692,26 @@ public class WhatsappClient {
             JsonNode error = json.path("error");
 
             String message = error.path("error_user_msg")
-                    .asText(
-                            error.path("message")
-                                    .asText(response.body())
-                    );
+                    .asText(error.path("message")
+                            .asText("Unknown Meta API error"));
 
             String details = error.path("error_data")
                     .path("details")
                     .asText("");
 
-            if (!details.isBlank()) {
-                message += " - " + details;
-            }
-
             String code = error.path("code").asText("");
-
-            if (!code.isBlank()) {
-                message += " (code " + code + ")";
-            }
-
             String subcode = error.path("error_subcode").asText("");
-
-            if (!subcode.isBlank()) {
-                message += " (subcode " + subcode + ")";
-            }
+            String type = error.path("type").asText("");
 
             throw new IllegalStateException(
-                    "Meta WhatsApp API error: " + message
+                    "Meta WhatsApp API error"
+                            + " | HTTP: " + response.statusCode()
+                            + " | Message: " + message
+                            + " | Details: " + details
+                            + " | Code: " + code
+                            + " | Subcode: " + subcode
+                            + " | Type: " + type
+                            + " | Response: " + responseBody
             );
         }
 

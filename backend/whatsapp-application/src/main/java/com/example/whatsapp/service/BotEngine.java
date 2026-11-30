@@ -1,6 +1,7 @@
 
 package com.example.whatsapp.service;
 
+import com.example.whatsapp.dto.inbox.InboxButtonDto;
 import com.example.whatsapp.entity.BotFlowEntity;
 import com.example.whatsapp.entity.BotSessionEntity;
 import com.example.whatsapp.entity.Company;
@@ -17,6 +18,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -293,6 +296,56 @@ public class BotEngine {
                 buttonPayload,
                 company.getId()
         );
+    }
+
+    private void sendText(Company company, String to, String text) throws Exception {
+        sender.sendText(company, to, text);
+        record(company, to, "TEXT", text, null, null, null);
+    }
+
+    private List<InboxButtonDto> asButtons(String type, List<BotMessageSender.Option> options) {
+        return options.stream()
+                .map(o -> new InboxButtonDto(type, o.title(), o.id()))
+                .toList();
+    }
+
+    private void record(
+            Company company,
+            String to,
+            String type,
+            String text,
+            List<InboxButtonDto> buttons,
+            String headerType,
+            String headerMediaUrl
+    ) {
+        try {
+            WhatsappEntity out = new WhatsappEntity();
+
+            out.setCompany(company);
+            out.setRecipientPhone(to);
+            out.setRecipientName(
+                    whatsappRepo
+                            .findFirstByRecipientPhoneAndDirectionOrderByCreatedAtDesc(to, "INBOUND")
+                            .map(WhatsappEntity::getRecipientName)
+                            .orElse(to));
+            out.setDirection("OUTBOUND");
+            out.setMessageType(type);
+            out.setMessage(text);
+            out.setStatus("SENT");
+            out.setSentAt(LocalDateTime.now(ZoneId.of("Asia/Kolkata")));
+            out.setHeaderType(headerType);
+            out.setHeaderMediaUrl(headerMediaUrl);
+            out.setMimeType("IMAGE".equals(headerType) ? "image/jpeg" : null);
+
+            if (buttons != null && !buttons.isEmpty()) {
+                out.setButtonsJson(mapper.writeValueAsString(buttons));
+            }
+
+            whatsappRepo.save(out);
+
+        } catch (Exception e) {
+            log.warn("Could not save bot message to inbox. phone={}", to, e);
+        }
     }
 
     private String findOriginalTemplateName(JsonNode msg) {
@@ -941,13 +994,11 @@ public class BotEngine {
                     );
 
                     if (url.isBlank()) {
-
                         log.error(
                                 "Image node has no URL. Flow={}, node={}",
                                 session.getFlowId(),
                                 current
                         );
-
                         current = null;
                         break;
                     }
@@ -958,6 +1009,8 @@ public class BotEngine {
                             url,
                             caption
                     );
+
+                    record(company, to, "IMAGE", caption, null, "IMAGE", url);   // ADD
 
                     pause();
 
@@ -1027,6 +1080,9 @@ public class BotEngine {
                             options
                     );
 
+                    record(company, to, "INTERACTIVE", message,
+                            asButtons("QUICK_REPLY", options), null, null);          // ADD
+
                     park(
                             session,
                             vars,
@@ -1076,6 +1132,9 @@ public class BotEngine {
                             buttonLabel,
                             options
                     );
+
+                    record(company, to, "INTERACTIVE", message,
+                            asButtons("LIST_ROW", options), null, null);             // ADD
 
                     park(
                             session,

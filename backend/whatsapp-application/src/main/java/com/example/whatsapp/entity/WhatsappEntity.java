@@ -47,6 +47,15 @@ public class WhatsappEntity {
     @Column(nullable = false, length = 10)
     private String direction = "OUTBOUND";
 
+    @Column(columnDefinition = "TEXT")
+    private String headerText;
+
+    @Column(length = 255)
+    private String footerText;
+
+    @Column(columnDefinition = "TEXT")
+    private String buttonsJson;
+
     private Long campaignId;
 
     @Column(length = 20)

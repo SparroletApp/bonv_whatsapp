@@ -160,7 +160,19 @@ function replaceTemplateVariables(
     return result;
 }
 
+function escapeHtml(s: string) {
+    return s
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+}
 
+function formatWa(s: string) {
+    return escapeHtml(s || "")
+        .replace(/\*(\S(?:[^*\n]*\S)?)\*/g, "<b>$1</b>")
+        .replace(/_(\S(?:[^_\n]*\S)?)_/g, "<i>$1</i>")
+        .replace(/~(\S(?:[^~\n]*\S)?)~/g, "<s>$1</s>");
+}
 
 function MediaBubble({ m }: { m: InboxMessage }) {
     const [url, setUrl] = useState("");
@@ -1614,77 +1626,95 @@ export default function InboxPage() {
                                 </div>
 
                                 {msgs.map((m) => {
-                                    const isTemplate =
-                                        m.messageType === "TEMPLATE";
+    const isTemplate = m.messageType === "TEMPLATE";
 
-                                    const hasTemplateImage =
-                                        isTemplate &&
-                                        m.headerType?.toUpperCase() === "IMAGE" &&
-                                        !!m.headerMediaUrl;
+    // Template header images AND bot image messages both use headerMediaUrl
+    const hasHeaderImage =
+        m.headerType?.toUpperCase() === "IMAGE" &&
+        !!m.headerMediaUrl &&
+        !m.mediaId;
 
-                                    return (
-                                        <div
-                                            key={m.id}
-                                            className={`wa-message-row ${m.direction === "OUTBOUND"
-                                                ? "wa-message-outgoing"
-                                                : "wa-message-incoming"
-                                                }`}
-                                        >
+    const hasButtons = !!m.buttons && m.buttons.length > 0;
 
-                                            <div
-                                                className={`wa-message-bubble ${isTemplate
-                                                    ? "wa-template-message-bubble"
-                                                    : ""
-                                                    }`}
-                                            >
+    return (
+        <div
+            key={m.id}
+            className={`wa-message-row ${m.direction === "OUTBOUND"
+                ? "wa-message-outgoing"
+                : "wa-message-incoming"
+                }`}
+        >
+            <div
+                className={`wa-message-bubble ${isTemplate || hasButtons
+                    ? "wa-template-message-bubble"
+                    : ""
+                    }`}
+            >
+                {hasHeaderImage && (
+                    <TemplateHeaderMedia imageUrl={m.headerMediaUrl!} />
+                )}
 
-                                                {hasTemplateImage && (
-                                                    <TemplateHeaderMedia
-                                                        imageUrl={m.headerMediaUrl!}
-                                                    />
-                                                )}
+                {m.headerText && (
+                    <div className="wa-message-header-text">
+                        {m.headerText}
+                    </div>
+                )}
 
-                                                {m.mediaId && (
-                                                    <MediaBubble m={m} />
-                                                )}
+                {m.mediaId && <MediaBubble m={m} />}
 
-                                                {m.text && (
-                                                    <div className="wa-message-text">
-                                                        {m.text}
-                                                    </div>
-                                                )}
+                {m.text && (
+                    <div
+                        className="wa-message-text"
+                        dangerouslySetInnerHTML={{ __html: formatWa(m.text) }}
+                    />
+                )}
 
-                                                {m.errorMessage && (
-                                                    <div className="wa-message-error">
-                                                        <i className="bi bi-exclamation-circle"></i>
-                                                        {m.errorMessage}
-                                                    </div>
-                                                )}
+                {m.footerText && (
+                    <div className="wa-message-footer-text">
+                        {m.footerText}
+                    </div>
+                )}
 
-                                                <div className="wa-message-meta">
-                                                    <span>
-                                                        {formatMessageTime(m.createdAt)}
-                                                    </span>
+                {m.errorMessage && (
+                    <div className="wa-message-error">
+                        <i className="bi bi-exclamation-circle"></i>
+                        {m.errorMessage}
+                    </div>
+                )}
 
-                                                    {m.direction === "OUTBOUND" && (
-                                                        <span
-                                                            className={`wa-message-tick ${m.status === "READ"
-                                                                ? "wa-tick-read"
-                                                                : m.status === "FAILED"
-                                                                    ? "wa-tick-failed"
-                                                                    : ""
-                                                                }`}
-                                                        >
-                                                            {tick(m)}
-                                                        </span>
-                                                    )}
-                                                </div>
+                <div className="wa-message-meta">
+                    <span>{formatMessageTime(m.createdAt)}</span>
 
-                                            </div>
+                    {m.direction === "OUTBOUND" && (
+                        <span
+                            className={`wa-message-tick ${m.status === "READ"
+                                ? "wa-tick-read"
+                                : m.status === "FAILED"
+                                    ? "wa-tick-failed"
+                                    : ""
+                                }`}
+                        >
+                            {tick(m)}
+                        </span>
+                    )}
+                </div>
 
-                                        </div>
-                                    );
-                                })}
+                {hasButtons && (
+                    <div className="wa-message-buttons">
+                        {m.buttons!.map((b, i) => (
+                            <div key={b.id ?? i} className="wa-message-button">
+                                {b.type === "URL" && <i className="bi bi-box-arrow-up-right" />}
+                                {b.type === "PHONE_NUMBER" && <i className="bi bi-telephone" />}
+                                {b.type === "LIST_ROW" && <i className="bi bi-list-ul" />}
+                                {b.title}
+                            </div>
+                        ))}
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+})}
 
                                 <div ref={bottom} />
 

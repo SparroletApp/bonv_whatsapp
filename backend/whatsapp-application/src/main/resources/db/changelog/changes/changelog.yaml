@@ -277,5 +277,14 @@ databaseChangeLog:
             path: sql/create_bot_session.sql
             relativeToChangelogFile: true
 
+  - changeSet:
+      id: alter_whatsapp_messages_add_header_details
+      author: amrutha
+      changes:
+        - sqlFile:
+            path: sql/alter_whatsapp_messages_add_header_details.sql
+            relativeToChangelogFile: true
+
+
 
 
