@@ -92,30 +92,27 @@ const inboxService = {
         ),
 
     replyMedia: (
-        phone: string,
-        file: Blob,
-        filename: string,
-        caption?: string
-    ) => {
-        const fd = new FormData();
+    phone: string,
+    file: Blob,
+    filename: string,
+    caption?: string
+) => {
+    const fd = new FormData();
 
-        fd.append("file", file, filename);
+    fd.append("file", file, filename);
 
-        if (caption) {
-            fd.append("caption", caption);
+    if (caption?.trim()) {
+        fd.append("caption", caption.trim());
+    }
+
+    return api.post<InboxMessage>(
+        `/inbox/conversations/${encodeURIComponent(phone)}/reply-media`,
+        fd,
+        {
+            params: { companyId: getCompanyId() },
         }
-
-        return api.post<InboxMessage>(
-            `/inbox/conversations/${encodeURIComponent(phone)}/reply-media`,
-            fd,
-            {
-                params: { companyId: getCompanyId() },
-                headers: {
-                    "Content-Type": "multipart/form-data",
-                },
-            }
-        );
-    },
+    );
+},
 
     sendTemplate: (
         phone: string,

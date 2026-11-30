@@ -15,8 +15,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
-
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -254,17 +255,17 @@ public class InboxService {
 
             String uploadMime = mime;
 
-            if ("AUDIO".equals(messageType) && !mime.equals("audio/ogg")) {
+            if ("AUDIO".equals(messageType)) {
 
                 currentStage = "CONVERTING_AUDIO";
 
                 data = toOggOpus(data, mime);
 
                 mime = "audio/ogg";
-                uploadMime = "audio/ogg; codecs=opus";
+                uploadMime = "audio/ogg";
                 originalFilename = "voice.ogg";
 
-                out.setMimeType(mime);
+                out.setMimeType("audio/ogg");
             }
 
             currentStage = "UPLOADING_MEDIA";
@@ -466,47 +467,110 @@ public class InboxService {
         return toDto(repo.save(out));
     }
 
-    private byte[] toOggOpus(byte[] input, String mime) throws IOException, InterruptedException {
+
+    private byte[] toOggOpus(
+            byte[] input,
+            String mime
+    ) throws IOException, InterruptedException {
+
+        if (input == null || input.length == 0) {
+            throw new IllegalArgumentException("Audio file is empty.");
+        }
 
         String ext = mime.contains("webm") ? ".webm"
                 : mime.contains("mp4") ? ".m4a"
+                : mime.contains("mpeg") ? ".mp3"
+                : mime.contains("wav") ? ".wav"
+                : mime.contains("aac") ? ".aac"
+                : mime.contains("ogg") ? ".ogg"
                 : ".audio";
 
         Path in = Files.createTempFile("voice-in-", ext);
         Path out = Files.createTempFile("voice-out-", ".ogg");
 
         try {
+
             Files.write(in, input);
 
-            Process p = new ProcessBuilder(
-                    "ffmpeg", "-y",
+            Process process = new ProcessBuilder(
+                    "ffmpeg",
+                    "-y",
                     "-i", in.toString(),
                     "-vn",
+                    "-map", "0:a:0",
                     "-c:a", "libopus",
+                    "-application", "voip",
                     "-b:a", "32k",
                     "-ar", "48000",
                     "-ac", "1",
+                    "-f", "ogg",
                     out.toString()
-            ).redirectErrorStream(true).start();
+            )
+                    .redirectErrorStream(true)
+                    .start();
 
-            String log = new String(p.getInputStream().readAllBytes());
+            ByteArrayOutputStream processLog = new ByteArrayOutputStream();
 
-            if (!p.waitFor(30, TimeUnit.SECONDS)) {
-                p.destroyForcibly();
-                throw new IllegalStateException("Audio conversion timed out.");
+            Thread logReader = new Thread(() -> {
+                try {
+                    process.getInputStream().transferTo(processLog);
+                } catch (IOException ignored) {
+                }
+            });
+
+            logReader.start();
+
+            boolean completed = process.waitFor(
+                    30,
+                    TimeUnit.SECONDS
+            );
+
+            if (!completed) {
+
+                process.destroyForcibly();
+                process.waitFor();
+
+                throw new IllegalStateException(
+                        "Audio conversion timed out."
+                );
             }
 
-            if (p.exitValue() != 0) {
-                throw new IllegalStateException("Audio conversion failed: " + log);
+            logReader.join(2000);
+
+            String ffmpegLog = new String(
+                    processLog.toByteArray(),
+                    StandardCharsets.UTF_8
+            );
+
+            if (process.exitValue() != 0) {
+                throw new IllegalStateException(
+                        "FFmpeg conversion failed: " + ffmpegLog
+                );
             }
 
-            return Files.readAllBytes(out);
+            byte[] converted = Files.readAllBytes(out);
+
+            if (converted.length == 0) {
+                throw new IllegalStateException(
+                        "FFmpeg generated an empty audio file."
+                );
+            }
+
+            if (converted.length > MAX_AUDIO) {
+                throw new IllegalArgumentException(
+                        "Converted audio exceeds the 16 MB limit."
+                );
+            }
+
+            return converted;
 
         } finally {
+
             Files.deleteIfExists(in);
             Files.deleteIfExists(out);
         }
     }
+
 
     private String preview(WhatsappEntity m) {
 
