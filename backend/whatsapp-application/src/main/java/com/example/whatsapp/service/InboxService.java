@@ -1,3 +1,4 @@
+
 package com.example.whatsapp.service;
 
 import com.example.whatsapp.client.WhatsappClient;
@@ -15,6 +16,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -55,25 +57,34 @@ public class InboxService {
         return LocalDateTime.now(clock);
     }
 
+    // =========================================================
+    // CONVERSATIONS
+    // =========================================================
+
     @Transactional(readOnly = true)
     public List<ConversationDto> conversations(Long companyId) {
 
         getWhatsappCompany(companyId);
 
         Map<String, Long> unread = new HashMap<>();
-        for (Object[] r : repo.unreadCounts()) {
-            unread.put((String) r[0], (Long) r[1]);
+
+        for (Object[] r : repo.unreadCounts(companyId)) {
+            unread.put((String) r[0], ((Number) r[1]).longValue());
         }
 
         Map<String, LocalDateTime> lastInbound = new HashMap<>();
-        for (Object[] r : repo.lastInboundTimes()) {
+
+        for (Object[] r : repo.lastInboundTimes(companyId)) {
             lastInbound.put((String) r[0], (LocalDateTime) r[1]);
         }
 
-        return repo.findLatestPerPhone()
+        return repo.findLatestPerPhone(companyId)
                 .stream()
                 .map(m -> {
-                    LocalDateTime inboundTime = lastInbound.get(m.getRecipientPhone());
+
+                    LocalDateTime inboundTime =
+                            lastInbound.get(m.getRecipientPhone());
+
                     LocalDateTime expiresAt = inboundTime == null
                             ? null
                             : inboundTime.plusHours(WINDOW_HOURS);
@@ -89,36 +100,66 @@ public class InboxService {
                             expiresAt
                     );
                 })
-                .sorted(Comparator.comparing(ConversationDto::lastMessageAt).reversed())
+                .sorted(
+                        Comparator.comparing(
+                                ConversationDto::lastMessageAt,
+                                Comparator.nullsLast(Comparator.naturalOrder())
+                        ).reversed()
+                )
                 .toList();
     }
 
+    // =========================================================
+    // MESSAGES
+    // =========================================================
+
     @Transactional(readOnly = true)
     public List<InboxMessageDto> messages(Long companyId, String phone) {
+
         getWhatsappCompany(companyId);
-        return repo.findByCompany_IdAndRecipientPhoneOrderByCreatedAtAsc(companyId, phone)
+
+        return repo.findByCompany_IdAndRecipientPhoneOrderByCreatedAtAsc(
+                        companyId,
+                        phone
+                )
                 .stream()
                 .map(this::toDto)
                 .toList();
     }
 
+    // =========================================================
+    // MARK CONVERSATION AS READ
+    // =========================================================
+
     @Transactional
     public void markRead(Long companyId, String phone) {
+
         getWhatsappCompany(companyId);
-        repo.markConversationReadByCompany(companyId, phone);
+
+        repo.markConversationRead(companyId, phone);
     }
+
+    // =========================================================
+    // CHECK 24-HOUR WHATSAPP WINDOW
+    // =========================================================
 
     private WhatsappEntity requireOpenWindow(Long companyId, String phone) {
 
         WhatsappEntity lastIn = repo
-                .findFirstByRecipientPhoneAndDirectionOrderByCreatedAtDesc(phone, "INBOUND")
+                .findFirstByCompany_IdAndRecipientPhoneAndDirectionOrderByCreatedAtDesc(
+                        companyId,
+                        phone,
+                        "INBOUND"
+                )
                 .orElseThrow(() -> new IllegalStateException(
                         "This contact has not messaged you yet. Send a template first."
                 ));
 
-        LocalDateTime expiry = lastIn.getCreatedAt().plusHours(WINDOW_HOURS);
+        LocalDateTime expiry =
+                lastIn.getCreatedAt().plusHours(WINDOW_HOURS);
 
         if (!currentTime().isBefore(expiry)) {
+
             throw new IllegalStateException(
                     "The 24-hour reply window is closed. Send an approved template instead."
             );
@@ -127,6 +168,10 @@ public class InboxService {
         return lastIn;
     }
 
+    // =========================================================
+    // GET WHATSAPP COMPANY
+    // =========================================================
+
     private Company getWhatsappCompany(Long companyId) {
 
         if (companyId == null) {
@@ -134,30 +179,50 @@ public class InboxService {
         }
 
         Company company = companyRepo.findById(companyId)
-                .orElseThrow(() -> new IllegalArgumentException("Company not found."));
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Company not found."
+                ));
 
         if (company.getWhatsappAccessToken() == null
                 || company.getWhatsappAccessToken().isBlank()) {
-            throw new IllegalStateException("WhatsApp access token is missing for this company.");
+
+            throw new IllegalStateException(
+                    "WhatsApp access token is missing for this company."
+            );
         }
 
         if (company.getWhatsappPhoneNumberId() == null
                 || company.getWhatsappPhoneNumberId().isBlank()) {
-            throw new IllegalStateException("WhatsApp Phone Number ID is missing for this company.");
+
+            throw new IllegalStateException(
+                    "WhatsApp Phone Number ID is missing for this company."
+            );
         }
 
         if (company.getWhatsappApiVersion() == null
                 || company.getWhatsappApiVersion().isBlank()) {
-            throw new IllegalStateException("WhatsApp API version is missing for this company.");
+
+            throw new IllegalStateException(
+                    "WhatsApp API version is missing for this company."
+            );
         }
 
         return company;
     }
 
+    // =========================================================
+    // REPLY TEXT
+    // =========================================================
+
     @Transactional
-    public InboxMessageDto reply(Long companyId, String phone, String text) {
+    public InboxMessageDto reply(
+            Long companyId,
+            String phone,
+            String text
+    ) {
 
         Company company = getWhatsappCompany(companyId);
+
         WhatsappEntity lastIn = requireOpenWindow(companyId, phone);
 
         if (text == null || text.isBlank()) {
@@ -175,16 +240,28 @@ public class InboxService {
         out.setStatus("PROCESSING");
 
         try {
-            out.setWhatsappMessageId(client.sendText(company, phone, text));
+
+            out.setWhatsappMessageId(
+                    client.sendText(company, phone, text)
+            );
+
             out.setStatus("SENT");
             out.setSentAt(currentTime());
+
         } catch (Exception e) {
+
+            log.error("WhatsApp text reply failed", e);
+
             out.setStatus("FAILED");
             out.setErrorMessage(errorMessage(e));
         }
 
         return toDto(repo.save(out));
     }
+
+    // =========================================================
+    // REPLY WITH MEDIA
+    // =========================================================
 
     @Transactional
     public InboxMessageDto replyMedia(
@@ -195,6 +272,7 @@ public class InboxService {
     ) {
 
         Company company = getWhatsappCompany(companyId);
+
         WhatsappEntity lastIn = requireOpenWindow(companyId, phone);
 
         if (file == null || file.isEmpty()) {
@@ -213,28 +291,43 @@ public class InboxService {
         long maxSize;
 
         if (mime.equals("image/jpeg") || mime.equals("image/png")) {
+
             messageType = "IMAGE";
             maxSize = MAX_IMAGE;
+
         } else if (mime.startsWith("audio/")) {
+
             messageType = "AUDIO";
             maxSize = MAX_AUDIO;
-        } else if (mime.equals("video/mp4") || mime.equals("video/3gpp")) {
+
+        } else if (mime.equals("video/mp4")
+                || mime.equals("video/3gpp")) {
+
             messageType = "VIDEO";
             maxSize = MAX_VIDEO;
+
         } else if (mime.equals("application/pdf")
                 || mime.equals("application/msword")
                 || mime.equals("application/vnd.openxmlformats-officedocument.wordprocessingml.document")
                 || mime.equals("application/vnd.ms-excel")
                 || mime.equals("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
                 || mime.equals("text/plain")) {
+
             messageType = "DOCUMENT";
             maxSize = MAX_DOCUMENT;
+
         } else {
-            throw new IllegalArgumentException("Unsupported file type: " + mime);
+
+            throw new IllegalArgumentException(
+                    "Unsupported file type: " + mime
+            );
         }
 
         if (file.getSize() > maxSize) {
-            throw new IllegalArgumentException(messageType + " file exceeds the allowed size.");
+
+            throw new IllegalArgumentException(
+                    messageType + " file exceeds the allowed size."
+            );
         }
 
         WhatsappEntity out = new WhatsappEntity();
@@ -248,13 +341,15 @@ public class InboxService {
         out.setDirection("OUTBOUND");
         out.setStatus("PROCESSING");
 
-        String currentStage = "READING_AUDIO";
+        String currentStage = "READING_MEDIA";
 
         try {
+
             byte[] data = file.getBytes();
 
             String uploadMime = mime;
 
+            // AUDIO CONVERSION
             if ("AUDIO".equals(messageType)) {
 
                 currentStage = "CONVERTING_AUDIO";
@@ -268,6 +363,7 @@ public class InboxService {
                 out.setMimeType("audio/ogg");
             }
 
+            // UPLOAD MEDIA TO META
             currentStage = "UPLOADING_MEDIA";
 
             String mediaId = client.uploadMedia(
@@ -279,36 +375,59 @@ public class InboxService {
 
             out.setMediaId(mediaId);
 
+            // SEND MEDIA MESSAGE
             currentStage = "SENDING_" + messageType;
 
             String whatsappMessageId;
 
             switch (messageType) {
+
                 case "IMAGE":
+
                     whatsappMessageId = client.sendImage(
-                            company, phone, mediaId, caption
+                            company,
+                            phone,
+                            mediaId,
+                            caption
                     );
+
                     break;
 
                 case "AUDIO":
+
                     whatsappMessageId = client.sendAudio(
-                            company, phone, mediaId
+                            company,
+                            phone,
+                            mediaId
                     );
+
                     break;
 
                 case "VIDEO":
+
                     whatsappMessageId = client.sendVideo(
-                            company, phone, mediaId, caption
+                            company,
+                            phone,
+                            mediaId,
+                            caption
                     );
+
                     break;
 
                 case "DOCUMENT":
+
                     whatsappMessageId = client.sendDocument(
-                            company, phone, mediaId, originalFilename, caption
+                            company,
+                            phone,
+                            mediaId,
+                            originalFilename,
+                            caption
                     );
+
                     break;
 
                 default:
+
                     throw new IllegalStateException(
                             "Unsupported message type: " + messageType
                     );
@@ -339,10 +458,23 @@ public class InboxService {
         return toDto(repo.save(out));
     }
 
-    public WhatsappClient.MediaFile media(Long companyId, String mediaId) {
+    // =========================================================
+    // DOWNLOAD MEDIA
+    // =========================================================
+
+    public WhatsappClient.MediaFile media(
+            Long companyId,
+            String mediaId
+    ) {
+
         Company company = getWhatsappCompany(companyId);
+
         return client.downloadMedia(company, mediaId);
     }
+
+    // =========================================================
+    // SEND TEMPLATE
+    // =========================================================
 
     @Transactional
     public InboxMessageDto sendTemplate(
@@ -352,20 +484,33 @@ public class InboxService {
     ) {
 
         if (phone == null || phone.isBlank()) {
-            throw new IllegalArgumentException("Recipient phone number is required.");
+
+            throw new IllegalArgumentException(
+                    "Recipient phone number is required."
+            );
         }
 
         Company company = getWhatsappCompany(companyId);
 
         if (request == null || request.getTemplateId() == null) {
-            throw new IllegalArgumentException("Please select a template.");
+
+            throw new IllegalArgumentException(
+                    "Please select a template."
+            );
         }
 
-        TemplateEntity template = templateRepo.findById(request.getTemplateId())
-                .orElseThrow(() -> new IllegalArgumentException("Template not found."));
+        TemplateEntity template = templateRepo.findById(
+                        request.getTemplateId()
+                )
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Template not found."
+                ));
 
         if (!"APPROVED".equalsIgnoreCase(template.getStatus())) {
-            throw new IllegalStateException("Only approved WhatsApp templates can be sent.");
+
+            throw new IllegalStateException(
+                    "Only approved WhatsApp templates can be sent."
+            );
         }
 
         String templateName = template.getName();
@@ -378,13 +523,19 @@ public class InboxService {
         if (request.getTemplateName() != null
                 && !request.getTemplateName().isBlank()
                 && !templateName.equals(request.getTemplateName())) {
-            throw new IllegalArgumentException("The selected template does not match the request.");
+
+            throw new IllegalArgumentException(
+                    "The selected template does not match the request."
+            );
         }
 
         if (request.getLanguage() != null
                 && !request.getLanguage().isBlank()
                 && !language.equals(request.getLanguage())) {
-            throw new IllegalArgumentException("The selected template language does not match.");
+
+            throw new IllegalArgumentException(
+                    "The selected template language does not match."
+            );
         }
 
         List<String> parameters = request.getParameters() == null
@@ -394,14 +545,23 @@ public class InboxService {
         int expectedParameters = template.getVariableCount();
 
         if (parameters.size() != expectedParameters) {
+
             throw new IllegalArgumentException(
-                    "This template requires " + expectedParameters
-                            + " body parameter(s), but received " + parameters.size() + ".");
+                    "This template requires "
+                            + expectedParameters
+                            + " body parameter(s), but received "
+                            + parameters.size()
+                            + "."
+            );
         }
 
         for (String parameter : parameters) {
+
             if (parameter == null || parameter.isBlank()) {
-                throw new IllegalArgumentException("Template parameter values cannot be empty.");
+
+                throw new IllegalArgumentException(
+                        "Template parameter values cannot be empty."
+                );
             }
         }
 
@@ -409,18 +569,28 @@ public class InboxService {
 
         if (List.of("IMAGE", "VIDEO", "DOCUMENT").contains(headerType)
                 && (headerMediaUrl == null || headerMediaUrl.isBlank())) {
+
             throw new IllegalStateException(
-                    "The template has a " + headerType
-                            + " header, but its saved media URL is missing.");
+                    "The template has a "
+                            + headerType
+                            + " header, but its saved media URL is missing."
+            );
         }
 
         if ("LOCATION".equals(headerType)) {
+
             throw new IllegalStateException(
-                    "LOCATION template headers are not supported by the current Inbox sender.");
+                    "LOCATION template headers are not supported by the current Inbox sender."
+            );
         }
 
+        // COMPANY-SPECIFIC RECIPIENT LOOKUP
         String recipientName = repo
-                .findFirstByRecipientPhoneAndDirectionOrderByCreatedAtDesc(phone, "INBOUND")
+                .findFirstByCompany_IdAndRecipientPhoneAndDirectionOrderByCreatedAtDesc(
+                        company.getId(),
+                        phone,
+                        "INBOUND"
+                )
                 .map(WhatsappEntity::getRecipientName)
                 .orElse(phone);
 
@@ -451,15 +621,25 @@ public class InboxService {
         out.setStatus("PROCESSING");
 
         try {
+
             String messageId = client.sendTemplate(
-                    company, phone, templateName, language,
-                    parameters, headerType, headerMediaUrl);
+                    company,
+                    phone,
+                    templateName,
+                    language,
+                    parameters,
+                    headerType,
+                    headerMediaUrl
+            );
 
             out.setWhatsappMessageId(messageId);
             out.setStatus("SENT");
             out.setSentAt(currentTime());
 
         } catch (Exception ex) {
+
+            log.error("WhatsApp template sending failed", ex);
+
             out.setStatus("FAILED");
             out.setErrorMessage(errorMessage(ex));
         }
@@ -467,6 +647,9 @@ public class InboxService {
         return toDto(repo.save(out));
     }
 
+    // =========================================================
+    // CONVERT AUDIO TO OGG OPUS
+    // =========================================================
 
     private byte[] toOggOpus(
             byte[] input,
@@ -474,7 +657,10 @@ public class InboxService {
     ) throws IOException, InterruptedException {
 
         if (input == null || input.length == 0) {
-            throw new IllegalArgumentException("Audio file is empty.");
+
+            throw new IllegalArgumentException(
+                    "Audio file is empty."
+            );
         }
 
         String ext = mime.contains("webm") ? ".webm"
@@ -509,12 +695,17 @@ public class InboxService {
                     .redirectErrorStream(true)
                     .start();
 
-            ByteArrayOutputStream processLog = new ByteArrayOutputStream();
+            ByteArrayOutputStream processLog =
+                    new ByteArrayOutputStream();
 
             Thread logReader = new Thread(() -> {
+
                 try {
+
                     process.getInputStream().transferTo(processLog);
+
                 } catch (IOException ignored) {
+                    // Process output logging only.
                 }
             });
 
@@ -543,6 +734,7 @@ public class InboxService {
             );
 
             if (process.exitValue() != 0) {
+
                 throw new IllegalStateException(
                         "FFmpeg conversion failed: " + ffmpegLog
                 );
@@ -551,12 +743,14 @@ public class InboxService {
             byte[] converted = Files.readAllBytes(out);
 
             if (converted.length == 0) {
+
                 throw new IllegalStateException(
                         "FFmpeg generated an empty audio file."
                 );
             }
 
             if (converted.length > MAX_AUDIO) {
+
                 throw new IllegalArgumentException(
                         "Converted audio exceeds the 16 MB limit."
                 );
@@ -571,6 +765,9 @@ public class InboxService {
         }
     }
 
+    // =========================================================
+    // MESSAGE PREVIEW
+    // =========================================================
 
     private String preview(WhatsappEntity m) {
 
@@ -583,16 +780,31 @@ public class InboxService {
                 : "[" + m.getMessageType() + "]";
     }
 
-    private String render(String body, List<String> parameters) {
+    // =========================================================
+    // RENDER TEMPLATE BODY
+    // =========================================================
+
+    private String render(
+            String body,
+            List<String> parameters
+    ) {
 
         String result = body == null ? "" : body;
 
         for (int i = 0; i < parameters.size(); i++) {
-            result = result.replace("{{" + (i + 1) + "}}", parameters.get(i));
+
+            result = result.replace(
+                    "{{" + (i + 1) + "}}",
+                    parameters.get(i)
+            );
         }
 
         return result;
     }
+
+    // =========================================================
+    // ERROR MESSAGE
+    // =========================================================
 
     private String errorMessage(Exception e) {
 
@@ -605,6 +817,10 @@ public class InboxService {
         return message;
     }
 
+    // =========================================================
+    // TEMPLATE BUTTONS
+    // =========================================================
+
     private List<InboxButtonDto> buttons(WhatsappEntity m) {
 
         String json = m.getButtonsJson();
@@ -614,11 +830,27 @@ public class InboxService {
         }
 
         try {
-            return mapper.readValue(json, new TypeReference<List<InboxButtonDto>>() {});
+
+            return mapper.readValue(
+                    json,
+                    new TypeReference<List<InboxButtonDto>>() {}
+            );
+
         } catch (Exception e) {
+
+            log.warn(
+                    "Unable to parse WhatsApp template buttons for message ID {}",
+                    m.getId(),
+                    e
+            );
+
             return List.of();
         }
     }
+
+    // =========================================================
+    // ENTITY TO DTO
+    // =========================================================
 
     private InboxMessageDto toDto(WhatsappEntity m) {
 
