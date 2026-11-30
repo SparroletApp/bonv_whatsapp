@@ -33,6 +33,7 @@ public class WebhookService {
     private final TemplateService templateService;
     private final AutoReplyService autoReplyService;
     private final ObjectMapper mapper;
+    private final BotEngine botEngine;
 
     @Transactional
     public void handle(String rawBody, Company company) {
@@ -50,7 +51,6 @@ public class WebhookService {
                 for (JsonNode change : entry.path("changes")) {
 
                     JsonNode value = change.path("value");
-
                     String field = change.path("field").asText();
 
                     log.info("Webhook field: {}", field);
@@ -58,20 +58,18 @@ public class WebhookService {
                     switch (field) {
 
                         case "messages" -> {
-
                             handleStatuses(value.path("statuses"));
-
                             handleInbound(value, company);
+
+                            // Start/continue the active bot flow
+                            botEngine.processWebhook(root, company);
                         }
 
                         case "message_template_status_update" ->
-
                                 templateService.applyWebhookStatus(
                                         wabaId,
-                                        value.path("message_template_id")
-                                                .asText(null),
-                                        value.path("message_template_name")
-                                                .asText(null),
+                                        value.path("message_template_id").asText(null),
+                                        value.path("message_template_name").asText(null),
                                         value.path("event").asText(null),
                                         value.path("reason").asText(null)
                                 );
