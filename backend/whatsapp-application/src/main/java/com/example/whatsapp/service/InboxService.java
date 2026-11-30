@@ -11,6 +11,7 @@ import com.example.whatsapp.repository.TemplateRepository;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -27,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class InboxService {
@@ -245,42 +247,70 @@ public class InboxService {
         out.setDirection("OUTBOUND");
         out.setStatus("PROCESSING");
 
+        String currentStage = "READING_AUDIO";
+
         try {
             byte[] data = file.getBytes();
 
-            // MIME type sent to Meta. For converted voice notes it includes the codec.
             String uploadMime = mime;
 
-            // WhatsApp only accepts Ogg/Opus voice notes, so convert browser recordings
             if ("AUDIO".equals(messageType) && !mime.equals("audio/ogg")) {
+
+                currentStage = "CONVERTING_AUDIO";
+
                 data = toOggOpus(data, mime);
-                mime = "audio/ogg";                        // stored value, used by the inbox player
-                uploadMime = "audio/ogg; codecs=opus";     // value sent to Meta
+
+                mime = "audio/ogg";
+                uploadMime = "audio/ogg; codecs=opus";
                 originalFilename = "voice.ogg";
+
                 out.setMimeType(mime);
             }
 
-            String mediaId = client.uploadMedia(company, data, uploadMime, originalFilename);
+            currentStage = "UPLOADING_MEDIA";
+
+            String mediaId = client.uploadMedia(
+                    company,
+                    data,
+                    uploadMime,
+                    originalFilename
+            );
+
             out.setMediaId(mediaId);
+
+            currentStage = "SENDING_" + messageType;
 
             String whatsappMessageId;
 
             switch (messageType) {
                 case "IMAGE":
-                    whatsappMessageId = client.sendImage(company, phone, mediaId, caption);
+                    whatsappMessageId = client.sendImage(
+                            company, phone, mediaId, caption
+                    );
                     break;
+
                 case "AUDIO":
-                    whatsappMessageId = client.sendAudio(company, phone, mediaId);
+                    whatsappMessageId = client.sendAudio(
+                            company, phone, mediaId
+                    );
                     break;
+
                 case "VIDEO":
-                    whatsappMessageId = client.sendVideo(company, phone, mediaId, caption);
+                    whatsappMessageId = client.sendVideo(
+                            company, phone, mediaId, caption
+                    );
                     break;
+
                 case "DOCUMENT":
                     whatsappMessageId = client.sendDocument(
-                            company, phone, mediaId, originalFilename, caption);
+                            company, phone, mediaId, originalFilename, caption
+                    );
                     break;
+
                 default:
-                    throw new IllegalStateException("Unsupported message type: " + messageType);
+                    throw new IllegalStateException(
+                            "Unsupported message type: " + messageType
+                    );
             }
 
             out.setWhatsappMessageId(whatsappMessageId);
@@ -288,8 +318,21 @@ public class InboxService {
             out.setSentAt(currentTime());
 
         } catch (Exception e) {
+
+            log.error(
+                    "WhatsApp media operation failed. Stage={}, Type={}, MIME={}, File={}",
+                    currentStage,
+                    messageType,
+                    mime,
+                    originalFilename,
+                    e
+            );
+
             out.setStatus("FAILED");
-            out.setErrorMessage(errorMessage(e));
+
+            out.setErrorMessage(
+                    currentStage + ": " + errorMessage(e)
+            );
         }
 
         return toDto(repo.save(out));
