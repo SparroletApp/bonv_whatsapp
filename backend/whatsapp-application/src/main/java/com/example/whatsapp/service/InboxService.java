@@ -68,17 +68,17 @@ public class InboxService {
 
         Map<String, Long> unread = new HashMap<>();
 
-        for (Object[] r : repo.unreadCounts(companyId)) {
+        for (Object[] r : repo.unreadCounts()) {
             unread.put((String) r[0], ((Number) r[1]).longValue());
         }
 
         Map<String, LocalDateTime> lastInbound = new HashMap<>();
 
-        for (Object[] r : repo.lastInboundTimes(companyId)) {
+        for (Object[] r : repo.lastInboundTimes()) {
             lastInbound.put((String) r[0], (LocalDateTime) r[1]);
         }
 
-        return repo.findLatestPerPhone(companyId)
+        return repo.findLatestPerPhone()
                 .stream()
                 .map(m -> {
 
@@ -136,7 +136,7 @@ public class InboxService {
 
         getWhatsappCompany(companyId);
 
-        repo.markConversationRead(companyId, phone);
+        repo.markConversationRead(phone);
     }
 
     // =========================================================
