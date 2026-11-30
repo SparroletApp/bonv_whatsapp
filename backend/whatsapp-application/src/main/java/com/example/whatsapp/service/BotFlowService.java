@@ -49,7 +49,6 @@ public class BotFlowService {
     private final TemplateRepository templateRepo;
     private final ObjectMapper mapper;
 
-    // ---------------------------------------------------------------- queries
 
     @Transactional(readOnly = true)
     public List<BotFlowResponseDto> list(Long companyId) {
@@ -63,8 +62,6 @@ public class BotFlowService {
     public BotFlowResponseDto get(Long companyId, Long id) {
         return map(load(companyId, id));
     }
-
-    // --------------------------------------------------------------- commands
 
     @Transactional
     public BotFlowResponseDto create(Long companyId, BotFlowRequestDto r) {
@@ -157,9 +154,6 @@ public class BotFlowService {
         return v;
     }
 
-    /**
-     * Validates the graph against WhatsApp limits so a bad flow can never be saved.
-     */
     private void validateGraph(String json) {
 
         JsonNode root;
@@ -199,10 +193,45 @@ public class BotFlowService {
 
             switch (type) {
 
-                case "trigger" -> need(data, "buttonText", 100, "Trigger button text");
+                // Main WhatsApp template node
+                case "template" -> {
+                    need(data, "templateName", 255, "Template name");
 
-                case "text" -> need(data, "text", 4096, "Text message");
+                    JsonNode buttons = data.path("buttons");
 
+                    if (!buttons.isArray() || buttons.isEmpty()) {
+                        throw new IllegalArgumentException(
+                                "Template must contain at least one Quick Reply button"
+                        );
+                    }
+
+                    if (buttons.size() > 10) {
+                        throw new IllegalArgumentException(
+                                "Template can have at most 10 buttons"
+                        );
+                    }
+
+                    Set<String> buttonIds = new HashSet<>();
+
+                    for (JsonNode button : buttons) {
+
+                        String buttonId = str(button, "id").trim();
+
+                        if (buttonId.isEmpty() || !buttonIds.add(buttonId)) {
+                            throw new IllegalArgumentException(
+                                    "Template button has an invalid or duplicate id"
+                            );
+                        }
+
+                        need(button, "title", 20, "Template button title");
+                    }
+                }
+
+                case "trigger" ->
+                        need(data, "buttonText", 100, "Trigger button text");
+
+                case "text" ->
+                        need(data, "text", 4096, "Text message");
                 case "image" -> {
                     String url = need(data, "url", 1000, "Image URL");
                     if (!url.toLowerCase().startsWith("https://")) {
