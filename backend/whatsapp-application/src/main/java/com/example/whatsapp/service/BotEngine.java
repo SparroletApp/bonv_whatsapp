@@ -1,3 +1,4 @@
+
 package com.example.whatsapp.service;
 
 import com.example.whatsapp.entity.BotFlowEntity;
@@ -18,20 +19,14 @@ import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Runtime for the visual bot builder.
- *
- * Handles three kinds of inbound messages:
- *  - template Quick Reply tap  (type "button")      -> starts a flow
- *  - button / list reply       (type "interactive") -> continues a flow
- *  - typed text                (type "text")        -> answers an Input node
- */
 @Service
 @Slf4j
 @RequiredArgsConstructor
@@ -58,266 +53,847 @@ public class BotEngine {
     private final WhatsappRepository whatsappRepo;
     private final ObjectMapper mapper;
 
-    private record Graph(Map<String, JsonNode> nodes, List<JsonNode> edges) {
+    private record Graph(
+            Map<String, JsonNode> nodes,
+            List<JsonNode> edges
+    ) {
     }
 
-    // =====================================================================
-    // ENTRY POINT (called from WebhookController)
-    // =====================================================================
+    /**
+     * The node where the flow should start after a template button is clicked.
+     */
+    private record TriggerMatch(
+            String nodeId,
+            String buttonId,
+            String buttonTitle
+    ) {
+    }
+
+    // ============================================================
+    // WEBHOOK ENTRY POINT
+    // ============================================================
 
     @Async
     public void processWebhook(JsonNode root, Company company) {
 
+        if (root == null || company == null || company.getId() == null) {
+            log.warn("Bot webhook ignored: root or company is missing");
+            return;
+        }
+
+        Long companyId = company.getId();
+
+        log.info("Bot webhook processing started for company {}", companyId);
+
         for (JsonNode entry : root.path("entry")) {
+
             for (JsonNode change : entry.path("changes")) {
-                for (JsonNode msg : change.path("value").path("messages")) {
+
+                JsonNode messages = change.path("value").path("messages");
+
+                if (!messages.isArray()) {
+                    continue;
+                }
+
+                for (JsonNode msg : messages) {
 
                     try {
                         handleMessage(company, msg);
+
                     } catch (Exception e) {
+
                         log.error(
-                                "Bot failed for message {} (company {})",
-                                msg.path("id").asText(),
-                                company.getId(),
+                                "Bot execution failed. Company={}, messageId={}, type={}",
+                                companyId,
+                                str(msg, "id"),
+                                str(msg, "type"),
                                 e
                         );
                     }
                 }
             }
         }
+
+        log.info("Bot webhook processing completed for company {}", companyId);
     }
+
+    // ============================================================
+    // INCOMING MESSAGE ROUTING
+    // ============================================================
 
     private void handleMessage(Company company, JsonNode msg) throws Exception {
 
-        String from = str(msg, "from");
+        String from = str(msg, "from").trim();
+        String type = str(msg, "type").trim();
 
         if (from.isBlank()) {
+            log.warn("Bot ignored incoming message because sender phone is empty");
             return;
         }
 
-        switch (str(msg, "type")) {
-            case "button" -> onTemplateButton(company, from, msg);
-            case "interactive" -> onInteractive(company, from, msg);
-            case "text" -> onText(company, from, msg);
-            default -> {
-                // images, audio, etc. are ignored by the bot
-            }
+        log.info(
+                "Bot received message. Company={}, phone={}, type={}",
+                company.getId(),
+                from,
+                type
+        );
+
+        switch (type) {
+
+            case "button" ->
+                    onTemplateButton(company, from, msg);
+
+            case "interactive" ->
+                    onInteractive(company, from, msg);
+
+            case "text" ->
+                    onText(company, from, msg);
+
+            default -> log.debug(
+                    "Bot does not currently handle message type '{}' from {}",
+                    type,
+                    from
+            );
         }
     }
 
-    // =====================================================================
-    // 1) TEMPLATE QUICK REPLY TAP -> START FLOW
-    // =====================================================================
+    // ============================================================
+    // 1. TEMPLATE QUICK REPLY -> START FLOW
+    // ============================================================
 
-    private void onTemplateButton(Company company, String from, JsonNode msg) throws Exception {
+    private void onTemplateButton(
+            Company company,
+            String from,
+            JsonNode msg
+    ) throws Exception {
 
-        String buttonText = str(msg.path("button"), "text").trim();
+        JsonNode button = msg.path("button");
 
-        if (buttonText.isEmpty()) {
+        String buttonText = str(button, "text").trim();
+        String buttonPayload = str(button, "payload").trim();
+
+        if (buttonText.isBlank() && buttonPayload.isBlank()) {
+            log.warn(
+                    "Template button message has no text or payload. Company={}, phone={}",
+                    company.getId(),
+                    from
+            );
             return;
         }
 
-        String templateName = null;
-        String contextId = str(msg.path("context"), "id");
+        log.info(
+                "Template button received. Company={}, phone={}, text={}, payload={}",
+                company.getId(),
+                from,
+                buttonText,
+                buttonPayload
+        );
 
-        if (!contextId.isBlank()) {
-            templateName = whatsappRepo.findFirstByWhatsappMessageId(contextId)
-                    .map(WhatsappEntity::getTemplateName)
-                    .orElse(null);
-        }
+        // Find the template name using the original outgoing WhatsApp message.
+        String templateName = findOriginalTemplateName(msg);
+
+        log.info(
+                "Template information resolved. Company={}, templateName={}",
+                company.getId(),
+                templateName
+        );
 
         List<BotFlowEntity> flows =
-                flowRepo.findByCompany_IdAndActiveTrueOrderByUpdatedAtDesc(company.getId());
+                flowRepo.findByCompany_IdAndActiveTrueOrderByUpdatedAtDesc(
+                        company.getId()
+                );
+
+        if (flows == null || flows.isEmpty()) {
+            log.warn(
+                    "No active bot flows found for company {}",
+                    company.getId()
+            );
+            return;
+        }
+
+        log.info(
+                "Found {} active bot flows for company {}",
+                flows.size(),
+                company.getId()
+        );
 
         for (BotFlowEntity flow : flows) {
 
-            if (templateName != null
-                    && flow.getTemplateName() != null
-                    && !templateName.equalsIgnoreCase(flow.getTemplateName())) {
-                continue;
+            try {
+
+                // If the original template is known, avoid starting a flow
+                // belonging to another template.
+                if (templateName != null
+                        && flow.getTemplateName() != null
+                        && !templateName.equalsIgnoreCase(flow.getTemplateName())) {
+
+                    continue;
+                }
+
+                Graph graph = parse(flow.getGraphJson());
+
+                TriggerMatch match = findTrigger(
+                        graph,
+                        buttonText,
+                        buttonPayload
+                );
+
+                if (match == null) {
+                    continue;
+                }
+
+                log.info(
+                        "Matching bot flow found. Company={}, flowId={}, flowName={}, nodeId={}",
+                        company.getId(),
+                        flow.getId(),
+                        flow.getName(),
+                        match.nodeId()
+                );
+
+                BotSessionEntity session = session(
+                        company.getId(),
+                        from
+                );
+
+                Map<String, String> vars = new HashMap<>();
+
+                vars.put("phone", from);
+                vars.put("button", buttonText);
+                vars.put("button_payload", buttonPayload);
+
+                if (!match.buttonTitle().isBlank()) {
+                    vars.put("last_choice", match.buttonTitle());
+                }
+
+                session.setFlowId(flow.getId());
+                session.setCurrentNodeId(null);
+                session.setWaitingFor("NONE");
+
+                putVars(session, vars);
+
+                /*
+                 * If a template node has a button-specific outgoing edge,
+                 * start at its connected node.
+                 *
+                 * Otherwise start at the matching trigger/template node.
+                 */
+                String startNode = resolveTemplateStart(
+                        graph,
+                        match
+                );
+
+                if (startNode == null) {
+                    log.warn(
+                            "No outgoing connection found for flow {} and button '{}'",
+                            flow.getId(),
+                            buttonText
+                    );
+                    return;
+                }
+
+                run(
+                        company,
+                        graph,
+                        session,
+                        from,
+                        startNode
+                );
+
+                return;
+
+            } catch (Exception e) {
+
+                log.error(
+                        "Could not process flow {} for company {}",
+                        flow.getId(),
+                        company.getId(),
+                        e
+                );
+
+                throw e;
             }
-
-            Graph graph = parse(flow.getGraphJson());
-
-            String triggerId = findTrigger(graph, buttonText);
-
-            if (triggerId == null) {
-                continue;
-            }
-
-            BotSessionEntity session = session(company.getId(), from);
-
-            Map<String, String> vars = new HashMap<>();
-            vars.put("phone", from);
-            vars.put("button", buttonText);
-
-            session.setFlowId(flow.getId());
-            session.setCurrentNodeId(null);
-            session.setWaitingFor("NONE");
-            putVars(session, vars);
-
-            run(company, graph, session, from, triggerId);
-
-            return;
         }
 
-        log.debug("No active bot flow matches button '{}' for company {}", buttonText, company.getId());
+        log.warn(
+                "No active bot flow matched button '{}' / payload '{}' for company {}",
+                buttonText,
+                buttonPayload,
+                company.getId()
+        );
     }
 
-    private String findTrigger(Graph graph, String buttonText) {
+    /**
+     * Finds the name of the template that originally generated the
+     * customer's Quick Reply.
+     */
+    private String findOriginalTemplateName(JsonNode msg) {
 
-        for (Map.Entry<String, JsonNode> e : graph.nodes().entrySet()) {
+        String contextId = str(msg.path("context"), "id").trim();
 
-            JsonNode node = e.getValue();
+        if (contextId.isBlank()) {
+            return null;
+        }
 
-            if ("trigger".equals(str(node, "type"))
-                    && buttonText.equalsIgnoreCase(str(node.path("data"), "buttonText").trim())) {
-                return e.getKey();
+        try {
+
+            Optional<WhatsappEntity> original =
+                    whatsappRepo.findFirstByWhatsappMessageId(contextId);
+
+            return original
+                    .map(WhatsappEntity::getTemplateName)
+                    .filter(name -> !name.isBlank())
+                    .orElse(null);
+
+        } catch (Exception e) {
+
+            log.warn(
+                    "Could not resolve original template for WhatsApp message {}",
+                    contextId,
+                    e
+            );
+
+            return null;
+        }
+    }
+
+    /**
+     * Matches either:
+     *
+     * 1. A trigger node with data.buttonText.
+     * 2. A template node with data.buttons.
+     *
+     * Incoming WhatsApp button text and payload are both considered.
+     */
+    private TriggerMatch findTrigger(
+            Graph graph,
+            String buttonText,
+            String buttonPayload
+    ) {
+
+        // First check normal trigger nodes.
+        for (Map.Entry<String, JsonNode> entry : graph.nodes().entrySet()) {
+
+            JsonNode node = entry.getValue();
+
+            if (!"trigger".equals(nodeType(node))) {
+                continue;
+            }
+
+            JsonNode data = node.path("data");
+
+            String configuredText =
+                    str(data, "buttonText").trim();
+
+            String configuredPayload =
+                    str(data, "buttonPayload").trim();
+
+            boolean textMatches =
+                    !configuredText.isBlank()
+                            && configuredText.equalsIgnoreCase(buttonText);
+
+            boolean payloadMatches =
+                    !configuredPayload.isBlank()
+                            && configuredPayload.equalsIgnoreCase(buttonPayload);
+
+            if (textMatches || payloadMatches) {
+
+                return new TriggerMatch(
+                        entry.getKey(),
+                        "",
+                        configuredText
+                );
+            }
+        }
+
+        // Then check template nodes and their Quick Reply buttons.
+        for (Map.Entry<String, JsonNode> entry : graph.nodes().entrySet()) {
+
+            JsonNode node = entry.getValue();
+
+            if (!"template".equals(nodeType(node))) {
+                continue;
+            }
+
+            JsonNode buttons = node.path("data").path("buttons");
+
+            if (!buttons.isArray()) {
+                continue;
+            }
+
+            for (JsonNode b : buttons) {
+
+                String id = str(b, "id").trim();
+                String title = str(b, "title").trim();
+                String payload = str(b, "payload").trim();
+
+                boolean matches =
+                        equalsIgnoreCase(buttonText, title)
+                                || equalsIgnoreCase(buttonPayload, id)
+                                || equalsIgnoreCase(buttonPayload, payload)
+                                || equalsIgnoreCase(buttonText, id);
+
+                if (matches) {
+
+                    log.info(
+                            "Template node button matched. nodeId={}, buttonId={}, title={}",
+                            entry.getKey(),
+                            id,
+                            title
+                    );
+
+                    return new TriggerMatch(
+                            entry.getKey(),
+                            id.isBlank() ? payload : id,
+                            title
+                    );
+                }
             }
         }
 
         return null;
     }
 
-    // =====================================================================
-    // 2) BUTTON / LIST REPLY -> CONTINUE FLOW
-    // =====================================================================
+    /**
+     * Resolves the first node to execute after the customer clicks a
+     * template Quick Reply.
+     */
+    private String resolveTemplateStart(
+            Graph graph,
+            TriggerMatch match
+    ) {
 
-    private void onInteractive(Company company, String from, JsonNode msg) throws Exception {
+        JsonNode node = graph.nodes().get(match.nodeId());
+
+        if (node == null) {
+            return null;
+        }
+
+        String type = nodeType(node);
+
+        if ("trigger".equals(type)) {
+
+            String next = nextEdge(graph, match.nodeId(), "out");
+
+            if (next == null) {
+                next = nextEdge(graph, match.nodeId(), "default");
+            }
+
+            return next;
+        }
+
+        if ("template".equals(type)) {
+
+            // First try the button-specific connection.
+            if (!match.buttonId().isBlank()) {
+
+                String next = nextEdge(
+                        graph,
+                        match.nodeId(),
+                        match.buttonId()
+                );
+
+                if (next != null) {
+                    return next;
+                }
+
+                next = nextEdge(
+                        graph,
+                        match.nodeId(),
+                        "button-" + match.buttonId()
+                );
+
+                if (next != null) {
+                    return next;
+                }
+            }
+
+            // Then try the standard outgoing connection.
+            String next = nextEdge(graph, match.nodeId(), "out");
+
+            if (next == null) {
+                next = nextEdge(graph, match.nodeId(), "default");
+            }
+
+            if (next != null) {
+                return next;
+            }
+
+            // Allow the executor to process the template node itself.
+            return match.nodeId();
+        }
+
+        return match.nodeId();
+    }
+
+    // ============================================================
+    // 2. INTERACTIVE BUTTON / LIST REPLY -> CONTINUE FLOW
+    // ============================================================
+
+    private void onInteractive(
+            Company company,
+            String from,
+            JsonNode msg
+    ) throws Exception {
 
         JsonNode interactive = msg.path("interactive");
-        String kind = str(interactive, "type"); // button_reply | list_reply
 
-        String choiceId = str(interactive.path(kind), "id");
-        String choiceTitle = str(interactive.path(kind), "title");
+        String kind = str(interactive, "type").trim();
 
-        Optional<BotSessionEntity> opt = sessionRepo.findByCompanyIdAndPhone(company.getId(), from);
+        if (kind.isBlank()) {
+            log.warn("Interactive message has no type from {}", from);
+            return;
+        }
 
-        if (opt.isEmpty() || !"CHOICE".equals(opt.get().getWaitingFor())) {
+        JsonNode reply = interactive.path(kind);
+
+        String choiceId = str(reply, "id").trim();
+        String choiceTitle = str(reply, "title").trim();
+
+        if (choiceId.isBlank() && choiceTitle.isBlank()) {
+            log.warn(
+                    "Interactive reply has no id or title. Company={}, phone={}",
+                    company.getId(),
+                    from
+            );
+            return;
+        }
+
+        Optional<BotSessionEntity> opt =
+                sessionRepo.findByCompanyIdAndPhone(
+                        company.getId(),
+                        from
+                );
+
+        if (opt.isEmpty()) {
+
+            log.debug(
+                    "No bot session found for interactive reply from {}",
+                    from
+            );
+
             return;
         }
 
         BotSessionEntity session = opt.get();
+
+        if (!"CHOICE".equals(session.getWaitingFor())) {
+
+            log.debug(
+                    "Bot session is not waiting for a choice. Company={}, phone={}, waitingFor={}",
+                    company.getId(),
+                    from,
+                    session.getWaitingFor()
+            );
+
+            return;
+        }
+
         BotFlowEntity flow = activeFlow(company, session);
 
         if (flow == null) {
+
+            log.warn(
+                    "Active flow not found for bot session {}",
+                    session.getId()
+            );
+
             endSession(session);
             return;
         }
 
         Graph graph = parse(flow.getGraphJson());
+
         String current = session.getCurrentNodeId();
 
-        String next = nextEdge(graph, current, choiceId);
+        log.info(
+                "Interactive reply received. Company={}, flowId={}, currentNode={}, choiceId={}, choiceTitle={}",
+                company.getId(),
+                flow.getId(),
+                current,
+                choiceId,
+                choiceTitle
+        );
 
+        // Match by WhatsApp reply ID first.
+        String next = nextEdge(
+                graph,
+                current,
+                choiceId
+        );
+
+        // Some graph builders use the displayed title as the handle.
+        if (next == null && !choiceTitle.isBlank()) {
+
+            next = nextEdge(
+                    graph,
+                    current,
+                    choiceTitle
+            );
+        }
+
+        // Fallback path.
         if (next == null) {
-            next = nextEdge(graph, current, "default");
+            next = nextEdge(
+                    graph,
+                    current,
+                    "default"
+            );
         }
 
         Map<String, String> vars = vars(session);
+
         vars.put("last_choice", choiceTitle);
+        vars.put("last_choice_id", choiceId);
+
         putVars(session, vars);
 
         if (next == null) {
-            endSession(session);
+
+            log.warn(
+                    "No outgoing edge found for choice '{}' in flow {} at node {}",
+                    choiceId,
+                    flow.getId(),
+                    current
+            );
+
+            sender.sendText(
+                    company,
+                    from,
+                    "Please select one of the available options."
+            );
+
             return;
         }
 
-        run(company, graph, session, from, next);
+        run(
+                company,
+                graph,
+                session,
+                from,
+                next
+        );
     }
 
-    // =====================================================================
-    // 3) TYPED TEXT -> ANSWER INPUT NODE (or "Default" on a choice node)
-    // =====================================================================
+    // ============================================================
+    // 3. TEXT MESSAGE -> INPUT NODE
+    // ============================================================
 
-    private void onText(Company company, String from, JsonNode msg) throws Exception {
+    private void onText(
+            Company company,
+            String from,
+            JsonNode msg
+    ) throws Exception {
 
         String body = str(msg.path("text"), "body").trim();
 
-        Optional<BotSessionEntity> opt = sessionRepo.findByCompanyIdAndPhone(company.getId(), from);
+        if (body.isBlank()) {
+            return;
+        }
 
-        if (opt.isEmpty() || "NONE".equals(opt.get().getWaitingFor())) {
+        Optional<BotSessionEntity> opt =
+                sessionRepo.findByCompanyIdAndPhone(
+                        company.getId(),
+                        from
+                );
+
+        if (opt.isEmpty()) {
+            log.debug(
+                    "No active bot session for text message from {}",
+                    from
+            );
             return;
         }
 
         BotSessionEntity session = opt.get();
+
+        String waitingFor = session.getWaitingFor();
+
+        if (waitingFor == null || "NONE".equals(waitingFor)) {
+            return;
+        }
+
         BotFlowEntity flow = activeFlow(company, session);
 
         if (flow == null) {
+
+            log.warn(
+                    "Flow not found for text input. Session={}, company={}",
+                    session.getId(),
+                    company.getId()
+            );
+
             endSession(session);
             return;
         }
 
         Graph graph = parse(flow.getGraphJson());
+
         String current = session.getCurrentNodeId();
+
         JsonNode node = graph.nodes().get(current);
 
         if (node == null) {
+
+            log.error(
+                    "Current node {} not found in flow {}",
+                    current,
+                    flow.getId()
+            );
+
             endSession(session);
             return;
         }
 
-        if ("CHOICE".equals(session.getWaitingFor())) {
+        log.info(
+                "Text received for bot session. Company={}, flowId={}, nodeId={}, waitingFor={}",
+                company.getId(),
+                flow.getId(),
+                current,
+                waitingFor
+        );
 
-            // Customer typed instead of tapping: follow the "Default" path if there is one.
-            String next = nextEdge(graph, current, "default");
+        // If the customer types instead of selecting a button,
+        // follow the default branch when one exists.
+        if ("CHOICE".equals(waitingFor)) {
+
+            String next = nextEdge(
+                    graph,
+                    current,
+                    "default"
+            );
 
             if (next != null) {
-                run(company, graph, session, from, next);
+
+                Map<String, String> vars = vars(session);
+
+                vars.put("last_text", body);
+
+                putVars(session, vars);
+
+                run(
+                        company,
+                        graph,
+                        session,
+                        from,
+                        next
+                );
+
+            } else {
+
+                sender.sendText(
+                        company,
+                        from,
+                        "Please select one of the available options."
+                );
             }
 
             return;
         }
 
-        // waiting for INPUT
-        JsonNode data = node.path("data");
-        String inputType = str(data, "inputType");
-
-        if (!valid(inputType, body)) {
-            sender.sendText(
-                    company,
-                    from,
-                    "That doesn't look like a valid " + inputType + ". Please try again."
-            );
+        if (!"INPUT".equals(waitingFor)) {
             return;
         }
 
-        Map<String, String> vars = vars(session);
-        vars.put(str(data, "variable").trim(), body);
-        putVars(session, vars);
+        if (!"input".equals(nodeType(node))) {
 
-        String next = nextEdge(graph, current, "out");
+            log.error(
+                    "Session expected INPUT but current node type is {}. Flow={}, node={}",
+                    nodeType(node),
+                    flow.getId(),
+                    current
+            );
 
-        if (next == null) {
             endSession(session);
             return;
         }
 
-        run(company, graph, session, from, next);
+        JsonNode data = node.path("data");
+
+        String inputType = str(data, "inputType").trim();
+
+        if (!valid(inputType, body)) {
+
+            sender.sendText(
+                    company,
+                    from,
+                    "That doesn't look like a valid "
+                            + (inputType.isBlank() ? "value" : inputType)
+                            + ". Please try again."
+            );
+
+            return;
+        }
+
+        String variable = str(data, "variable").trim();
+
+        if (variable.isBlank()) {
+            variable = "answer";
+        }
+
+        Map<String, String> vars = vars(session);
+
+        vars.put(variable, body);
+
+        putVars(session, vars);
+
+        String next = nextEdge(
+                graph,
+                current,
+                "out"
+        );
+
+        if (next == null) {
+
+            log.info(
+                    "Input node completed and no next node exists. Flow={}, node={}",
+                    flow.getId(),
+                    current
+            );
+
+            endSession(session);
+            return;
+        }
+
+        run(
+                company,
+                graph,
+                session,
+                from,
+                next
+        );
     }
+
+    // ============================================================
+    // INPUT VALIDATION
+    // ============================================================
 
     private boolean valid(String inputType, String value) {
 
-        if (value.isBlank()) {
+        if (value == null || value.isBlank()) {
             return false;
         }
 
         return switch (inputType) {
-            case "number" -> NUMBER.matcher(value).matches();
-            case "email" -> EMAIL.matcher(value).matches();
-            case "phone" -> PHONE.matcher(value.replaceAll("[\\s-]", "")).matches();
+
+            case "number" ->
+                    NUMBER.matcher(value).matches();
+
+            case "email" ->
+                    EMAIL.matcher(value).matches();
+
+            case "phone" ->
+                    PHONE.matcher(
+                            value.replaceAll("[\\s-]", "")
+                    ).matches();
+
             default -> true;
         };
     }
 
-    // =====================================================================
+    // ============================================================
     // FLOW EXECUTOR
-    // =====================================================================
+    // ============================================================
 
-    /**
-     * Executes nodes starting at startId until the flow ends or a node needs the
-     * customer to answer (quick reply, list, input).
-     */
     private void run(
             Company company,
             Graph graph,
@@ -329,237 +905,747 @@ public class BotEngine {
         Map<String, String> vars = vars(session);
 
         String current = startId;
+
         int steps = 0;
 
-        while (current != null && steps++ < MAX_STEPS) {
+        log.info(
+                "Bot flow execution started. Company={}, flowId={}, startNode={}",
+                company.getId(),
+                session.getFlowId(),
+                startId
+        );
+
+        while (current != null && steps < MAX_STEPS) {
+
+            steps++;
 
             JsonNode node = graph.nodes().get(current);
 
             if (node == null) {
+
+                log.error(
+                        "Bot flow node not found. Flow={}, nodeId={}",
+                        session.getFlowId(),
+                        current
+                );
+
                 break;
             }
 
+            String type = nodeType(node);
+
             JsonNode data = node.path("data");
 
-            switch (str(node, "type")) {
+            log.info(
+                    "Executing bot node. Flow={}, nodeId={}, type={}, step={}",
+                    session.getFlowId(),
+                    current,
+                    type,
+                    steps
+            );
 
-                case "trigger" -> current = nextEdge(graph, current, "out");
+            switch (type) {
 
-                case "text" -> {
-                    sender.sendText(company, to, render(str(data, "text"), vars));
-                    pause();
-                    current = nextEdge(graph, current, "out");
+                // ------------------------------------------------
+                // TRIGGER NODE
+                // ------------------------------------------------
+
+                case "trigger" -> {
+
+                    current = nextEdge(
+                            graph,
+                            current,
+                            "out"
+                    );
                 }
 
+                // ------------------------------------------------
+                // TEMPLATE NODE
+                // ------------------------------------------------
+
+                case "template" -> {
+
+                    /*
+                     * The customer already received this template.
+                     * Do not send it again.
+                     *
+                     * Continue through its outgoing connection.
+                     */
+                    String next = nextEdge(
+                            graph,
+                            current,
+                            "out"
+                    );
+
+                    if (next == null) {
+                        next = nextEdge(
+                                graph,
+                                current,
+                                "default"
+                        );
+                    }
+
+                    current = next;
+                }
+
+                // ------------------------------------------------
+                // TEXT NODE
+                // ------------------------------------------------
+
+                case "text" -> {
+
+                    String message = render(
+                            str(data, "text"),
+                            vars
+                    );
+
+                    if (!message.isBlank()) {
+
+                        sender.sendText(
+                                company,
+                                to,
+                                message
+                        );
+
+                        pause();
+                    }
+
+                    current = nextEdge(
+                            graph,
+                            current,
+                            "out"
+                    );
+                }
+
+                // ------------------------------------------------
+                // IMAGE NODE
+                // ------------------------------------------------
+
                 case "image" -> {
+
+                    String url = str(data, "url").trim();
+
+                    String caption = render(
+                            str(data, "caption"),
+                            vars
+                    );
+
+                    if (url.isBlank()) {
+
+                        log.error(
+                                "Image node has no URL. Flow={}, node={}",
+                                session.getFlowId(),
+                                current
+                        );
+
+                        current = null;
+                        break;
+                    }
+
                     sender.sendImage(
                             company,
                             to,
-                            str(data, "url"),
-                            render(str(data, "caption"), vars)
+                            url,
+                            caption
                     );
-                    pause();
-                    current = nextEdge(graph, current, "out");
-                }
 
+                    pause();
+
+                    current = nextEdge(
+                            graph,
+                            current,
+                            "out"
+                    );
+                }
+                
                 case "input" -> {
-                    sender.sendText(company, to, render(str(data, "question"), vars));
-                    park(session, vars, "INPUT", current);
+
+                    String question = render(
+                            str(data, "question"),
+                            vars
+                    );
+
+                    sender.sendText(
+                            company,
+                            to,
+                            question
+                    );
+
+                    park(
+                            session,
+                            vars,
+                            "INPUT",
+                            current
+                    );
+
+                    log.info(
+                            "Bot session waiting for input. Flow={}, node={}, phone={}",
+                            session.getFlowId(),
+                            current,
+                            to
+                    );
+
                     return;
                 }
 
                 case "quickReply" -> {
+
+                    String message = render(
+                            str(data, "text"),
+                            vars
+                    );
+
+                    List<BotMessageSender.Option> options =
+                            options(data.path("buttons"));
+
+                    if (options.isEmpty()) {
+
+                        log.error(
+                                "Quick reply node has no buttons. Flow={}, node={}",
+                                session.getFlowId(),
+                                current
+                        );
+
+                        current = null;
+                        break;
+                    }
+
                     sender.sendButtons(
                             company,
                             to,
-                            render(str(data, "text"), vars),
-                            options(data.path("buttons"))
+                            message,
+                            options
                     );
-                    park(session, vars, "CHOICE", current);
+
+                    park(
+                            session,
+                            vars,
+                            "CHOICE",
+                            current
+                    );
+
+                    log.info(
+                            "Bot session waiting for quick reply. Flow={}, node={}, phone={}",
+                            session.getFlowId(),
+                            current,
+                            to
+                    );
+
                     return;
                 }
 
                 case "list" -> {
+
+                    String message = render(
+                            str(data, "text"),
+                            vars
+                    );
+
+                    String buttonLabel =
+                            str(data, "buttonLabel");
+
+                    List<BotMessageSender.Option> options =
+                            options(data.path("rows"));
+
+                    if (options.isEmpty()) {
+
+                        log.error(
+                                "List node has no rows. Flow={}, node={}",
+                                session.getFlowId(),
+                                current
+                        );
+
+                        current = null;
+                        break;
+                    }
+
                     sender.sendList(
                             company,
                             to,
-                            render(str(data, "text"), vars),
-                            str(data, "buttonLabel"),
-                            options(data.path("rows"))
+                            message,
+                            buttonLabel,
+                            options
                     );
-                    park(session, vars, "CHOICE", current);
+
+                    park(
+                            session,
+                            vars,
+                            "CHOICE",
+                            current
+                    );
+
+                    log.info(
+                            "Bot session waiting for list selection. Flow={}, node={}, phone={}",
+                            session.getFlowId(),
+                            current,
+                            to
+                    );
+
                     return;
                 }
 
-                case "condition" -> current = nextEdge(
-                        graph,
-                        current,
-                        test(data, vars) ? "true" : "false"
-                );
+                case "condition" -> {
 
-                default -> current = null;
+                    boolean result = test(
+                            data,
+                            vars
+                    );
+
+                    String handle = result ? "true" : "false";
+
+                    log.info(
+                            "Bot condition evaluated. Flow={}, node={}, result={}, handle={}",
+                            session.getFlowId(),
+                            current,
+                            result,
+                            handle
+                    );
+
+                    current = nextEdge(
+                            graph,
+                            current,
+                            handle
+                    );
+                }
+
+                default -> {
+
+                    log.error(
+                            "Unsupported bot node type '{}'. Flow={}, node={}",
+                            type,
+                            session.getFlowId(),
+                            current
+                    );
+
+                    current = null;
+                }
             }
         }
 
-        // Reached the end of the path.
+        if (steps >= MAX_STEPS && current != null) {
+
+            log.error(
+                    "Bot flow stopped because maximum execution steps ({}) were reached. Flow={}",
+                    MAX_STEPS,
+                    session.getFlowId()
+            );
+        }
+
         putVars(session, vars);
+
         endSession(session);
+
+        log.info(
+                "Bot flow execution finished. Company={}, flowId={}, phone={}, steps={}",
+                company.getId(),
+                session.getFlowId(),
+                to,
+                steps
+        );
     }
 
-    private boolean test(JsonNode data, Map<String, String> vars) {
+    private boolean test(
+            JsonNode data,
+            Map<String, String> vars
+    ) {
 
-        String left = vars.getOrDefault(str(data, "variable").trim(), "").trim();
-        String right = render(str(data, "value"), vars).trim();
+        String variable =
+                str(data, "variable").trim();
 
-        return switch (str(data, "operator")) {
-            case "equals" -> left.equalsIgnoreCase(right);
-            case "not_equals" -> !left.equalsIgnoreCase(right);
-            case "contains" -> left.toLowerCase().contains(right.toLowerCase());
-            case "gt" -> num(left) > num(right);
-            case "lt" -> num(left) < num(right);
+        String left =
+                vars.getOrDefault(variable, "").trim();
+
+        String right = render(
+                str(data, "value"),
+                vars
+        ).trim();
+
+        String operator =
+                str(data, "operator").trim();
+
+        return switch (operator) {
+
+            case "equals" ->
+                    left.equalsIgnoreCase(right);
+
+            case "not_equals" ->
+                    !left.equalsIgnoreCase(right);
+
+            case "contains" ->
+                    left.toLowerCase().contains(
+                            right.toLowerCase()
+                    );
+
+            case "gt" ->
+                    num(left) > num(right);
+
+            case "lt" ->
+                    num(left) < num(right);
+
             default -> false;
         };
     }
 
-    private double num(String s) {
+    private double num(String value) {
+
         try {
-            return Double.parseDouble(s);
+            return Double.parseDouble(value);
+
         } catch (Exception e) {
-            return Double.NaN; // every comparison with NaN is false
+            return Double.NaN;
         }
     }
 
     private List<BotMessageSender.Option> options(JsonNode array) {
 
-        List<BotMessageSender.Option> list = new ArrayList<>();
+        List<BotMessageSender.Option> result =
+                new ArrayList<>();
 
-        for (JsonNode o : array) {
-            list.add(new BotMessageSender.Option(str(o, "id"), str(o, "title")));
+        if (array == null || !array.isArray()) {
+            return result;
         }
 
-        return list;
+        Set<String> ids = new HashSet<>();
+
+        for (JsonNode option : array) {
+
+            String id = str(option, "id").trim();
+            String title = str(option, "title").trim();
+
+            if (id.isBlank() || title.isBlank()) {
+                continue;
+            }
+
+            if (!ids.add(id)) {
+                continue;
+            }
+
+            result.add(
+                    new BotMessageSender.Option(
+                            id,
+                            title
+                    )
+            );
+        }
+
+        return result;
     }
 
-    private BotFlowEntity activeFlow(Company company, BotSessionEntity session) {
+    private BotFlowEntity activeFlow(
+            Company company,
+            BotSessionEntity session
+    ) {
 
         if (session.getFlowId() == null) {
             return null;
         }
 
-        return flowRepo.findByIdAndCompany_Id(session.getFlowId(), company.getId())
+        return flowRepo.findByIdAndCompany_Id(
+                        session.getFlowId(),
+                        company.getId()
+                )
                 .filter(BotFlowEntity::isActive)
                 .orElse(null);
     }
+    private BotSessionEntity session(
+            Long companyId,
+            String phone
+    ) {
 
-    private BotSessionEntity session(Long companyId, String phone) {
-
-        return sessionRepo.findByCompanyIdAndPhone(companyId, phone)
+        return sessionRepo.findByCompanyIdAndPhone(
+                        companyId,
+                        phone
+                )
                 .orElseGet(() -> {
-                    BotSessionEntity s = new BotSessionEntity();
-                    s.setCompanyId(companyId);
-                    s.setPhone(phone);
-                    return s;
+
+                    BotSessionEntity session =
+                            new BotSessionEntity();
+
+                    session.setCompanyId(companyId);
+                    session.setPhone(phone);
+                    session.setWaitingFor("NONE");
+                    session.setVariablesJson("{}");
+
+                    return session;
                 });
     }
 
-    private void park(BotSessionEntity s, Map<String, String> vars, String waitingFor, String nodeId) {
-        putVars(s, vars);
-        s.setWaitingFor(waitingFor);
-        s.setCurrentNodeId(nodeId);
-        sessionRepo.save(s);
+    private void park(
+            BotSessionEntity session,
+            Map<String, String> vars,
+            String waitingFor,
+            String nodeId
+    ) {
+
+        putVars(session, vars);
+
+        session.setWaitingFor(waitingFor);
+        session.setCurrentNodeId(nodeId);
+
+        sessionRepo.save(session);
     }
 
-    private void endSession(BotSessionEntity s) {
-        s.setWaitingFor("NONE");
-        s.setCurrentNodeId(null);
-        sessionRepo.save(s);
+    private void endSession(BotSessionEntity session) {
+
+        session.setWaitingFor("NONE");
+        session.setCurrentNodeId(null);
+
+        sessionRepo.save(session);
     }
 
-    private Map<String, String> vars(BotSessionEntity s) {
+    private Map<String, String> vars(BotSessionEntity session) {
+
         try {
-            return mapper.readValue(s.getVariablesJson(), new TypeReference<Map<String, String>>() {
-            });
+
+            String json = session.getVariablesJson();
+
+            if (json == null || json.isBlank()) {
+                return new HashMap<>();
+            }
+
+            Map<String, String> values = mapper.readValue(
+                    json,
+                    new TypeReference<Map<String, String>>() {
+                    }
+            );
+
+            return values != null
+                    ? new HashMap<>(values)
+                    : new HashMap<>();
+
         } catch (Exception e) {
+
+            log.warn(
+                    "Could not read variables for bot session {}",
+                    session.getId(),
+                    e
+            );
+
             return new HashMap<>();
         }
     }
 
-    private void putVars(BotSessionEntity s, Map<String, String> vars) {
+    private void putVars(
+            BotSessionEntity session,
+            Map<String, String> vars
+    ) {
+
         try {
-            s.setVariablesJson(mapper.writeValueAsString(vars));
+
+            session.setVariablesJson(
+                    mapper.writeValueAsString(vars)
+            );
+
         } catch (JsonProcessingException e) {
-            throw new IllegalStateException("Could not store bot variables", e);
+
+            throw new IllegalStateException(
+                    "Could not store bot variables",
+                    e
+            );
         }
     }
 
     private Graph parse(String json) throws JsonProcessingException {
 
-        JsonNode root = mapper.readTree(json);
-
-        Map<String, JsonNode> nodes = new HashMap<>();
-
-        for (JsonNode n : root.path("nodes")) {
-            nodes.put(str(n, "id"), n);
+        if (json == null || json.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Bot flow graph JSON is empty"
+            );
         }
 
-        List<JsonNode> edges = new ArrayList<>();
-        root.path("edges").forEach(edges::add);
+        JsonNode root = mapper.readTree(json);
 
-        return new Graph(nodes, edges);
-    }
+        JsonNode nodesArray = root.path("nodes");
+        JsonNode edgesArray = root.path("edges");
 
-    private String nextEdge(Graph graph, String source, String handle) {
+        if (!nodesArray.isArray() || !edgesArray.isArray()) {
+            throw new IllegalArgumentException(
+                    "Bot flow graph must contain nodes and edges arrays"
+            );
+        }
 
-        for (JsonNode e : graph.edges()) {
+        Map<String, JsonNode> nodes =
+                new HashMap<>();
 
-            if (!source.equals(str(e, "source"))) {
+        for (JsonNode node : nodesArray) {
+
+            String id = str(node, "id").trim();
+
+            if (id.isBlank()) {
                 continue;
             }
 
-            String h = str(e, "sourceHandle");
+            nodes.put(id, node);
+        }
 
-            if (h.isEmpty()) {
-                h = "out";
+        List<JsonNode> edges =
+                new ArrayList<>();
+
+        edgesArray.forEach(edges::add);
+
+        log.debug(
+                "Bot graph parsed. Nodes={}, edges={}",
+                nodes.size(),
+                edges.size()
+        );
+
+        return new Graph(
+                nodes,
+                edges
+        );
+    }
+
+    private String nextEdge(
+            Graph graph,
+            String source,
+            String handle
+    ) {
+
+        if (source == null || source.isBlank()) {
+            return null;
+        }
+
+        if (handle == null || handle.isBlank()) {
+            handle = "out";
+        }
+
+        for (JsonNode edge : graph.edges()) {
+
+            String edgeSource =
+                    str(edge, "source");
+
+            if (!source.equals(edgeSource)) {
+                continue;
             }
 
-            if (h.equals(handle)) {
-                String target = str(e, "target");
-                return target.isEmpty() ? null : target;
+            String sourceHandle =
+                    str(edge, "sourceHandle").trim();
+
+            if (sourceHandle.isBlank()) {
+                sourceHandle = "out";
+            }
+
+            if (handleMatches(sourceHandle, handle)) {
+
+                String target =
+                        str(edge, "target").trim();
+
+                if (!target.isBlank()) {
+
+                    log.debug(
+                            "Bot edge matched. source={}, handle={}, target={}",
+                            source,
+                            handle,
+                            target
+                    );
+
+                    return target;
+                }
             }
         }
 
         return null;
     }
 
-    /** Replaces {{variable}} with the value collected from the customer. */
-    private String render(String text, Map<String, String> vars) {
+    private boolean handleMatches(
+            String actual,
+            String expected
+    ) {
 
-        Matcher m = VAR.matcher(text);
-        StringBuilder out = new StringBuilder();
+        if (actual.equalsIgnoreCase(expected)) {
+            return true;
+        }
 
-        while (m.find()) {
-            m.appendReplacement(
-                    out,
-                    Matcher.quoteReplacement(vars.getOrDefault(m.group(1), ""))
+        return actual.equalsIgnoreCase("button-" + expected)
+                || actual.equalsIgnoreCase("button_" + expected)
+                || actual.equalsIgnoreCase("option-" + expected)
+                || actual.equalsIgnoreCase("option_" + expected);
+    }
+
+    private String nodeType(JsonNode node) {
+
+        String type = str(node, "type").trim();
+
+        if (!type.isBlank()) {
+            return type;
+        }
+
+        return str(node.path("data"), "type").trim();
+    }
+
+    private String render(
+            String text,
+            Map<String, String> vars
+    ) {
+
+        if (text == null || text.isBlank()) {
+            return "";
+        }
+
+        Matcher matcher = VAR.matcher(text);
+
+        StringBuilder output =
+                new StringBuilder();
+
+        while (matcher.find()) {
+
+            String variable =
+                    matcher.group(1);
+
+            String value =
+                    vars.getOrDefault(variable, "");
+
+            matcher.appendReplacement(
+                    output,
+                    Matcher.quoteReplacement(value)
             );
         }
 
-        m.appendTail(out);
+        matcher.appendTail(output);
 
-        return out.toString();
+        return output.toString();
     }
 
-    private static String str(JsonNode n, String field) {
-        JsonNode v = n.get(field);
-        return v == null || v.isNull() ? "" : v.asText();
+    private static String str(
+            JsonNode node,
+            String field
+    ) {
+
+        if (node == null || node.isMissingNode() || node.isNull()) {
+            return "";
+        }
+
+        JsonNode value = node.get(field);
+
+        if (value == null || value.isNull()) {
+            return "";
+        }
+
+        return value.asText("");
     }
 
-    /** Small gap so consecutive messages arrive in order. */
+    private boolean equalsIgnoreCase(
+            String first,
+            String second
+    ) {
+
+        return first != null
+                && second != null
+                && !first.isBlank()
+                && first.equalsIgnoreCase(second);
+    }
+
     private void pause() {
+
         try {
+
             Thread.sleep(SEND_GAP_MS);
+
         } catch (InterruptedException e) {
+
             Thread.currentThread().interrupt();
+
+            log.warn("Bot execution delay interrupted");
         }
     }
 }
