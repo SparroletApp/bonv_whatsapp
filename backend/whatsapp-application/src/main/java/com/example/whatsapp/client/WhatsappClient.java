@@ -721,6 +721,7 @@ public class WhatsappClient {
     public record MediaFile(byte[] data, String mimeType) {
     }
 
+
     public String uploadMedia(
             Company company,
             byte[] data,
@@ -743,18 +744,21 @@ public class WhatsappClient {
                     "whatsapp"
             );
 
+            // Use the actual MIME type, without codec parameters.
+            String cleanMime = mimeType.split(";")[0].trim();
+
             writeFormField(
                     out,
                     boundary,
                     "type",
-                    mimeType
+                    cleanMime
             );
 
             out.write((
                     "--" + boundary
                             + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\""
                             + safeFilename(filename) + "\""
-                            + "\r\nContent-Type: " + mimeType
+                            + "\r\nContent-Type: " + cleanMime
                             + "\r\n\r\n"
             ).getBytes(StandardCharsets.UTF_8));
 
@@ -789,7 +793,7 @@ public class WhatsappClient {
 
             if (id == null || id.isBlank()) {
                 throw new IllegalStateException(
-                        "WhatsApp API did not return a media ID."
+                        "Meta did not return a media ID. Response: " + response
                 );
             }
 
@@ -812,6 +816,7 @@ public class WhatsappClient {
             );
         }
     }
+
 
     public String uploadMedia(
             byte[] data,
@@ -1210,7 +1215,18 @@ public class WhatsappClient {
         ));
     }
 
-    public String sendAudio(Company company, String to, String mediaId) {
+
+    public String sendAudio(
+            Company company,
+            String to,
+            String mediaId
+    ) {
+
+        if (mediaId == null || mediaId.isBlank()) {
+            throw new IllegalArgumentException(
+                    "WhatsApp audio media ID is required."
+            );
+        }
 
         ObjectNode payload = baseMessage(to, "audio");
 
@@ -1218,12 +1234,15 @@ public class WhatsappClient {
         audio.put("id", mediaId);
         audio.put("voice", true);
 
-        return messageId(post(
+        JsonNode response = post(
                 messagesUrl(company),
                 payload,
                 token(company)
-        ));
+        );
+
+        return messageId(response);
     }
+
 
 
     public String sendVideo(Company company, String to, String mediaId, String caption){
