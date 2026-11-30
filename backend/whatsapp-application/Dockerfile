@@ -1,8 +1,4 @@
 
-# ==========================
-# BUILD STAGE
-# ==========================
-
 FROM maven:3.9.11-eclipse-temurin-21 AS build
 
 WORKDIR /app
@@ -15,23 +11,19 @@ COPY src ./src
 
 RUN mvn clean package -DskipTests
 
-# ==========================
-# RUN STAGE
-# ==========================
 
 FROM eclipse-temurin:21-jre
 
-# Install FFmpeg
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends ffmpeg \
-    && rm -rf /var/lib/apt/lists/* \
-    && ffmpeg -version
-
 WORKDIR /app
 
-# Copy Spring Boot JAR
-COPY --from=build /app/target/*.jar app.jar
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN which ffmpeg && ffmpeg -version
+
+COPY --from=build /app/target/*.jar /app/app.jar
 
 EXPOSE 8080
 
-ENTRYPOINT ["java", "-jar", "app.jar"]
+ENTRYPOINT ["java", "-jar", "/app/app.jar"]
