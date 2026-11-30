@@ -50,6 +50,7 @@ public class SecurityConfig {
                                 "/api/user/reset-password",
                                 "/public/template-media/**",
                                 "/swagger-ui/**",
+                                "/public/bot-media/**",
                                 "/swagger-ui.html",
                                 "/v3/api-docs/**",
                                 "/api/webhook/**"
