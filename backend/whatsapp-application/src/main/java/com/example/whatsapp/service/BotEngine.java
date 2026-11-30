@@ -1,5 +1,6 @@
 package com.example.whatsapp.service;
 
+import com.example.whatsapp.client.WhatsappClient;
 import com.example.whatsapp.dto.inbox.InboxButtonDto;
 import com.example.whatsapp.entity.BotFlowEntity;
 import com.example.whatsapp.entity.BotSessionEntity;
@@ -53,6 +54,7 @@ public class BotEngine {
     private final BotSessionRepository sessionRepo;
     private final BotMessageSender sender;
     private final WhatsappRepository whatsappRepo;
+    private final WhatsappClient client;
     private final ObjectMapper mapper;
 
     private record Graph(
@@ -304,9 +306,14 @@ public class BotEngine {
     // SEND + SAVE TO INBOX
     // =========================================================
 
-    private void sendText(Company company, String to, String text) throws Exception {
-        sender.sendText(company, to, text);
-        record(company, to, "TEXT", text, null, null, null);
+    /**
+     * Sends a text message directly through WhatsappClient so the
+     * WhatsApp message ID is returned, then saves it to the inbox.
+     * The ID lets delivered / read status webhooks update the row.
+     */
+    private void sendText(Company company, String to, String text) {
+        String waId = client.sendText(company, to, text);
+        record(company, to, "TEXT", text, null, null, null, waId);
     }
 
     private List<InboxButtonDto> asButtons(String type, List<BotMessageSender.Option> options) {
@@ -322,7 +329,8 @@ public class BotEngine {
             String text,
             List<InboxButtonDto> buttons,
             String headerType,
-            String headerMediaUrl
+            String headerMediaUrl,
+            String whatsappMessageId
     ) {
         try {
             WhatsappEntity out = new WhatsappEntity();
@@ -339,6 +347,7 @@ public class BotEngine {
             out.setMessage(text);
             out.setStatus("SENT");
             out.setSentAt(LocalDateTime.now(ZoneId.of("Asia/Kolkata")));
+            out.setWhatsappMessageId(whatsappMessageId);
             out.setHeaderType(headerType);
             out.setHeaderMediaUrl(headerMediaUrl);
             out.setMimeType("IMAGE".equals(headerType) ? "image/jpeg" : null);
@@ -1018,7 +1027,7 @@ public class BotEngine {
                             caption
                     );
 
-                    record(company, to, "IMAGE", caption, null, "IMAGE", url);
+                    record(company, to, "IMAGE", caption, null, "IMAGE", url, null);
 
                     pause();
 
@@ -1089,7 +1098,7 @@ public class BotEngine {
                     );
 
                     record(company, to, "INTERACTIVE", message,
-                            asButtons("QUICK_REPLY", options), null, null);
+                            asButtons("QUICK_REPLY", options), null, null, null);
 
                     park(
                             session,
@@ -1142,7 +1151,7 @@ public class BotEngine {
                     );
 
                     record(company, to, "INTERACTIVE", message,
-                            asButtons("LIST_ROW", options), null, null);
+                            asButtons("LIST_ROW", options), null, null, null);
 
                     park(
                             session,
