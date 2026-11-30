@@ -108,6 +108,22 @@ public class GarageStorageService {
         );
     }
 
+    public String getPublicUrl(String objectKey, String publicFolder) {
+
+        if (objectKey == null || objectKey.isBlank()) {
+            return null;
+        }
+
+        if (publicFolder == null || !publicFolder.matches("[a-zA-Z0-9-]+")) {
+            throw new IllegalArgumentException("Invalid public media folder");
+        }
+
+        String filename = objectKey.substring(objectKey.lastIndexOf('/') + 1);
+
+        return appBaseUrl.replaceAll("/+$", "")
+                + "/public/" + publicFolder + "/" + filename;
+    }
+
     private static String resolveExtension(
             String contentType,
             String originalName

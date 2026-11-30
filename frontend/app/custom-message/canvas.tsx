@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
     ReactFlow,
@@ -25,6 +25,7 @@ import "@xyflow/react/dist/style.css";
 import type { TemplateResponse } from "@/app/apiservice/templateservice";
 
 import "../custom-message/custome-message.css";
+import botMediaService from "../apiservice/botmediaservice";
 type Opt = {
     id: string;
     title: string;
@@ -234,7 +235,6 @@ function TextNode({ id, data }: NodeProps) {
         </Shell>
     );
 }
-
 /* ---------------------------------------------------------
    IMAGE NODE
 --------------------------------------------------------- */
@@ -243,20 +243,165 @@ function ImageNode({ id, data }: NodeProps) {
     const d = data as unknown as ImageData;
     const set = useSet(id);
 
+    const fileInputRef = useRef<HTMLInputElement>(null);
+
+    const [uploading, setUploading] = useState(false);
+    const [uploadError, setUploadError] = useState("");
+    const [previewUrl, setPreviewUrl] = useState(d.url ?? "");
+
+    useEffect(() => {
+        if (!previewUrl.startsWith("blob:")) {
+            return;
+        }
+
+        return () => {
+            URL.revokeObjectURL(previewUrl);
+        };
+    }, [previewUrl]);
+
+    const handleImageSelect = async (
+        event: React.ChangeEvent<HTMLInputElement>
+    ) => {
+        const file = event.target.files?.[0];
+
+        // Allow selecting the same image again.
+        event.target.value = "";
+
+        if (!file) return;
+
+        setUploadError("");
+
+        const allowedTypes = ["image/jpeg", "image/png"];
+
+        if (!allowedTypes.includes(file.type)) {
+            setUploadError("Only JPG and PNG images are allowed.");
+            return;
+        }
+
+        if (file.size > 5 * 1024 * 1024) {
+            setUploadError("Image size must not exceed 5 MB.");
+            return;
+        }
+
+        const previousUrl = d.url ?? "";
+        const temporaryUrl = URL.createObjectURL(file);
+
+        setPreviewUrl(temporaryUrl);
+        setUploading(true);
+
+        try {
+            const response = await botMediaService.uploadImage(file);
+
+            if (!response.url) {
+                throw new Error("Server did not return an image URL.");
+            }
+            set({
+                url: response.url,
+            });
+
+            setPreviewUrl(response.url);
+
+        } catch (error) {
+            console.error("Image upload failed:", error);
+
+            const message =
+                error instanceof Error
+                    ? error.message
+                    : "Unable to upload image.";
+
+            setUploadError(message);
+            setPreviewUrl(previousUrl);
+
+        } finally {
+            setUploading(false);
+        }
+    };
+
+    const removeImage = () => {
+        set({
+            url: "",
+        });
+
+        setPreviewUrl("");
+        setUploadError("");
+    };
+
     return (
         <Shell
             id={id}
             title="Image"
             color="#7c3aed"
         >
-            <input
-                className="nodrag"
-                placeholder="https://… (public JPG/PNG link)"
-                value={d.url ?? ""}
-                onChange={(e) =>
-                    set({ url: e.target.value })
-                }
-            />
+            <div className="bb-image-upload">
+
+                <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,.jpg,.jpeg,.png"
+                    className="nodrag"
+                    style={{ display: "none" }}
+                    onChange={handleImageSelect}
+                />
+
+                {!previewUrl ? (
+                    <div className="bb-image-empty">
+                        <div className="bb-image-icon">
+                            <i className="bi bi-cloud-arrow-up" />
+                        </div>
+
+                        <strong>Select an image</strong>
+
+                        <small>
+                            JPG or PNG · Maximum 5 MB
+                        </small>
+                    </div>
+                ) : (
+                    <div className="bb-image-preview">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                            src={previewUrl}
+                            alt="Selected image preview"
+                            className="bb-thumb"
+                        />
+                    </div>
+                )}
+
+                <button
+                    type="button"
+                    className="bb-add nodrag"
+                    disabled={uploading}
+                    onClick={() => fileInputRef.current?.click()}
+                >
+                    {uploading
+                        ? "Uploading image..."
+                        : previewUrl
+                            ? "Change image"
+                            : "+ Choose image"}
+                </button>
+
+                {previewUrl && !uploading && (
+                    <button
+                        type="button"
+                        className="bb-mini nodrag"
+                        onClick={removeImage}
+                    >
+                        Remove image
+                    </button>
+                )}
+
+                {uploading && (
+                    <div className="bb-image-uploading">
+                        <span className="bb-image-spinner" />
+                        Uploading to Garage...
+                    </div>
+                )}
+
+                {uploadError && (
+                    <div className="bb-image-error">
+                        {uploadError}
+                    </div>
+                )}
+            </div>
 
             <input
                 className="nodrag"
@@ -267,22 +412,9 @@ function ImageNode({ id, data }: NodeProps) {
                     set({ caption: e.target.value })
                 }
             />
-
-            {d.url?.startsWith("https://") && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                    className="bb-thumb"
-                    src={d.url}
-                    alt="preview"
-                />
-            )}
         </Shell>
     );
 }
-
-/* ---------------------------------------------------------
-   QUICK REPLY NODE
---------------------------------------------------------- */
 
 function QuickReplyNode({ id, data }: NodeProps) {
     const d = data as unknown as QuickReplyData;

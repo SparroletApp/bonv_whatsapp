@@ -1057,7 +1057,7 @@ public class BotEngine {
                             "out"
                     );
                 }
-                
+
                 case "input" -> {
 
                     String question = render(
