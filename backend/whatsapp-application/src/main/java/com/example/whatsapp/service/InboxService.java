@@ -451,23 +451,33 @@ public class InboxService {
             out.setStatus("SENT");
             out.setSentAt(currentTime());
 
-        } catch (Exception e) {
+        }  catch (Exception e) {
 
-            log.error(
-                    "WhatsApp media operation failed. Stage={}, Type={}, MIME={}, File={}",
-                    currentStage,
-                    messageType,
-                    mime,
-                    originalFilename,
-                    e
-            );
+        log.error(
+                "WhatsApp media operation failed. " +
+                        "Stage={}, CompanyId={}, Phone={}, Type={}, MIME={}, " +
+                        "File={}, Size={}, MediaId={}",
+                currentStage,
+                companyId,
+                phone,
+                messageType,
+                mime,
+                originalFilename,
+                file.getSize(),
+                out.getMediaId(),
+                e
+        );
 
-            out.setStatus("FAILED");
+        out.setStatus("FAILED");
 
-            out.setErrorMessage(
-                    currentStage + ": " + errorMessage(e)
-            );
-        }
+        String error = errorMessage(e);
+
+        out.setErrorMessage(
+                currentStage + ": " + error
+        );
+    }
+
+
 
         return toDto(repo.save(out));
     }
@@ -695,6 +705,8 @@ public class InboxService {
             Process process = new ProcessBuilder(
                     "ffmpeg",
                     "-y",
+                    "-hide_banner",
+                    "-loglevel", "error",
                     "-i", in.toString(),
                     "-vn",
                     "-map", "0:a:0",
@@ -708,6 +720,7 @@ public class InboxService {
             )
                     .redirectErrorStream(true)
                     .start();
+
 
             ByteArrayOutputStream processLog =
                     new ByteArrayOutputStream();
