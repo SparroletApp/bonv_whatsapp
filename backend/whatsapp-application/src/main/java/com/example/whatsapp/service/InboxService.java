@@ -15,6 +15,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -22,6 +25,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 @Service
 @RequiredArgsConstructor
@@ -244,6 +248,14 @@ public class InboxService {
         try {
             byte[] data = file.getBytes();
 
+// WhatsApp only accepts Ogg/Opus voice notes, so convert browser recordings
+            if ("AUDIO".equals(messageType) && !mime.equals("audio/ogg")) {
+                data = toOggOpus(data, mime);
+                mime = "audio/ogg";
+                originalFilename = "voice.ogg";
+                out.setMimeType(mime);
+            }
+
             String mediaId = client.uploadMedia(company, data, mime, originalFilename);
             out.setMediaId(mediaId);
 
@@ -405,6 +417,48 @@ public class InboxService {
         }
 
         return toDto(repo.save(out));
+    }
+
+    private byte[] toOggOpus(byte[] input, String mime) throws IOException, InterruptedException {
+
+        String ext = mime.contains("webm") ? ".webm"
+                : mime.contains("mp4") ? ".m4a"
+                : ".audio";
+
+        Path in = Files.createTempFile("voice-in-", ext);
+        Path out = Files.createTempFile("voice-out-", ".ogg");
+
+        try {
+            Files.write(in, input);
+
+            Process p = new ProcessBuilder(
+                    "ffmpeg", "-y",
+                    "-i", in.toString(),
+                    "-vn",
+                    "-c:a", "libopus",
+                    "-b:a", "32k",
+                    "-ar", "48000",
+                    "-ac", "1",
+                    out.toString()
+            ).redirectErrorStream(true).start();
+
+            String log = new String(p.getInputStream().readAllBytes());
+
+            if (!p.waitFor(30, TimeUnit.SECONDS)) {
+                p.destroyForcibly();
+                throw new IllegalStateException("Audio conversion timed out.");
+            }
+
+            if (p.exitValue() != 0) {
+                throw new IllegalStateException("Audio conversion failed: " + log);
+            }
+
+            return Files.readAllBytes(out);
+
+        } finally {
+            Files.deleteIfExists(in);
+            Files.deleteIfExists(out);
+        }
     }
 
     private String preview(WhatsappEntity m) {
