@@ -61,7 +61,6 @@ public class SecurityConfig {
 
                 .exceptionHandling(exception -> exception
 
-                        // 401 Unauthorized
                         .authenticationEntryPoint((request, response, ex) -> {
                             response.setStatus(HttpStatus.UNAUTHORIZED.value());
                             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
