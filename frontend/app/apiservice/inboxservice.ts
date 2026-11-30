@@ -42,9 +42,9 @@ export interface InboxMessage {
     mimeType: string | null;
     headerType: string | null;
     headerMediaUrl: string | null;
-    headerText: string | null;      
-    footerText: string | null;     
-    buttons: InboxButton[] | null;  
+    headerText: string | null;
+    footerText: string | null;
+    buttons: InboxButton[] | null;
 }
 
 export interface InboxTemplateRequest {
@@ -91,7 +91,8 @@ const inboxService = {
             }
         ),
 
-        
+
+
 replyMedia: (
     phone: string,
     file: Blob,
@@ -113,12 +114,16 @@ replyMedia: (
             params: {
                 companyId: getCompanyId(),
             },
+            transformRequest: [
+                (data) => data,
+            ],
             headers: {
-                "Content-Type": "multipart/form-data",
+                "Content-Type": undefined,
             },
         }
     );
 },
+
 
     sendTemplate: (
         phone: string,

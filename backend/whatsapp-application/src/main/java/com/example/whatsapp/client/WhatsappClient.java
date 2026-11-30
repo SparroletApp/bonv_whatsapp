@@ -1221,7 +1221,6 @@ public class WhatsappClient {
             String to,
             String mediaId
     ) {
-
         if (mediaId == null || mediaId.isBlank()) {
             throw new IllegalArgumentException(
                     "WhatsApp audio media ID is required."
@@ -1230,17 +1229,36 @@ public class WhatsappClient {
 
         ObjectNode payload = baseMessage(to, "audio");
 
-        ObjectNode audio = payload.putObject("audio");
-        audio.put("id", mediaId);
-        audio.put("voice", true);
+        payload.putObject("audio")
+                .put("id", mediaId);
 
-        JsonNode response = post(
-                messagesUrl(company),
-                payload,
-                token(company)
-        );
+        try {
+            System.out.println("========== WHATSAPP AUDIO SEND ==========");
+            System.out.println("Recipient: " + to);
+            System.out.println("Media ID: " + mediaId);
+            System.out.println("Payload: " + mapper.writeValueAsString(payload));
 
-        return messageId(response);
+            JsonNode response = post(
+                    messagesUrl(company),
+                    payload,
+                    token(company)
+            );
+
+            System.out.println("Meta audio response: " + response);
+            System.out.println("=========================================");
+
+            return messageId(response);
+
+        } catch (Exception e) {
+            System.err.println("========== AUDIO SEND FAILED ==========");
+            e.printStackTrace();
+            System.err.println("=======================================");
+
+            throw new IllegalStateException(
+                    "WhatsApp audio send failed: " + e.getMessage(),
+                    e
+            );
+        }
     }
 
 
