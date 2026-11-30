@@ -13,7 +13,7 @@ const botMediaService = {
         formData.append("file", file);
 
         const response = await api.post<BotMediaUploadResponse>(
-            "/api/bot-media/upload",
+            "/bot-media/upload",
             formData
         );
 
