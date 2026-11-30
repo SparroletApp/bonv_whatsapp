@@ -96,7 +96,7 @@ public class InboxService {
     @Transactional(readOnly = true)
     public List<InboxMessageDto> messages(Long companyId, String phone) {
         getWhatsappCompany(companyId);
-        return repo.findByRecipientPhoneOrderByCreatedAtAsc(phone)
+        return repo.findByCompany_IdAndRecipientPhoneOrderByCreatedAtAsc(companyId, phone)
                 .stream()
                 .map(this::toDto)
                 .toList();
@@ -105,7 +105,7 @@ public class InboxService {
     @Transactional
     public void markRead(Long companyId, String phone) {
         getWhatsappCompany(companyId);
-        repo.markConversationRead(phone);
+        repo.markConversationReadByCompany(companyId, phone);
     }
 
     private WhatsappEntity requireOpenWindow(Long companyId, String phone) {
