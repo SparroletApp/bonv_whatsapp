@@ -91,7 +91,8 @@ const inboxService = {
             }
         ),
 
-    replyMedia: (
+        
+replyMedia: (
     phone: string,
     file: Blob,
     filename: string,
@@ -109,7 +110,12 @@ const inboxService = {
         `/inbox/conversations/${encodeURIComponent(phone)}/reply-media`,
         fd,
         {
-            params: { companyId: getCompanyId() },
+            params: {
+                companyId: getCompanyId(),
+            },
+            headers: {
+                "Content-Type": "multipart/form-data",
+            },
         }
     );
 },
