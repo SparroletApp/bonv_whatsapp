@@ -1,4 +1,4 @@
-import api from "./apiservice";
+import api, { apiService } from "./apiservice";
 
 export interface BotMediaUploadResponse {
     status: number;
@@ -12,12 +12,17 @@ const botMediaService = {
         const formData = new FormData();
         formData.append("file", file);
 
-        const response = await api.post<BotMediaUploadResponse>(
+        const response = await apiService.post<BotMediaUploadResponse>(
             "/bot-media/upload",
-            formData
+            formData,
+            {
+                headers: {
+                    "Content-Type": "multipart/form-data",
+                },
+            }
         );
 
-        return response;
+        return response.data;
     },
 };
 
