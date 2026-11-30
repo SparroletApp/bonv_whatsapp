@@ -1214,8 +1214,9 @@ public class WhatsappClient {
 
         ObjectNode payload = baseMessage(to, "audio");
 
-        payload.putObject("audio")
-                .put("id", mediaId);
+        ObjectNode audio = payload.putObject("audio");
+        audio.put("id", mediaId);
+        audio.put("voice", true);
 
         return messageId(post(
                 messagesUrl(company),
