@@ -1,4 +1,3 @@
-
 package com.example.whatsapp.repository;
 
 import com.example.whatsapp.entity.WhatsappEntity;
@@ -17,170 +16,90 @@ import java.util.Optional;
 @Repository
 public interface WhatsappRepository extends JpaRepository<WhatsappEntity, Long> {
 
-    // =========================
-    // GENERAL MESSAGE QUERIES
-    // =========================
-
     List<WhatsappEntity> findByStatusOrderByCreatedAtDesc(String status);
 
     List<WhatsappEntity> findAllByOrderByCreatedAtDesc();
-
     Optional<WhatsappEntity> findFirstByWhatsappMessageId(String whatsappMessageId);
-
     Optional<WhatsappEntity> findByWhatsappMessageId(String whatsappMessageId);
 
-
-    // =========================
-    // CAMPAIGN QUERIES
-    // =========================
-
     List<WhatsappEntity> findByCampaignIdOrderByIdAsc(Long campaignId);
-
-    @EntityGraph(attributePaths = {"company"})
-    List<WhatsappEntity> findByCampaignIdAndStatusOrderByIdAsc(
-            Long campaignId,
-            String status
-    );
-
-    @Query("""
-        select m.status, count(m)
-        from WhatsappEntity m
-        where m.campaignId = :cid
-        group by m.status
-    """)
-    List<Object[]> statusCounts(@Param("cid") Long campaignId);
-
-
-    // =========================
-    // COMPANY-WISE INBOX MESSAGES
-    // =========================
-
+    // Inbox messages for one company and one contact
     @EntityGraph(attributePaths = {"company"})
     List<WhatsappEntity> findByCompany_IdAndRecipientPhoneOrderByCreatedAtAsc(
             Long companyId,
             String recipientPhone
     );
 
-
-    // Latest message for one company and contact
-    Optional<WhatsappEntity>
-    findFirstByCompany_IdAndRecipientPhoneOrderByCreatedAtDesc(
-            Long companyId,
-            String recipientPhone
-    );
-
-
-    // Latest inbound message for one company and contact
-    Optional<WhatsappEntity>
-    findFirstByCompany_IdAndRecipientPhoneAndDirectionOrderByCreatedAtDesc(
+    // Latest inbound message for one company and one contact
+    Optional<WhatsappEntity> findFirstByCompany_IdAndRecipientPhoneAndDirectionOrderByCreatedAtDesc(
             Long companyId,
             String recipientPhone,
             String direction
     );
 
-
-    // =========================
-    // LATEST MESSAGE PER CONTACT
-    // =========================
-
-    @Query(
-            value = """
-            SELECT DISTINCT ON (recipient_phone) *
-            FROM whatsapp_messages
-            WHERE company_id = :companyId
-            ORDER BY recipient_phone, created_at DESC, id DESC
-        """,
-            nativeQuery = true
-    )
-    List<WhatsappEntity> findLatestPerPhone(
-            @Param("companyId") Long companyId
-    );
-
-
-    // =========================
-    // UNREAD MESSAGE COUNTS
-    // =========================
-
-    @Query("""
-        select m.recipientPhone, count(m)
-        from WhatsappEntity m
-        where m.company.id = :companyId
-          and m.direction = 'INBOUND'
-          and m.agentRead = false
-        group by m.recipientPhone
-    """)
-    List<Object[]> unreadCounts(
-            @Param("companyId") Long companyId
-    );
-
-
-    // =========================
-    // MARK CONVERSATION AS READ
-    // =========================
-
+    // Mark messages as read for one company and one contact
     @Transactional
     @Modifying(clearAutomatically = true)
     @Query("""
-        update WhatsappEntity m
-        set m.agentRead = true
-        where m.company.id = :companyId
-          and m.recipientPhone = :phone
-          and m.direction = 'INBOUND'
-          and m.agentRead = false
+    update WhatsappEntity m
+    set m.agentRead = true
+    where m.company.id = :companyId
+      and m.recipientPhone = :phone
+      and m.direction = 'INBOUND'
+      and m.agentRead = false
     """)
-    int markConversationRead(
+    int markConversationReadByCompany(
             @Param("companyId") Long companyId,
             @Param("phone") String phone
     );
+    @EntityGraph(attributePaths = {"company"})
+    List<WhatsappEntity> findByCampaignIdAndStatusOrderByIdAsc(
+            Long campaignId,
+            String status
+    );
 
+    List<WhatsappEntity> findByRecipientPhoneOrderByCreatedAtAsc(String recipientPhone);
 
-    // =========================
-    // LATEST INBOUND MESSAGE TIMES
-    // =========================
+    Optional<WhatsappEntity> findFirstByRecipientPhoneAndDirectionOrderByCreatedAtDesc(
+            String recipientPhone, String direction);
+
+    @Query("select m.status, count(m) from WhatsappEntity m where m.campaignId = :cid group by m.status")
+    List<Object[]> statusCounts(@Param("cid") Long campaignId);
+
+    @Query(value = "SELECT DISTINCT ON (recipient_phone) * FROM whatsapp_messages " +
+            "ORDER BY recipient_phone, created_at DESC", nativeQuery = true)
+    List<WhatsappEntity> findLatestPerPhone();
+
+    @Query("select m.recipientPhone, count(m) from WhatsappEntity m " +
+            "where m.direction = 'INBOUND' and m.agentRead = false group by m.recipientPhone")
+    List<Object[]> unreadCounts();
+
+    @Modifying
+    @Query("update WhatsappEntity m set m.agentRead = true " +
+            "where m.recipientPhone = :phone and m.direction = 'INBOUND' and m.agentRead = false")
+    int markConversationRead(@Param("phone") String phone);
+
+    @Query("""
+       select count(distinct i.recipientPhone) from WhatsappEntity i
+       where i.direction = 'INBOUND'
+         and i.createdAt >= :since
+         and i.recipientPhone in (select m.recipientPhone from WhatsappEntity m
+                                  where m.campaignId = :cid)
+       """)
+    long countReplies(@Param("cid") Long cid, @Param("since") LocalDateTime since);
 
     @Query("""
         select m.recipientPhone, max(m.createdAt)
         from WhatsappEntity m
-        where m.company.id = :companyId
-          and m.direction = 'INBOUND'
+        where m.direction = 'INBOUND'
         group by m.recipientPhone
-    """)
-    List<Object[]> lastInboundTimes(
-            @Param("companyId") Long companyId
-    );
+        """)
 
-
-    // =========================
-    // CAMPAIGN REPLIES
-    // =========================
-
-    @Query("""
-        select count(distinct i.recipientPhone)
-        from WhatsappEntity i
-        where i.company.id = :companyId
-          and i.direction = 'INBOUND'
-          and i.createdAt >= :since
-          and i.recipientPhone in (
-              select m.recipientPhone
-              from WhatsappEntity m
-              where m.company.id = :companyId
-                and m.campaignId = :cid
-          )
-    """)
-    long countReplies(
-            @Param("companyId") Long companyId,
-            @Param("cid") Long cid,
-            @Param("since") LocalDateTime since
-    );
-
+    List<Object[]> lastInboundTimes();
     @Transactional
     @Modifying(clearAutomatically = true)
-    @Query("""
-        update WhatsappEntity m
-        set m.status = 'CANCELLED'
-        where m.campaignId = :id
-          and m.status = 'PENDING'
-    """)
+    @Query("update WhatsappEntity m set m.status = 'CANCELLED' " +
+            "where m.campaignId = :id and m.status = 'PENDING'")
     void markCancelled(@Param("id") Long id);
 
 }
