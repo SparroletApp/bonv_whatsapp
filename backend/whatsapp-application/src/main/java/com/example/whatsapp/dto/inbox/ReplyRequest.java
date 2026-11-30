@@ -1,4 +1,6 @@
+
 package com.example.whatsapp.dto.inbox;
+
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 

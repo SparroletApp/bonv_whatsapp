@@ -58,20 +58,12 @@ public class BotEngine {
             List<JsonNode> edges
     ) {
     }
-
-    /**
-     * The node where the flow should start after a template button is clicked.
-     */
     private record TriggerMatch(
             String nodeId,
             String buttonId,
             String buttonTitle
     ) {
     }
-
-    // ============================================================
-    // WEBHOOK ENTRY POINT
-    // ============================================================
 
     @Async
     public void processWebhook(JsonNode root, Company company) {
@@ -117,10 +109,6 @@ public class BotEngine {
         log.info("Bot webhook processing completed for company {}", companyId);
     }
 
-    // ============================================================
-    // INCOMING MESSAGE ROUTING
-    // ============================================================
-
     private void handleMessage(Company company, JsonNode msg) throws Exception {
 
         String from = str(msg, "from").trim();
@@ -157,10 +145,6 @@ public class BotEngine {
         }
     }
 
-    // ============================================================
-    // 1. TEMPLATE QUICK REPLY -> START FLOW
-    // ============================================================
-
     private void onTemplateButton(
             Company company,
             String from,
@@ -188,8 +172,6 @@ public class BotEngine {
                 buttonText,
                 buttonPayload
         );
-
-        // Find the template name using the original outgoing WhatsApp message.
         String templateName = findOriginalTemplateName(msg);
 
         log.info(
@@ -221,8 +203,6 @@ public class BotEngine {
 
             try {
 
-                // If the original template is known, avoid starting a flow
-                // belonging to another template.
                 if (templateName != null
                         && flow.getTemplateName() != null
                         && !templateName.equalsIgnoreCase(flow.getTemplateName())) {
@@ -270,13 +250,6 @@ public class BotEngine {
                 session.setWaitingFor("NONE");
 
                 putVars(session, vars);
-
-                /*
-                 * If a template node has a button-specific outgoing edge,
-                 * start at its connected node.
-                 *
-                 * Otherwise start at the matching trigger/template node.
-                 */
                 String startNode = resolveTemplateStart(
                         graph,
                         match
@@ -322,10 +295,6 @@ public class BotEngine {
         );
     }
 
-    /**
-     * Finds the name of the template that originally generated the
-     * customer's Quick Reply.
-     */
     private String findOriginalTemplateName(JsonNode msg) {
 
         String contextId = str(msg.path("context"), "id").trim();
@@ -356,21 +325,12 @@ public class BotEngine {
         }
     }
 
-    /**
-     * Matches either:
-     *
-     * 1. A trigger node with data.buttonText.
-     * 2. A template node with data.buttons.
-     *
-     * Incoming WhatsApp button text and payload are both considered.
-     */
     private TriggerMatch findTrigger(
             Graph graph,
             String buttonText,
             String buttonPayload
     ) {
 
-        // First check normal trigger nodes.
         for (Map.Entry<String, JsonNode> entry : graph.nodes().entrySet()) {
 
             JsonNode node = entry.getValue();
@@ -405,7 +365,6 @@ public class BotEngine {
             }
         }
 
-        // Then check template nodes and their Quick Reply buttons.
         for (Map.Entry<String, JsonNode> entry : graph.nodes().entrySet()) {
 
             JsonNode node = entry.getValue();
@@ -453,10 +412,6 @@ public class BotEngine {
         return null;
     }
 
-    /**
-     * Resolves the first node to execute after the customer clicks a
-     * template Quick Reply.
-     */
     private String resolveTemplateStart(
             Graph graph,
             TriggerMatch match
@@ -483,7 +438,6 @@ public class BotEngine {
 
         if ("template".equals(type)) {
 
-            // First try the button-specific connection.
             if (!match.buttonId().isBlank()) {
 
                 String next = nextEdge(
@@ -507,7 +461,6 @@ public class BotEngine {
                 }
             }
 
-            // Then try the standard outgoing connection.
             String next = nextEdge(graph, match.nodeId(), "out");
 
             if (next == null) {
@@ -518,16 +471,11 @@ public class BotEngine {
                 return next;
             }
 
-            // Allow the executor to process the template node itself.
             return match.nodeId();
         }
 
         return match.nodeId();
     }
-
-    // ============================================================
-    // 2. INTERACTIVE BUTTON / LIST REPLY -> CONTINUE FLOW
-    // ============================================================
 
     private void onInteractive(
             Company company,
@@ -614,14 +562,12 @@ public class BotEngine {
                 choiceTitle
         );
 
-        // Match by WhatsApp reply ID first.
         String next = nextEdge(
                 graph,
                 current,
                 choiceId
         );
 
-        // Some graph builders use the displayed title as the handle.
         if (next == null && !choiceTitle.isBlank()) {
 
             next = nextEdge(
@@ -673,10 +619,6 @@ public class BotEngine {
                 next
         );
     }
-
-    // ============================================================
-    // 3. TEXT MESSAGE -> INPUT NODE
-    // ============================================================
 
     private void onText(
             Company company,
@@ -752,8 +694,6 @@ public class BotEngine {
                 waitingFor
         );
 
-        // If the customer types instead of selecting a button,
-        // follow the default branch when one exists.
         if ("CHOICE".equals(waitingFor)) {
 
             String next = nextEdge(
@@ -863,10 +803,6 @@ public class BotEngine {
         );
     }
 
-    // ============================================================
-    // INPUT VALIDATION
-    // ============================================================
-
     private boolean valid(String inputType, String value) {
 
         if (value == null || value.isBlank()) {
@@ -889,10 +825,6 @@ public class BotEngine {
             default -> true;
         };
     }
-
-    // ============================================================
-    // FLOW EXECUTOR
-    // ============================================================
 
     private void run(
             Company company,
@@ -946,10 +878,6 @@ public class BotEngine {
 
             switch (type) {
 
-                // ------------------------------------------------
-                // TRIGGER NODE
-                // ------------------------------------------------
-
                 case "trigger" -> {
 
                     current = nextEdge(
@@ -959,18 +887,8 @@ public class BotEngine {
                     );
                 }
 
-                // ------------------------------------------------
-                // TEMPLATE NODE
-                // ------------------------------------------------
-
                 case "template" -> {
 
-                    /*
-                     * The customer already received this template.
-                     * Do not send it again.
-                     *
-                     * Continue through its outgoing connection.
-                     */
                     String next = nextEdge(
                             graph,
                             current,
@@ -987,10 +905,6 @@ public class BotEngine {
 
                     current = next;
                 }
-
-                // ------------------------------------------------
-                // TEXT NODE
-                // ------------------------------------------------
 
                 case "text" -> {
 
@@ -1016,10 +930,6 @@ public class BotEngine {
                             "out"
                     );
                 }
-
-                // ------------------------------------------------
-                // IMAGE NODE
-                // ------------------------------------------------
 
                 case "image" -> {
 

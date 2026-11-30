@@ -172,8 +172,7 @@ function MediaBubble({ m }: { m: InboxMessage }) {
         let objectUrl = "";
         let cancelled = false;
 
-        inboxService
-            .media(m.mediaId)
+        inboxService.media(m.mediaId)
             .then((response: any) => {
                 if (cancelled) return;
 
@@ -186,75 +185,79 @@ function MediaBubble({ m }: { m: InboxMessage }) {
                 objectUrl = URL.createObjectURL(blob);
                 setUrl(objectUrl);
             })
-            .catch(() => {
+            .catch((error) => {
+                console.error("Media loading failed:", error);
                 if (!cancelled) setFailed(true);
             });
 
         return () => {
             cancelled = true;
-
             if (objectUrl) URL.revokeObjectURL(objectUrl);
         };
     }, [m.mediaId]);
 
     if (failed) {
-        return (
-            <div className="wa-media-missing">
-                Media unavailable
-            </div>
-        );
+        return <div className="wa-media-missing">Media unavailable</div>;
     }
 
     if (!url) {
-        return (
-            <div className="wa-media-loading">
-                Loading…
-            </div>
-        );
+        return <div className="wa-media-loading">Loading media...</div>;
     }
 
-    if (m.messageType === "IMAGE") {
-        return (
-            <img
-                src={url}
-                alt="Message attachment"
-                className="wa-media-image"
-            />
-        );
-    }
+    switch (m.messageType?.toUpperCase()) {
+        case "IMAGE":
+            return (
+                <img
+                    src={url}
+                    alt="Message attachment"
+                    className="wa-media-image"
+                />
+            );
 
-    if (m.messageType === "VIDEO") {
-        return (
-            <video
-                src={url}
-                controls
-                className="wa-media-video"
-            />
-        );
-    }
+        case "VIDEO":
+            return (
+                <video
+                    src={url}
+                    controls
+                    preload="metadata"
+                    playsInline
+                    className="wa-media-video"
+                />
+            );
 
-    if (m.messageType === "DOCUMENT") {
-        return (
-            <a
-                href={url}
-                target="_blank"
-                rel="noreferrer"
-                className="wa-document-link"
-            >
-                <i className="bi bi-file-earmark-pdf" />
-                Open document
-            </a>
-        );
-    }
+        case "AUDIO":
+            return (
+                <audio
+                    src={url}
+                    controls
+                    preload="metadata"
+                    className="wa-media-audio"
+                />
+            );
 
-    return (
-        <audio
-            controls
-            src={url}
-            className="wa-media-audio"
-        />
-    );
+        case "DOCUMENT":
+            return (
+                <a
+                    href={url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="wa-document-link"
+                    download
+                >
+                    <i className="bi bi-file-earmark-arrow-down" />
+                    Download document
+                </a>
+            );
+
+        default:
+            return (
+                <a href={url} target="_blank" rel="noreferrer">
+                    Open attachment
+                </a>
+            );
+    }
 }
+
 
 
 function TemplateHeaderMedia({
@@ -351,161 +354,161 @@ export default function InboxPage() {
     const bottom = useRef<HTMLDivElement>(null);
     const activePhoneRef = useRef<string | null>(null);
 
-    
-const loadCategoriesAndContacts = async () => {
-    try {
-        setLoadingFilters(true);
 
-        const companyId = Number(
-            sessionStorage.getItem("companyId")
-        );
+    const loadCategoriesAndContacts = async () => {
+        try {
+            setLoadingFilters(true);
 
-        if (!companyId || !Number.isFinite(companyId)) {
-            setCategories([]);
-            setContactCategoryMap({});
-            console.error("Company ID not found in sessionStorage");
-            return;
-        }
+            const companyId = Number(
+                sessionStorage.getItem("companyId")
+            );
 
-        const [categoryResponse, contactResponse] = await Promise.all([
-            categoryService.getCategoriesByCompanyId({
-                companyId: companyId,
-            }),
+            if (!companyId || !Number.isFinite(companyId)) {
+                setCategories([]);
+                setContactCategoryMap({});
+                console.error("Company ID not found in sessionStorage");
+                return;
+            }
 
-            contactService.getContactsByCompanyId({
-                companyId: companyId,
-            }),
-        ]);
+            const [categoryResponse, contactResponse] = await Promise.all([
+                categoryService.getCategoriesByCompanyId({
+                    companyId: companyId,
+                }),
 
-        const categoryData =
-            unwrapResponse<CategoryResponseDto[]>(categoryResponse);
+                contactService.getContactsByCompanyId({
+                    companyId: companyId,
+                }),
+            ]);
 
-        const contactData =
-            unwrapResponse<any[]>(contactResponse);
+            const categoryData =
+                unwrapResponse<CategoryResponseDto[]>(categoryResponse);
 
-        setCategories(
-            Array.isArray(categoryData) ? categoryData : []
-        );
+            const contactData =
+                unwrapResponse<any[]>(contactResponse);
 
-        setAllContacts(
-            Array.isArray(contactData) ? contactData : []
-        );
+            setCategories(
+                Array.isArray(categoryData) ? categoryData : []
+            );
 
-        const categoryMap: Record<string, number[]> = {};
+            setAllContacts(
+                Array.isArray(contactData) ? contactData : []
+            );
 
-        if (Array.isArray(contactData)) {
-            contactData.forEach((contact) => {
-                if (!contact.phone) return;
+            const categoryMap: Record<string, number[]> = {};
 
-                const rawCategoryIds = [
-                    ...(Array.isArray(contact.categoryIds)
-                        ? contact.categoryIds
-                        : []),
+            if (Array.isArray(contactData)) {
+                contactData.forEach((contact) => {
+                    if (!contact.phone) return;
 
-                    contact.categoryId,
-                    contact.category?.id,
+                    const rawCategoryIds = [
+                        ...(Array.isArray(contact.categoryIds)
+                            ? contact.categoryIds
+                            : []),
 
-                    ...(Array.isArray(contact.categories)
-                        ? contact.categories.map((item: any) =>
-                            typeof item === "object"
-                                ? item.id
-                                : item
-                        )
-                        : []),
-                ];
+                        contact.categoryId,
+                        contact.category?.id,
 
-                const categoryIds = [
-                    ...new Set(
-                        rawCategoryIds
-                            .map(Number)
-                            .filter(
-                                (id) =>
-                                    Number.isFinite(id) && id > 0
+                        ...(Array.isArray(contact.categories)
+                            ? contact.categories.map((item: any) =>
+                                typeof item === "object"
+                                    ? item.id
+                                    : item
                             )
-                    ),
-                ];
+                            : []),
+                    ];
 
-                if (categoryIds.length === 0) return;
+                    const categoryIds = [
+                        ...new Set(
+                            rawCategoryIds
+                                .map(Number)
+                                .filter(
+                                    (id) =>
+                                        Number.isFinite(id) && id > 0
+                                )
+                        ),
+                    ];
 
-                getPhoneKeys(contact.phone).forEach((phoneKey) => {
-                    if (!categoryMap[phoneKey]) {
-                        categoryMap[phoneKey] = [];
-                    }
+                    if (categoryIds.length === 0) return;
 
-                    categoryIds.forEach((categoryId) => {
-                        if (
-                            !categoryMap[phoneKey].includes(categoryId)
-                        ) {
-                            categoryMap[phoneKey].push(categoryId);
+                    getPhoneKeys(contact.phone).forEach((phoneKey) => {
+                        if (!categoryMap[phoneKey]) {
+                            categoryMap[phoneKey] = [];
                         }
+
+                        categoryIds.forEach((categoryId) => {
+                            if (
+                                !categoryMap[phoneKey].includes(categoryId)
+                            ) {
+                                categoryMap[phoneKey].push(categoryId);
+                            }
+                        });
                     });
                 });
-            });
+            }
+
+            setContactCategoryMap(categoryMap);
+
+
+
+        } catch (error) {
+            console.error(
+                "Unable to load company categories and contacts:",
+                error
+            );
+        } finally {
+            setLoadingFilters(false);
         }
-
-        setContactCategoryMap(categoryMap);
-
+    };
 
 
-    } catch (error) {
-        console.error(
-            "Unable to load company categories and contacts:",
-            error
-        );
-    } finally {
-        setLoadingFilters(false);
-    }
-};
+
+    const openEditContact = async () => {
+        if (!active) return;
+
+        try {
+            setError("");
+
+            const response = await contactService.getAllContacts();
+            const contacts = unwrapResponse<any[]>(response);
 
 
-    
-const openEditContact = async () => {
-    if (!active) return;
+            const activePhone = normalizePhone(active.phone);
+            const activeLast10 = activePhone.slice(-10);
 
-    try {
-        setError("");
+            const contact = Array.isArray(contacts)
+                ? contacts.find((item) => {
+                    const contactPhone = normalizePhone(
+                        item.phone ??
+                        item.contactPhone ??
+                        item.mobile ??
+                        item.phoneNumber
+                    );
 
-        const response = await contactService.getAllContacts();
-        const contacts = unwrapResponse<any[]>(response);
+                    return (
+                        contactPhone === activePhone ||
+                        (
+                            contactPhone.length >= 10 &&
+                            activeLast10.length === 10 &&
+                            contactPhone.slice(-10) === activeLast10
+                        )
+                    );
+                })
+                : null;
+
+            if (!contact) {
+                setError("Contact details not found. Check the browser console for the contact API response.");
+                return;
+            }
 
 
-        const activePhone = normalizePhone(active.phone);
-        const activeLast10 = activePhone.slice(-10);
+            setEditingContactId(Number(contact.id));
+            setShowEditContact(true);
 
-        const contact = Array.isArray(contacts)
-            ? contacts.find((item) => {
-                const contactPhone = normalizePhone(
-                    item.phone ??
-                    item.contactPhone ??
-                    item.mobile ??
-                    item.phoneNumber
-                );
-
-                return (
-                    contactPhone === activePhone ||
-                    (
-                        contactPhone.length >= 10 &&
-                        activeLast10.length === 10 &&
-                        contactPhone.slice(-10) === activeLast10
-                    )
-                );
-            })
-            : null;
-
-        if (!contact) {
-            setError("Contact details not found. Check the browser console for the contact API response.");
-            return;
+        } catch (error) {
+            console.error("Edit contact error:", error);
+            setError(apiError(error));
         }
-
-
-        setEditingContactId(Number(contact.id));
-        setShowEditContact(true);
-
-    } catch (error) {
-        console.error("Edit contact error:", error);
-        setError(apiError(error));
-    }
-};
+    };
 
 
     const loadConvs = async () => {
@@ -899,18 +902,27 @@ const openEditContact = async () => {
 
     const pickImage = (e: ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
-
         e.target.value = "";
 
         if (!file) return;
 
-        if (!["image/jpeg", "image/png"].includes(file.type)) {
-            setError("Only JPEG or PNG images are supported.");
+        const allowed =
+            file.type.startsWith("image/") ||
+            file.type.startsWith("video/") ||
+            file.type.startsWith("audio/") ||
+            file.type === "application/pdf";
+
+        if (!allowed) {
+            setError("Unsupported attachment format.");
             return;
         }
 
-        if (file.size > 5 * 1024 * 1024) {
-            setError("Image must be 5 MB or smaller.");
+        const maxSize = file.type.startsWith("video/")
+            ? 16 * 1024 * 1024
+            : 16 * 1024 * 1024;
+
+        if (file.size > maxSize) {
+            setError("Attachment must be 16 MB or smaller.");
             return;
         }
 
@@ -921,11 +933,8 @@ const openEditContact = async () => {
 
     const startRecording = async () => {
         if (!active || !windowOpen) return;
-
         setError("");
-
         const phone = active.phone;
-
         try {
             if (
                 !navigator.mediaDevices?.getUserMedia ||
@@ -935,7 +944,6 @@ const openEditContact = async () => {
                     "Audio recording is not supported by this browser."
                 );
             }
-
             const stream =
                 await navigator.mediaDevices.getUserMedia({
                     audio: {
@@ -944,14 +952,12 @@ const openEditContact = async () => {
                         noiseSuppression: true,
                     },
                 });
-
             const supportedTypes = [
                 "audio/ogg;codecs=opus",
                 "audio/mp4",
                 "audio/webm;codecs=opus",
                 "audio/webm",
             ];
-
             const selectedType = supportedTypes.find((type) =>
                 MediaRecorder.isTypeSupported(type)
             );
@@ -1067,7 +1073,7 @@ const openEditContact = async () => {
         };
         return statusMap[m.status] || "…";
     };
-    
+
     const filteredConvs = convs.filter((conversation) => {
         const searchValue = search.trim().toLowerCase();
         const matchesSearch =
@@ -1098,41 +1104,41 @@ const openEditContact = async () => {
         return true;
     });
 
-    
-const openNewChat = async () => {
-    setShowContactList(true);
-    setContactSearch("");
-    setLoadingContacts(true);
-    setAllContacts([]);
 
-    try {
-        const companyId = Number(
-            sessionStorage.getItem("companyId")
-        );
+    const openNewChat = async () => {
+        setShowContactList(true);
+        setContactSearch("");
+        setLoadingContacts(true);
+        setAllContacts([]);
 
-        if (!companyId || !Number.isFinite(companyId)) {
-            setError("Company ID not found in session storage.");
-            return;
+        try {
+            const companyId = Number(
+                sessionStorage.getItem("companyId")
+            );
+
+            if (!companyId || !Number.isFinite(companyId)) {
+                setError("Company ID not found in session storage.");
+                return;
+            }
+
+            const response =
+                await contactService.getContactsByCompanyId({
+                    companyId,
+                });
+
+            const data = unwrapResponse<any[]>(response);
+
+            setAllContacts(
+                Array.isArray(data) ? data : []
+            );
+
+        } catch (error) {
+            console.error("Unable to load company contacts:", error);
+            setError(apiError(error));
+        } finally {
+            setLoadingContacts(false);
         }
-
-        const response =
-            await contactService.getContactsByCompanyId({
-                companyId,
-            });
-
-        const data = unwrapResponse<any[]>(response);
-
-        setAllContacts(
-            Array.isArray(data) ? data : []
-        );
-
-    } catch (error) {
-        console.error("Unable to load company contacts:", error);
-        setError(apiError(error));
-    } finally {
-        setLoadingContacts(false);
-    }
-};
+    };
 
 
     const openContactChat = async (contact: any) => {
@@ -1731,7 +1737,7 @@ const openNewChat = async () => {
                                 <input
                                     ref={fileInput}
                                     type="file"
-                                    accept="image/jpeg,image/png"
+                                    accept="image/*,video/mp4,video/webm,application/pdf,audio/*"
                                     hidden
                                     onChange={pickImage}
                                 />

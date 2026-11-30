@@ -1,6 +1,9 @@
+
 package com.example.whatsapp.service;
 
 import java.io.IOException;
+import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -27,17 +30,102 @@ public class GarageStorageService {
     @Value("${app.base-url}")
     private String appBaseUrl;
 
+    private static final Set<String> IMAGE_TYPES = Set.of(
+            "image/jpeg",
+            "image/png",
+            "image/webp",
+            "image/gif"
+    );
+
+    private static final Set<String> VIDEO_TYPES = Set.of(
+            "video/mp4",
+            "video/webm",
+            "video/quicktime",
+            "video/3gpp",
+            "video/x-msvideo",
+            "video/x-matroska"
+    );
+
+    private static final Set<String> AUDIO_TYPES = Set.of(
+            "audio/mpeg",
+            "audio/mp3",
+            "audio/ogg",
+            "audio/opus",
+            "audio/wav",
+            "audio/x-wav",
+            "audio/mp4",
+            "audio/aac",
+            "audio/webm",
+            "audio/amr",
+            "application/ogg"
+    );
+
+    // IMAGE UPLOAD
     public String uploadImage(MultipartFile file, String folder) {
+        return uploadMedia(file, folder, IMAGE_TYPES, "Image");
+    }
+
+    // VIDEO UPLOAD
+    public String uploadVideo(MultipartFile file, String folder) {
+        return uploadMedia(file, folder, VIDEO_TYPES, "Video");
+    }
+
+    // AUDIO UPLOAD (WhatsApp voice messages supported)
+    public String uploadAudio(MultipartFile file, String folder) {
+        return uploadMedia(file, folder, AUDIO_TYPES, "Audio");
+    }
+
+    // AUTOMATIC IMAGE / VIDEO / AUDIO UPLOAD
+    public String uploadMedia(MultipartFile file, String folder) {
+
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("Media file is required");
+        }
+
+        String contentType = resolveContentType(file);
+
+        if (IMAGE_TYPES.contains(contentType)) {
+            return uploadMedia(file, folder, IMAGE_TYPES, "Image");
+        }
+
+        if (VIDEO_TYPES.contains(contentType)) {
+            return uploadMedia(file, folder, VIDEO_TYPES, "Video");
+        }
+
+        if (AUDIO_TYPES.contains(contentType)) {
+            return uploadMedia(file, folder, AUDIO_TYPES, "Audio");
+        }
+
+        throw new IllegalArgumentException(
+                "Unsupported media type: " + contentType
+        );
+    }
+
+    private String uploadMedia(
+            MultipartFile file,
+            String folder,
+            Set<String> allowedTypes,
+            String mediaName
+    ) {
 
         try {
             if (file == null || file.isEmpty()) {
-                throw new IllegalArgumentException("Image is required");
+                throw new IllegalArgumentException(
+                        mediaName + " file is required"
+                );
             }
 
-            String contentType = file.getContentType();
+            if (folder == null || !folder.matches("[a-zA-Z0-9_-]+")) {
+                throw new IllegalArgumentException("Invalid storage folder");
+            }
 
-            if (contentType == null || !contentType.startsWith("image/")) {
-                throw new IllegalArgumentException("Only image files are allowed");
+            String contentType = resolveContentType(file);
+
+            if (!allowedTypes.contains(contentType)) {
+                throw new IllegalArgumentException(
+                        "Invalid " + mediaName.toLowerCase()
+                                + " format: " + contentType
+                );
             }
 
             String extension = resolveExtension(
@@ -45,7 +133,9 @@ public class GarageStorageService {
                     file.getOriginalFilename()
             );
 
-            String objectKey = folder + "/" + UUID.randomUUID() + extension;
+            String objectKey = folder + "/"
+                    + UUID.randomUUID()
+                    + extension;
 
             PutObjectRequest request = PutObjectRequest.builder()
                     .bucket(bucket)
@@ -66,24 +156,64 @@ public class GarageStorageService {
 
         } catch (IOException e) {
             throw new RuntimeException(
-                    "Failed to upload image to Garage", e
+                    "Failed to upload " + mediaName.toLowerCase()
+                            + " to Garage",
+                    e
             );
         }
     }
 
-    /** Public URL served by this backend (TemplateMediaController). */
+    private String resolveContentType(MultipartFile file) {
+
+        String contentType = file.getContentType();
+
+        if (contentType == null || contentType.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Media content type is missing"
+            );
+        }
+
+        return contentType.toLowerCase(Locale.ROOT).trim();
+    }
+
+    // PUBLIC URL
     public String getPublicUrl(String objectKey) {
 
         if (objectKey == null || objectKey.isBlank()) {
             return null;
         }
 
-        String filename = objectKey.substring(objectKey.lastIndexOf('/') + 1);
+        String filename = objectKey.substring(
+                objectKey.lastIndexOf('/') + 1
+        );
 
         return appBaseUrl.replaceAll("/+$", "")
                 + "/public/template-media/" + filename;
     }
 
+    // PUBLIC URL WITH CUSTOM MEDIA FOLDER
+    public String getPublicUrl(String objectKey, String publicFolder) {
+
+        if (objectKey == null || objectKey.isBlank()) {
+            return null;
+        }
+
+        if (publicFolder == null ||
+                !publicFolder.matches("[a-zA-Z0-9_-]+")) {
+            throw new IllegalArgumentException(
+                    "Invalid public media folder"
+            );
+        }
+
+        String filename = objectKey.substring(
+                objectKey.lastIndexOf('/') + 1
+        );
+
+        return appBaseUrl.replaceAll("/+$", "")
+                + "/public/" + publicFolder + "/" + filename;
+    }
+
+    // DOWNLOAD OBJECT
     public byte[] getObjectBytes(String objectKey) {
 
         return s3Client.getObjectAsBytes(
@@ -94,6 +224,7 @@ public class GarageStorageService {
         ).asByteArray();
     }
 
+    // DELETE OBJECT
     public void deleteImage(String objectKey) {
 
         if (objectKey == null || objectKey.isBlank()) {
@@ -108,50 +239,84 @@ public class GarageStorageService {
         );
     }
 
-    public String getPublicUrl(String objectKey, String publicFolder) {
-
-        if (objectKey == null || objectKey.isBlank()) {
-            return null;
-        }
-
-        if (publicFolder == null || !publicFolder.matches("[a-zA-Z0-9-]+")) {
-            throw new IllegalArgumentException("Invalid public media folder");
-        }
-
-        String filename = objectKey.substring(objectKey.lastIndexOf('/') + 1);
-
-        return appBaseUrl.replaceAll("/+$", "")
-                + "/public/" + publicFolder + "/" + filename;
-    }
-
     private static String resolveExtension(
             String contentType,
             String originalName
     ) {
 
-        switch (contentType.toLowerCase()) {
+        switch (contentType) {
+
             case "image/jpeg":
                 return ".jpg";
+
             case "image/png":
                 return ".png";
+
             case "image/webp":
                 return ".webp";
+
             case "image/gif":
                 return ".gif";
+
+            case "video/mp4":
+                return ".mp4";
+
+            case "video/webm":
+                return ".webm";
+
+            case "video/quicktime":
+                return ".mov";
+
+            case "video/3gpp":
+                return ".3gp";
+
+            case "video/x-msvideo":
+                return ".avi";
+
+            case "video/x-matroska":
+                return ".mkv";
+
+            case "audio/mpeg":
+            case "audio/mp3":
+                return ".mp3";
+
+            case "audio/ogg":
+            case "application/ogg":
+                return ".ogg";
+
+            case "audio/opus":
+                return ".opus";
+
+            case "audio/wav":
+            case "audio/x-wav":
+                return ".wav";
+
+            case "audio/mp4":
+                return ".m4a";
+
+            case "audio/aac":
+                return ".aac";
+
+            case "audio/webm":
+                return ".webm";
+
+            case "audio/amr":
+                return ".amr";
+
             default:
-                break;
+                if (originalName != null &&
+                        originalName.contains(".")) {
+
+                    String ext = originalName.substring(
+                            originalName.lastIndexOf(".")
+                    ).toLowerCase(Locale.ROOT);
+
+                    if (ext.matches("\\.[a-z0-9]{1,5}")) {
+                        return ext;
+                    }
+                }
+
+                return "";
         }
-
-        if (originalName != null && originalName.contains(".")) {
-            String ext = originalName
-                    .substring(originalName.lastIndexOf("."))
-                    .toLowerCase();
-
-            if (ext.matches("\\.[a-z0-9]{1,5}")) {
-                return ext;
-            }
-        }
-
-        return "";
     }
 }

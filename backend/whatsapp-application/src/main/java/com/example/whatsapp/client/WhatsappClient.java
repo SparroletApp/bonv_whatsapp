@@ -1213,15 +1213,12 @@ public class WhatsappClient {
         ));
     }
 
-    public String sendAudio(
-            Company company,
-            String to,
-            String mediaId
-    ) {
+    public String sendAudio(Company company, String to, String mediaId) {
 
         ObjectNode payload = baseMessage(to, "audio");
 
-        payload.putObject("audio").put("id", mediaId);
+        payload.putObject("audio")
+                .put("id", mediaId);
 
         return messageId(post(
                 messagesUrl(company),
@@ -1229,6 +1226,61 @@ public class WhatsappClient {
                 token(company)
         ));
     }
+
+
+    public String sendVideo(Company company, String to, String mediaId, String caption){
+
+        ObjectNode payload = baseMessage(to, "video");
+
+        ObjectNode video = payload.putObject("video");
+
+        video.put("id", mediaId);
+
+        if (caption != null && !caption.isBlank()) {
+            video.put("caption", caption);
+        }
+
+        return messageId(post(
+                messagesUrl(company),
+                payload,
+                token(company)
+        ));
+    }
+
+
+    // =========================================================
+    // SEND DOCUMENT - COMPANY SPECIFIC
+    // =========================================================
+
+    public String sendDocument(
+            Company company,
+            String to,
+            String mediaId,
+            String filename,
+            String caption
+    ) {
+
+        ObjectNode payload = baseMessage(to, "document");
+
+        ObjectNode document = payload.putObject("document");
+
+        document.put("id", mediaId);
+
+        if (filename != null && !filename.isBlank()) {
+            document.put("filename", filename);
+        }
+
+        if (caption != null && !caption.isBlank()) {
+            document.put("caption", caption);
+        }
+
+        return messageId(post(
+                messagesUrl(company),
+                payload,
+                token(company)
+        ));
+    }
+
 
     public String sendAudio(String to, String mediaId) {
 

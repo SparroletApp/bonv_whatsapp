@@ -26,14 +26,11 @@ export default function ButtonRulesEditor({
     onSaved,
     onClose,
 }: Props) {
-    // buttonIndex -> selected target template id ("" = no reply)
     const [selection, setSelection] = useState<Record<number, string>>({});
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
-
-    // Only QUICK_REPLY buttons can trigger a bot reply.
     const quickReplies: QuickReplyButton[] = useMemo(() => {
         try {
             const all: { type: string; text: string }[] = template.buttonsJson
@@ -48,8 +45,6 @@ export default function ButtonRulesEditor({
             return [];
         }
     }, [template.buttonsJson]);
-
-    // Reply templates must have no variables (backend rule).
     const targets = useMemo(
         () =>
             templates.filter(

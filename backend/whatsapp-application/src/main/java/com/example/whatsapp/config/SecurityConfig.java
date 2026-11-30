@@ -70,7 +70,6 @@ public class SecurityConfig {
                             );
                         })
 
-                        // 403 Forbidden
                         .accessDeniedHandler((request, response, ex) -> {
                             response.setStatus(HttpStatus.FORBIDDEN.value());
                             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
