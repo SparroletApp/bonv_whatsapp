@@ -248,15 +248,19 @@ public class InboxService {
         try {
             byte[] data = file.getBytes();
 
-// WhatsApp only accepts Ogg/Opus voice notes, so convert browser recordings
+            // MIME type sent to Meta. For converted voice notes it includes the codec.
+            String uploadMime = mime;
+
+            // WhatsApp only accepts Ogg/Opus voice notes, so convert browser recordings
             if ("AUDIO".equals(messageType) && !mime.equals("audio/ogg")) {
                 data = toOggOpus(data, mime);
-                mime = "audio/ogg";
+                mime = "audio/ogg";                        // stored value, used by the inbox player
+                uploadMime = "audio/ogg; codecs=opus";     // value sent to Meta
                 originalFilename = "voice.ogg";
                 out.setMimeType(mime);
             }
 
-            String mediaId = client.uploadMedia(company, data, mime, originalFilename);
+            String mediaId = client.uploadMedia(company, data, uploadMime, originalFilename);
             out.setMediaId(mediaId);
 
             String whatsappMessageId;
