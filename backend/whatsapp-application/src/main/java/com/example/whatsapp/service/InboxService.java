@@ -346,7 +346,14 @@ public class InboxService {
         try {
 
             byte[] data = file.getBytes();
-
+            log.info(
+                    "INBOX MEDIA RECEIVED: companyId={}, phone={}, filename={}, MIME={}, size={} bytes",
+                    companyId,
+                    phone,
+                    originalFilename,
+                    mime,
+                    data.length
+            );
             String uploadMime = mime;
 
             // AUDIO CONVERSION
@@ -355,7 +362,10 @@ public class InboxService {
                 currentStage = "CONVERTING_AUDIO";
 
                 data = toOggOpus(data, mime);
-
+                log.info(
+                        "AUDIO CONVERSION SUCCESS: outputMime=audio/ogg, outputSize={} bytes",
+                        data.length
+                );
                 mime = "audio/ogg";
                 uploadMime = "audio/ogg";
                 originalFilename = "voice.ogg";
@@ -372,7 +382,11 @@ public class InboxService {
                     uploadMime,
                     originalFilename
             );
-
+            log.info(
+                    "WHATSAPP MEDIA UPLOAD SUCCESS: companyId={}, mediaId={}",
+                    companyId,
+                    mediaId
+            );
             out.setMediaId(mediaId);
 
             // SEND MEDIA MESSAGE
