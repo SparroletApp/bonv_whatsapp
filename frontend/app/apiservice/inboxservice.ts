@@ -23,6 +23,12 @@ export interface Conversation {
     windowExpiresAt: string | null;
 }
 
+export interface InboxButton {
+    type: string;
+    title: string;
+    id?: string | null;
+}
+
 export interface InboxMessage {
     id: number;
     direction: "INBOUND" | "OUTBOUND";
@@ -36,6 +42,9 @@ export interface InboxMessage {
     mimeType: string | null;
     headerType: string | null;
     headerMediaUrl: string | null;
+    headerText: string | null;      
+    footerText: string | null;     
+    buttons: InboxButton[] | null;  
 }
 
 export interface InboxTemplateRequest {

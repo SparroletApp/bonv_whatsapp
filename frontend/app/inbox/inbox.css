@@ -2998,6 +2998,44 @@
     color: #d93025;
 }
 
+.wa-message-text {
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.wa-message-header-text {
+    font-weight: 700;
+    margin-bottom: 4px;
+}
+
+.wa-message-footer-text {
+    font-size: 12px;
+    opacity: 0.6;
+    margin-top: 4px;
+}
+
+.wa-message-buttons {
+    margin: 8px -8px -6px;
+    border-top: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.wa-message-button {
+    text-align: center;
+    padding: 9px 8px;
+    font-weight: 600;
+    font-size: 14px;
+    color: #027eb5;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+}
+
+.wa-message-button:last-child {
+    border-bottom: none;
+}
+
 @media (max-width: 900px) {
     .wa-sidebar {
         width: 310px;

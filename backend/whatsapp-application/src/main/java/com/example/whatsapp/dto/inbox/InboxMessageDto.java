@@ -1,7 +1,6 @@
-
 package com.example.whatsapp.dto.inbox;
-
 import java.time.LocalDateTime;
+import java.util.List;
 
 public record InboxMessageDto(
         Long id,
@@ -15,5 +14,8 @@ public record InboxMessageDto(
         String mediaId,
         String mimeType,
         String headerType,
-        String headerMediaUrl
+        String headerMediaUrl,
+        String headerText,
+        String footerText,
+        List<InboxButtonDto> buttons
 ) {}
