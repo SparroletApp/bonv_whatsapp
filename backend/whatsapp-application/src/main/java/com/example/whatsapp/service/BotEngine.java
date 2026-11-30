@@ -1,4 +1,3 @@
-
 package com.example.whatsapp.service;
 
 import com.example.whatsapp.dto.inbox.InboxButtonDto;
@@ -61,6 +60,7 @@ public class BotEngine {
             List<JsonNode> edges
     ) {
     }
+
     private record TriggerMatch(
             String nodeId,
             String buttonId,
@@ -175,6 +175,7 @@ public class BotEngine {
                 buttonText,
                 buttonPayload
         );
+
         String templateName = findOriginalTemplateName(msg);
 
         log.info(
@@ -253,6 +254,7 @@ public class BotEngine {
                 session.setWaitingFor("NONE");
 
                 putVars(session, vars);
+
                 String startNode = resolveTemplateStart(
                         graph,
                         match
@@ -297,6 +299,10 @@ public class BotEngine {
                 company.getId()
         );
     }
+
+    // =========================================================
+    // SEND + SAVE TO INBOX
+    // =========================================================
 
     private void sendText(Company company, String to, String text) throws Exception {
         sender.sendText(company, to, text);
@@ -655,7 +661,7 @@ public class BotEngine {
                     current
             );
 
-            sender.sendText(
+            sendText(
                     company,
                     from,
                     "Please select one of the available options."
@@ -773,7 +779,7 @@ public class BotEngine {
 
             } else {
 
-                sender.sendText(
+                sendText(
                         company,
                         from,
                         "Please select one of the available options."
@@ -806,7 +812,7 @@ public class BotEngine {
 
         if (!valid(inputType, body)) {
 
-            sender.sendText(
+            sendText(
                     company,
                     from,
                     "That doesn't look like a valid "
@@ -968,7 +974,7 @@ public class BotEngine {
 
                     if (!message.isBlank()) {
 
-                        sender.sendText(
+                        sendText(
                                 company,
                                 to,
                                 message
@@ -994,11 +1000,13 @@ public class BotEngine {
                     );
 
                     if (url.isBlank()) {
+
                         log.error(
                                 "Image node has no URL. Flow={}, node={}",
                                 session.getFlowId(),
                                 current
                         );
+
                         current = null;
                         break;
                     }
@@ -1010,7 +1018,7 @@ public class BotEngine {
                             caption
                     );
 
-                    record(company, to, "IMAGE", caption, null, "IMAGE", url);   // ADD
+                    record(company, to, "IMAGE", caption, null, "IMAGE", url);
 
                     pause();
 
@@ -1028,7 +1036,7 @@ public class BotEngine {
                             vars
                     );
 
-                    sender.sendText(
+                    sendText(
                             company,
                             to,
                             question
@@ -1081,7 +1089,7 @@ public class BotEngine {
                     );
 
                     record(company, to, "INTERACTIVE", message,
-                            asButtons("QUICK_REPLY", options), null, null);          // ADD
+                            asButtons("QUICK_REPLY", options), null, null);
 
                     park(
                             session,
@@ -1134,7 +1142,7 @@ public class BotEngine {
                     );
 
                     record(company, to, "INTERACTIVE", message,
-                            asButtons("LIST_ROW", options), null, null);             // ADD
+                            asButtons("LIST_ROW", options), null, null);
 
                     park(
                             session,
@@ -1316,6 +1324,7 @@ public class BotEngine {
                 .filter(BotFlowEntity::isActive)
                 .orElse(null);
     }
+
     private BotSessionEntity session(
             Long companyId,
             String phone
