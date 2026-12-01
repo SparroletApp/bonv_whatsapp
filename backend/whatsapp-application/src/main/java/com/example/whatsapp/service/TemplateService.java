@@ -61,15 +61,20 @@ public class TemplateService {
             Set.of("QUICK_REPLY", "URL", "PHONE_NUMBER");
 
     private static final Set<String> HEADER_TYPES =
-            Set.of("NONE", "TEXT", "IMAGE");
+            Set.of("NONE", "TEXT", "IMAGE", "VIDEO");
 
     private static final Set<String> MEDIA_TYPES =
-            Set.of("IMAGE");
+            Set.of("IMAGE", "VIDEO");
 
     private static final Set<String> IMAGE_MIME_TYPES =
             Set.of("image/jpeg", "image/png");
 
+    // Meta only accepts MP4 and 3GPP for template header videos
+    private static final Set<String> VIDEO_MIME_TYPES =
+            Set.of("video/mp4", "video/3gpp");
+
     private static final long MAX_IMAGE_SIZE = 5L * 1024 * 1024;
+    private static final long MAX_VIDEO_SIZE = 16L * 1024 * 1024; // Meta limit
 
     private final TemplateRepository repo;
     private final TemplateMediaSampleRepository sampleRepo;
@@ -81,7 +86,7 @@ public class TemplateService {
 
 
     // =========================================================
-    // UPLOAD TEMPLATE IMAGE
+    // UPLOAD TEMPLATE MEDIA SAMPLE (IMAGE / VIDEO)
     // =========================================================
 
     public String uploadMediaSample(
@@ -92,47 +97,57 @@ public class TemplateService {
 
         Company company = companyRepository.findById(companyId)
                 .orElseThrow(() ->
-                        new IllegalArgumentException("Company not found: " + companyId)
-                );
+                        new IllegalArgumentException("Company not found: " + companyId));
 
-        if (type == null || !"IMAGE".equalsIgnoreCase(type.trim())) {
+        String mediaType = type == null ? "" : type.trim().toUpperCase();
+
+        if (!mediaType.equals("IMAGE") && !mediaType.equals("VIDEO")) {
             throw new IllegalArgumentException(
-                    "Only IMAGE uploads are supported"
+                    "Only IMAGE or VIDEO uploads are supported"
             );
         }
+
+        boolean isVideo = mediaType.equals("VIDEO");
 
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException(
-                    "Please select an image file"
+                    "Please select a" + (isVideo ? " video" : "n image") + " file"
             );
         }
 
-        String mimeType = file.getContentType();
+        String mimeType = file.getContentType() == null
+                ? null
+                : file.getContentType().toLowerCase().trim();
 
-        if (mimeType == null || !IMAGE_MIME_TYPES.contains(mimeType)) {
+        Set<String> allowedMime = isVideo ? VIDEO_MIME_TYPES : IMAGE_MIME_TYPES;
+
+        if (mimeType == null || !allowedMime.contains(mimeType)) {
             throw new IllegalArgumentException(
-                    "Image must be JPG or PNG"
+                    isVideo ? "Video must be MP4 or 3GP" : "Image must be JPG or PNG"
             );
         }
 
-        if (file.getSize() > MAX_IMAGE_SIZE) {
+        long maxSize = isVideo ? MAX_VIDEO_SIZE : MAX_IMAGE_SIZE;
+
+        if (file.getSize() > maxSize) {
             throw new IllegalArgumentException(
-                    "Image exceeds the maximum size of 5 MB"
+                    (isVideo ? "Video" : "Image")
+                            + " exceeds the maximum size of "
+                            + (maxSize / 1024 / 1024) + " MB"
             );
         }
 
         String filename = file.getOriginalFilename();
 
         filename = (filename == null || filename.isBlank())
-                ? "template-sample.jpg"
+                ? (isVideo ? "template-sample.mp4" : "template-sample.jpg")
                 : filename.replaceAll("[^a-zA-Z0-9._-]", "_");
 
-        String objectKey = garageStorage.uploadImage(
-                file,
-                "template-media"
-        );
+        String objectKey = isVideo
+                ? garageStorage.uploadVideo(file, "template-media")
+                : garageStorage.uploadImage(file, "template-media");
 
-        log.info("Image successfully saved in Garage: {}", objectKey);
+        log.info("{} successfully saved in Garage: {}", mediaType, objectKey);
 
         String publicUrl = garageStorage.getPublicUrl(objectKey);
 
@@ -180,7 +195,8 @@ public class TemplateService {
         sampleRepo.save(sample);
 
         log.info(
-                "Template image uploaded. Garage key: {}, Meta handle received",
+                "Template {} uploaded. Garage key: {}, Meta handle received",
+                mediaType.toLowerCase(),
                 objectKey
         );
 
@@ -271,7 +287,7 @@ public class TemplateService {
         if (!HEADER_TYPES.contains(headerType)) {
             throw new IllegalArgumentException(
                     "Unsupported header type: " + headerType
-                            + ". Use NONE, TEXT or IMAGE"
+                            + ". Use NONE, TEXT, IMAGE or VIDEO"
             );
         }
 
@@ -316,7 +332,7 @@ public class TemplateService {
             if (r.headerMediaHandle() == null
                     || r.headerMediaHandle().isBlank()) {
                 throw new IllegalArgumentException(
-                        "Upload a sample image before creating the template"
+                        "Upload a sample file before creating the template"
                 );
             }
 
@@ -325,8 +341,8 @@ public class TemplateService {
             savedMediaUrl = sampleRepo.findById(mediaHandle)
                     .map(TemplateMediaSampleEntity::getPublicUrl)
                     .orElseThrow(() -> new IllegalArgumentException(
-                            "The uploaded image could not be found. "
-                                    + "Please upload the template image again."
+                            "The uploaded file could not be found. "
+                                    + "Please upload the template media again."
                     ));
 
             validatePublicMediaUrl(savedMediaUrl);
@@ -507,18 +523,17 @@ public class TemplateService {
             header.put("format", "TEXT");
             header.put("text", headerText);
 
-        } else if (headerType.equals("IMAGE")) {
+        } else if (MEDIA_TYPES.contains(headerType)) {
 
+            // IMAGE or VIDEO
             ObjectNode header = components.addObject();
 
             header.put("type", "HEADER");
-            header.put("format", "IMAGE");
+            header.put("format", headerType);
 
-            ObjectNode example = header.putObject("example");
-
-            ArrayNode handles = example.putArray("header_handle");
-
-            handles.add(mediaHandle);
+            header.putObject("example")
+                    .putArray("header_handle")
+                    .add(mediaHandle);
         }
 
         ObjectNode bodyNode = components.addObject();
@@ -590,7 +605,6 @@ public class TemplateService {
             );
         }
 
-        // Company is already fetched above. Do not declare it again.
         TemplateEntity entity = new TemplateEntity();
 
         entity.setCompany(company);
@@ -679,11 +693,6 @@ public class TemplateService {
         return response;
     }
 
-
-    // =========================================================
-    // VALIDATE PUBLIC MEDIA URL
-    // =========================================================
-
     private void validatePublicMediaUrl(String mediaUrl) {
 
         if (mediaUrl == null || mediaUrl.isBlank()) {
@@ -714,11 +723,6 @@ public class TemplateService {
         }
     }
 
-
-    // =========================================================
-    // SYNC TEMPLATES FROM META
-    // =========================================================
-
     @Transactional
     public List<TemplateResponse> sync(Long companyId) {
 
@@ -734,7 +738,6 @@ public class TemplateService {
                 companyId
         );
 
-        // IMPORTANT: Use selected company's credentials
         ArrayNode templates = client.listTemplates(company);
 
         if (templates == null) {
@@ -827,6 +830,7 @@ public class TemplateService {
                                 entity.setHeaderText(null);
                             }
 
+                            // IMAGE or VIDEO: keep the media we already stored
                             if (MEDIA_TYPES.contains(format)) {
                                 entity.setHeaderMediaHandle(keepHandle);
                                 entity.setHeaderMediaUrl(keepUrl);
@@ -879,7 +883,6 @@ public class TemplateService {
     }
 
 
-
     @Transactional
     public List<TemplateResponse> listFromMeta(
             Long companyId,
@@ -892,6 +895,7 @@ public class TemplateService {
                                 "Company not found: " + companyId
                         )
                 );
+
         ArrayNode templates = client.listTemplates(company);
 
         if (templates == null) {
@@ -932,10 +936,12 @@ public class TemplateService {
                 repo.deleteAll(stale);
             }
         }
+
         sync(companyId);
 
         return list(companyId, status);
     }
+
 
     @Transactional(readOnly = true)
     public List<TemplateResponse> list(
@@ -957,6 +963,7 @@ public class TemplateService {
                 .map(this::map)
                 .toList();
     }
+
 
     @Transactional
     public void applyWebhookStatus(
@@ -1033,6 +1040,7 @@ public class TemplateService {
         }
     }
 
+
     public static int countVariables(String body) {
 
         if (body == null || body.isBlank()) {
@@ -1053,6 +1061,7 @@ public class TemplateService {
 
         return max;
     }
+
 
     private void validateBodyVariables(String body) {
 

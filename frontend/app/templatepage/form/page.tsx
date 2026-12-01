@@ -1,14 +1,12 @@
-
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
 import "./template-form.css";
 import templateService, {
     TemplateButton,
     TemplateResponse,
     TemplateCreateHeaderType,
-
 } from "@/app/apiservice/templateservice";
 import { apiError } from "@/app/utils/apiError";
 import TemplatePreview from "@/app/component/TemplatePreview";
@@ -24,12 +22,24 @@ const LANGUAGES = [
 const NAME_VARIABLE = "{{1}}";
 const NAME_EXAMPLE = "Rahul";
 
-type UploadableHeaderType = "IMAGE" | "VIDEO" | "DOCUMENT";
-const IMAGE_RULE = {
-    accept: "image/jpeg,image/png",
-    maxSize: 5 * 1024 * 1024,
-    label: "JPEG or PNG, maximum 5 MB",
-};
+const MEDIA_RULES = {
+    IMAGE: {
+        accept: "image/jpeg,image/png",
+        maxSize: 5 * 1024 * 1024,
+        label: "JPEG or PNG, maximum 5 MB",
+    },
+    VIDEO: {
+        accept: "video/mp4,video/3gpp",
+        maxSize: 16 * 1024 * 1024,
+        label: "MP4 or 3GP (H.264 video, AAC audio), maximum 16 MB",
+    },
+} as const;
+
+type MediaHeaderType = keyof typeof MEDIA_RULES;
+
+const isMediaHeader = (
+    type: TemplateCreateHeaderType
+): type is MediaHeaderType => type === "IMAGE" || type === "VIDEO";
 
 export default function TemplateForm({
     onCreated,
@@ -62,11 +72,6 @@ export default function TemplateForm({
     const [error, setError] = useState("");
 
     const hasNameVariable = body.includes(NAME_VARIABLE);
-
-    const varCount = useMemo(
-        () => (hasNameVariable ? 1 : 0),
-        [hasNameVariable]
-    );
 
     useEffect(() => {
         if (!headerFile) {
@@ -106,15 +111,17 @@ export default function TemplateForm({
     };
 
     const uploadHeaderMedia = async (file: File) => {
-        if (headerType !== "IMAGE") return;
+        if (!isMediaHeader(headerType)) return;
 
-        if (file.size > IMAGE_RULE.maxSize) {
-            setError(`Image is too large. ${IMAGE_RULE.label}.`);
+        const rule = MEDIA_RULES[headerType];
+
+        if (file.size > rule.maxSize) {
+            setError(`File is too large. ${rule.label}.`);
             return;
         }
 
-        if (!IMAGE_RULE.accept.split(",").includes(file.type)) {
-            setError(`Invalid image file. ${IMAGE_RULE.label}.`);
+        if (!rule.accept.split(",").includes(file.type)) {
+            setError(`Invalid file. ${rule.label}.`);
             return;
         }
 
@@ -125,7 +132,7 @@ export default function TemplateForm({
 
         try {
             const response = await templateService.uploadMediaSample(
-                "IMAGE",
+                headerType,
                 file
             );
 
@@ -142,6 +149,7 @@ export default function TemplateForm({
             setUploadingMedia(false);
         }
     };
+
     const addButton = () => {
         if (buttons.length >= 3) return;
 
@@ -172,9 +180,7 @@ export default function TemplateForm({
         setError("");
 
         if (uploadingMedia) {
-            setError(
-                "Please wait until the media upload is complete."
-            );
+            setError("Please wait until the media upload is complete.");
             return;
         }
 
@@ -199,7 +205,7 @@ export default function TemplateForm({
         }
 
         if (
-            ["IMAGE", "VIDEO", "DOCUMENT"].includes(headerType) &&
+            isMediaHeader(headerType) &&
             (!headerFile || !headerMediaHandle)
         ) {
             setError(
@@ -254,9 +260,7 @@ export default function TemplateForm({
                     const url = new URL(button.url);
 
                     if (!["http:", "https:"].includes(url.protocol)) {
-                        setError(
-                            "URL must start with http:// or https://."
-                        );
+                        setError("URL must start with http:// or https://.");
                         return;
                     }
                 } catch {
@@ -288,10 +292,9 @@ export default function TemplateForm({
                         ? headerText.trim()
                         : undefined,
 
-                headerMediaHandle:
-                    ["IMAGE", "VIDEO", "DOCUMENT"].includes(headerType)
-                        ? headerMediaHandle
-                        : undefined,
+                headerMediaHandle: isMediaHeader(headerType)
+                    ? headerMediaHandle
+                    : undefined,
 
                 body: cleanBody,
                 footerText: footerText.trim() || undefined,
@@ -321,9 +324,7 @@ export default function TemplateForm({
         <div className="tf-wrapper">
             <div className="tf-heading">
                 <div>
-                    <span className="tf-eyebrow">
-                        WHATSAPP BUSINESS
-                    </span>
+                    <span className="tf-eyebrow">WHATSAPP BUSINESS</span>
                     <h2>Create Message Template</h2>
                     <p>
                         Design and submit personalized WhatsApp
@@ -421,9 +422,7 @@ export default function TemplateForm({
                         <div>
                             <span className="tf-step">STEP 02</span>
                             <h3>Message content</h3>
-                            <p>
-                                Configure your header, body and footer.
-                            </p>
+                            <p>Configure your header, body and footer.</p>
                         </div>
                         <i className="bi bi-pencil-square tf-section-icon" />
                     </div>
@@ -437,13 +436,15 @@ export default function TemplateForm({
                         <select
                             value={headerType}
                             onChange={(e) =>
-                                changeHeaderType(e.target.value as TemplateCreateHeaderType)
+                                changeHeaderType(
+                                    e.target.value as TemplateCreateHeaderType
+                                )
                             }
                         >
                             <option value="NONE">No header</option>
                             <option value="TEXT">Text</option>
                             <option value="IMAGE">Image</option>
-
+                            <option value="VIDEO">Video</option>
                         </select>
                     </div>
 
@@ -466,68 +467,95 @@ export default function TemplateForm({
                         </div>
                     )}
 
-                
-                        { headerType === "IMAGE" && (
-                            <div className="tf-media-upload">
-                                <div className="tf-media-upload-heading">
-                                    <i className="bi bi-cloud-arrow-up" />
-                                    <div>
-                                        <strong>Upload image sample</strong>
-                                        <small>{IMAGE_RULE.label}</small>
-                                    </div>
+                    {isMediaHeader(headerType) && (
+                        <div className="tf-media-upload">
+                            <div className="tf-media-upload-heading">
+                                <i className="bi bi-cloud-arrow-up" />
+                                <div>
+                                    <strong>
+                                        Upload{" "}
+                                        {headerType === "VIDEO"
+                                            ? "video"
+                                            : "image"}{" "}
+                                        sample
+                                    </strong>
+                                    <small>
+                                        {MEDIA_RULES[headerType].label}
+                                    </small>
                                 </div>
+                            </div>
 
-                                <input
-                                    type="file"
-                                    accept={IMAGE_RULE.accept}
-                                    disabled={uploadingMedia || saving}
-                                    onChange={(e) => {
-                                        const file = e.target.files?.[0];
+                            <input
+                                key={headerType}
+                                type="file"
+                                accept={MEDIA_RULES[headerType].accept}
+                                disabled={uploadingMedia || saving}
+                                onChange={(e) => {
+                                    const file = e.target.files?.[0];
 
-                                        if (file) {
-                                            void uploadHeaderMedia(file);
-                                        }
+                                    if (file) {
+                                        void uploadHeaderMedia(file);
+                                    }
 
-                                        e.currentTarget.value = "";
-                                    }}
-                                />
+                                    e.currentTarget.value = "";
+                                }}
+                            />
 
-                                {headerFile && (
-                                    <div className="tf-media-file">
-                                        <i className="bi bi-image" />
-                                        <span>{headerFile.name}</span>
+                            {headerFile && (
+                                <div className="tf-media-file">
+                                    <i
+                                        className={`bi ${
+                                            headerType === "VIDEO"
+                                                ? "bi-camera-video"
+                                                : "bi-image"
+                                        }`}
+                                    />
+                                    <span>{headerFile.name}</span>
 
-                                        {uploadingMedia ? (
-                                            <span>Uploading...</span>
-                                        ) : headerMediaHandle ? (
-                                            <span className="tf-media-success">
-                                                <i className="bi bi-check-circle-fill" />
-                                                Uploaded
-                                            </span>
-                                        ) : null}
-                                    </div>
-                                )}
+                                    {uploadingMedia ? (
+                                        <span>Uploading...</span>
+                                    ) : headerMediaHandle ? (
+                                        <span className="tf-media-success">
+                                            <i className="bi bi-check-circle-fill" />
+                                            Uploaded
+                                        </span>
+                                    ) : null}
+                                </div>
+                            )}
 
-                                {uploadingMedia && (
-                                    <div className="tf-media-progress">
-                                        Uploading image sample...
-                                    </div>
-                                )}
+                            {uploadingMedia && (
+                                <div className="tf-media-progress">
+                                    Uploading{" "}
+                                    {headerType === "VIDEO"
+                                        ? "video"
+                                        : "image"}{" "}
+                                    sample... this can take a while for videos.
+                                </div>
+                            )}
 
-                                {previewMediaUrl && (
-                                    <div className="tf-upload-preview">
-                                        <strong>
-                                            <i className="bi bi-eye" /> Image preview
-                                        </strong>
+                            {previewMediaUrl && (
+                                <div className="tf-upload-preview">
+                                    <strong>
+                                        <i className="bi bi-eye" /> Preview
+                                    </strong>
+
+                                    {headerType === "VIDEO" ? (
+                                        <video
+                                            src={previewMediaUrl}
+                                            controls
+                                            className="tf-upload-preview-image"
+                                        />
+                                    ) : (
                                         <img
                                             src={previewMediaUrl}
                                             alt="Uploaded template header"
                                             className="tf-upload-preview-image"
                                         />
-                                    </div>
-                                )}
-                            </div>
-                        )}
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    )}
 
                     <div className="tf-field">
                         <div className="tf-label-row">
@@ -667,7 +695,8 @@ export default function TemplateForm({
                                         value={b.type}
                                         onChange={(e) =>
                                             updateButton(i, {
-                                                type: e.target.value as TemplateButton["type"],
+                                                type: e.target
+                                                    .value as TemplateButton["type"],
                                                 url: undefined,
                                                 phoneNumber: undefined,
                                             })
@@ -778,9 +807,7 @@ export default function TemplateForm({
                             <div>
                                 <span className="tf-step">LIVE PREVIEW</span>
                                 <h3>Message preview</h3>
-                                <p>
-                                    See how your WhatsApp message looks.
-                                </p>
+                                <p>See how your WhatsApp message looks.</p>
                             </div>
                             <i className="bi bi-eye" />
                         </div>
@@ -790,7 +817,7 @@ export default function TemplateForm({
                                 headerType={headerType}
                                 headerText={headerText}
                                 headerMediaUrl={
-                                    headerType === "IMAGE" 
+                                    isMediaHeader(headerType)
                                         ? previewMediaUrl
                                         : null
                                 }

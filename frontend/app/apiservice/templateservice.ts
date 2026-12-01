@@ -99,7 +99,7 @@ const templateService = {
             }
         ),
 
-    uploadMediaSample: (type: "IMAGE", file: File) => {
+    uploadMediaSample: (type: "IMAGE" | "VIDEO", file: File) => {
         const formData = new FormData();
 
         formData.append("type", type);
@@ -110,7 +110,8 @@ const templateService = {
             formData,
             {
                 headers: getCompanyHeaders(),
-                timeout: 120000,
+                // videos take longer to upload (Garage + Meta)
+                timeout: 300000,
             }
         );
     },
