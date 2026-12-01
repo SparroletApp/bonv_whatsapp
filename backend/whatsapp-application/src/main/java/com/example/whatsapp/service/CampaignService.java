@@ -48,6 +48,9 @@ public class CampaignService {
         Company company = companyRepo.findById(req.companyId())
                 .orElseThrow(() ->
                         new IllegalArgumentException("Company not found"));
+
+        validateCompanyWhatsapp(company);
+
         LocalDateTime scheduledAt = req.scheduledAt();
         if (scheduledAt != null
                 && scheduledAt.isBefore(AppTime.now().plusMinutes(1))) {
@@ -135,6 +138,7 @@ public class CampaignService {
                 params.add(resolve(mapping.get(i), contact));
             }
             WhatsappEntity message = new WhatsappEntity();
+            message.setCompany(company);                       // <-- ADDED
             message.setRecipientName(contact.getName());
             message.setRecipientPhone(phones.get(idx));
             message.setTemplateName(tpl.getName());
@@ -177,6 +181,29 @@ public class CampaignService {
         messageRepo.markCancelled(id);
 
         return toResponse(campaign);
+    }
+
+    // Fails fast at create time if the company has no WhatsApp credentials
+    private void validateCompanyWhatsapp(Company company) {
+
+        if (company.getWhatsappAccessToken() == null
+                || company.getWhatsappAccessToken().isBlank()) {
+            throw new IllegalStateException(
+                    "WhatsApp access token is missing for this company."
+            );
+        }
+        if (company.getWhatsappPhoneNumberId() == null
+                || company.getWhatsappPhoneNumberId().isBlank()) {
+            throw new IllegalStateException(
+                    "WhatsApp Phone Number ID is missing for this company."
+            );
+        }
+        if (company.getWhatsappApiVersion() == null
+                || company.getWhatsappApiVersion().isBlank()) {
+            throw new IllegalStateException(
+                    "WhatsApp API version is missing for this company."
+            );
+        }
     }
 
     private void validateTemplateHeader(
