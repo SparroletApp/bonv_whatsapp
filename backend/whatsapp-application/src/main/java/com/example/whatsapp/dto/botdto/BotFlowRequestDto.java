@@ -7,6 +7,7 @@ public record BotFlowRequestDto(
         @NotBlank String name,
         @NotNull Long templateId,
         @NotBlank String graphJson,
-        Boolean active
+        Boolean active,
+        @NotNull Long companyId
 ) {
 }

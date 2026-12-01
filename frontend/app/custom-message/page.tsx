@@ -33,12 +33,27 @@ export default function BotBuilderPage() {
     const [flow, setFlow] = useState<BotFlowResponse | null>(null);
     const [saving, setSaving] = useState(false);
 
-    const loadFlows = () => botService.list().then(setFlows);
+    const loadFlows = async () => {
+        const companyId = sessionStorage.getItem("companyId");
+
+        if (!companyId) {
+            throw new Error("Company ID not found. Please connect your company.");
+        }
+
+        const response = await botService.list();
+        setFlows(response);
+    };
 
     useEffect(() => {
         (async () => {
             try {
-                await Promise.all([loadFlows(), templateService.list().then(setTemplates)]);
+                setLoading(true);
+                setError("");
+
+                await Promise.all([
+                    loadFlows(),
+                    templateService.list().then(setTemplates)
+                ]);
             } catch (e) {
                 setError(apiError(e));
             } finally {
