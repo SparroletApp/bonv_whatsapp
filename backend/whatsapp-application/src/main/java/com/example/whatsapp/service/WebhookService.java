@@ -15,6 +15,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 
 @Slf4j
 @Service
@@ -27,6 +28,10 @@ public class WebhookService {
             "SENT", 2,
             "DELIVERED", 3,
             "READ", 4
+    );
+
+    private static final Set<String> MEDIA_TYPES = Set.of(
+            "image", "video", "audio", "document", "sticker"
     );
 
     private final WhatsappRepository repo;
@@ -130,14 +135,14 @@ public class WebhookService {
                     case "failed" -> {
                         m.setStatus("FAILED");
 
-                        JsonNode err = s.path("errors").path(0);
-
-                        m.setErrorMessage(
-                                err.path("title").asText(
-                                        err.path("message")
-                                                .asText("Delivery failed")
-                                )
+                        // Full payload so the exact Meta error is visible in the logs
+                        log.error(
+                                "WhatsApp delivery failed for {}: {}",
+                                wamid,
+                                s.toPrettyString()
                         );
+
+                        m.setErrorMessage(buildFailureMessage(s));
                     }
 
                     default -> log.debug(
@@ -154,6 +159,37 @@ public class WebhookService {
                     wamid
             ));
         }
+    }
+
+    /**
+     * Builds a readable error such as:
+     * "131053 Media upload error - Unsupported audio codec"
+     */
+    private String buildFailureMessage(JsonNode status) {
+
+        JsonNode err = status.path("errors").path(0);
+
+        String code = err.path("code").asText("");
+
+        String title = err.path("title").asText(
+                err.path("message").asText("Delivery failed")
+        );
+
+        String details = err.path("error_data").path("details").asText("");
+
+        StringBuilder sb = new StringBuilder();
+
+        if (!code.isBlank()) {
+            sb.append(code).append(" ");
+        }
+
+        sb.append(title);
+
+        if (!details.isBlank()) {
+            sb.append(" - ").append(details);
+        }
+
+        return sb.toString();
     }
 
     private void upgrade(WhatsappEntity m, String next) {
@@ -222,6 +258,16 @@ public class WebhookService {
             m.setMessageType(type.toUpperCase());
 
             m.setMessage(extractText(msg, type));
+
+            // Save media ID and MIME type so the inbox can display
+            // customer images, voice notes, videos and documents.
+            if (MEDIA_TYPES.contains(type)) {
+
+                JsonNode media = msg.path(type);
+
+                m.setMediaId(media.path("id").asText(null));
+                m.setMimeType(media.path("mime_type").asText(null));
+            }
 
             long ts = msg.path("timestamp").asLong(0);
 
