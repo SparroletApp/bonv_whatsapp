@@ -31,6 +31,7 @@ import categoryService, {
     CategoryResponseDto,
 } from "../apiservice/categoryservice";
 import CreateCategory from "../tags/create/page";
+import Swal from "sweetalert2";
 
 
 function unwrapResponse<T>(response: any): T {
@@ -645,19 +646,15 @@ export default function InboxPage() {
     const isAssigned = activeConv?.assignedToId != null;
     const assignedToMe = activeConv?.assignedToMe === true;
 
-    // manager: always; staff: only when the chat is assigned to them
     const canWrite = isManager || assignedToMe;
-    // text / media / voice also need the 24h window
     const canReply = windowOpen && canWrite;
-    // manager: always; staff: when unassigned or already theirs
     const canAssign = isManager || !isAssigned || assignedToMe;
-    // manager: any assigned chat; staff: only their own
     const canRelease = isAssigned && (isManager || assignedToMe);
 
     const runAssignment = async (
         action: () => Promise<unknown>,
         leaveChatAfter = false
-    ) => {
+    ): Promise<boolean> => {
         try {
             setError("");
             setAssigning(true);
@@ -665,39 +662,149 @@ export default function InboxPage() {
             await action();
             await loadConvs();
 
-            // a staff member who hands the chat to someone else can no longer see it
+            // Staff handing a conversation to another staff member
+            // should no longer keep that conversation open.
             if (leaveChatAfter) {
                 activePhoneRef.current = null;
                 setActive(null);
                 setMsgs([]);
             }
+
+            return true;
         } catch (e) {
             setError(apiError(e));
+            return false;
         } finally {
             setAssigning(false);
         }
     };
 
-    const claimActive = () => {
-        if (!active) return;
-        runAssignment(() => inboxService.claim(active.phone));
+
+    // CLAIM CONVERSATION - ASSIGN TO YOURSELF
+    const claimActive = async () => {
+        if (!active || assigning) return;
+
+        const result = await Swal.fire({
+            title: "Assign to Yourself?",
+            text: "Do you want to assign this conversation to yourself?",
+            icon: "question",
+            showCancelButton: true,
+            confirmButtonText: "Yes, Assign to Me",
+            cancelButtonText: "No, Cancel",
+            confirmButtonColor: "#064e45",
+            cancelButtonColor: "#6c757d",
+            reverseButtons: true,
+        });
+
+        if (!result.isConfirmed) return;
+
+        const success = await runAssignment(
+            () => inboxService.claim(active.phone)
+        );
+
+        if (!success) return;
+
+        await Swal.fire({
+            title: "Assigned Successfully!",
+            text: "This conversation has been assigned to you.",
+            icon: "success",
+            confirmButtonColor: "#064e45",
+            timer: 1500,
+            showConfirmButton: false,
+        });
     };
 
-    const releaseActive = () => {
-        if (!active) return;
-        runAssignment(() => inboxService.unassign(active.phone));
+
+    const releaseActive = async () => {
+        if (!active || assigning) return;
+
+        const result = await Swal.fire({
+            title: "Release Conversation?",
+            text: "Are you sure you want to unassign this conversation?",
+            icon: "warning",
+            showCancelButton: true,
+            confirmButtonText: "Yes, Release",
+            cancelButtonText: "No, Cancel",
+            confirmButtonColor: "#dc3545",
+            cancelButtonColor: "#6c757d",
+            reverseButtons: true,
+        });
+
+        if (!result.isConfirmed) return;
+
+        const success = await runAssignment(
+            () => inboxService.unassign(active.phone)
+        );
+
+        if (!success) return;
+
+        await Swal.fire({
+            title: "Released Successfully!",
+            text: "This conversation is now unassigned.",
+            icon: "success",
+            confirmButtonColor: "#064e45",
+            timer: 1500,
+            showConfirmButton: false,
+        });
     };
 
-    const assignActive = (staffId: number) => {
-        if (!active) return;
 
-        const target = staffList.find((s) => s.id === staffId);
-        const handingToSomeoneElse = !isManager && !target?.me;
+    // ASSIGN / REASSIGN TO ANOTHER STAFF MEMBER
+    const assignActive = async (staffId: number) => {
+        if (!active || assigning) return;
 
-        runAssignment(
+        const target = staffList.find(
+            (staff) => staff.id === staffId
+        );
+
+        if (!target) return;
+
+        const isAssigningToMe = target.me === true;
+
+        const result = await Swal.fire({
+            title: isAssigningToMe
+                ? "Assign to Yourself?"
+                : "Reassign Conversation?",
+
+            text: isAssigningToMe
+                ? "Do you want to assign this conversation to yourself?"
+                : `Do you want to assign this conversation to ${target.name}?`,
+
+            icon: "question",
+            showCancelButton: true,
+
+            confirmButtonText: isAssigningToMe
+                ? "Yes, Assign to Me"
+                : "Yes, Reassign",
+
+            cancelButtonText: "No, Cancel",
+            confirmButtonColor: "#064e45",
+            cancelButtonColor: "#6c757d",
+            reverseButtons: true,
+        });
+
+        if (!result.isConfirmed) return;
+
+        const handingToSomeoneElse =
+            !isManager && !isAssigningToMe;
+
+        const success = await runAssignment(
             () => inboxService.assign(active.phone, staffId),
             handingToSomeoneElse
         );
+
+        if (!success) return;
+
+        await Swal.fire({
+            title: "Assigned Successfully!",
+            text: isAssigningToMe
+                ? "This conversation has been assigned to you."
+                : `This conversation has been assigned to ${target.name}.`,
+            icon: "success",
+            confirmButtonColor: "#064e45",
+            timer: 1500,
+            showConfirmButton: false,
+        });
     };
 
 
