@@ -186,58 +186,6 @@ export default function Template() {
                                     buttonsJson={selected.buttonsJson}
                                 />
                             </div>
-
-                            <h4 className="tpl-section">Details</h4>
-                            <dl className="tpl-details">
-                                <dt>Category</dt><dd>{selected.category}</dd>
-                                <dt>Language</dt><dd>{LANG[selected.language] || selected.language}</dd>
-                                <dt>Variables</dt><dd>{selected.variableCount}</dd>
-                                <dt>Created</dt><dd>{fmtDate(selected.createdAt)}</dd>
-                            </dl>
-
-                            {selected.headerText && (<>
-                                <h4 className="tpl-section">Header</h4>
-                                <p className="tpl-text">{selected.headerText}</p>
-                            </>)}
-
-                            <h4 className="tpl-section">Body</h4>
-                            <p className="tpl-text">{selected.body}</p>
-
-                            {selected.footerText && (<>
-                                <h4 className="tpl-section">Footer</h4>
-                                <p className="tpl-text">{selected.footerText}</p>
-                            </>)}
-
-                            {buttons.length > 0 && (<>
-                                <h4 className="tpl-section">Buttons</h4>
-                                <ul className="tpl-buttons">
-                                    {buttons.map((b: any, i) => (
-                                        <li key={i}>
-                                            <span className="tpl-chip">{b.type.replace("_", " ")}</span>
-                                            <strong>{b.text}</strong>
-                                            {b.url && <small>{b.url}</small>}
-                                            {(b.phoneNumber || b.phone_number) && <small>{b.phoneNumber || b.phone_number}</small>}
-                                        </li>
-                                    ))}
-                                </ul>
-                            </>)}
-
-                            {hasQuickReply && (<>
-                                <h4 className="tpl-section">Reply bot</h4>
-                                <p className="tpl-text">
-                                    Choose which template is sent automatically when a
-                                    customer taps each Quick reply button.
-                                </p>
-                                <button
-                                    className="tpl-btn tpl-btn-primary"
-                                    onClick={() => {
-                                        setRulesFor(selected);
-                                        setSelected(null);
-                                    }}
-                                >
-                                    Set reply rules
-                                </button>
-                            </>)}
                         </div>
                     </aside>
                 </>
@@ -253,16 +201,6 @@ export default function Template() {
                 </Modal>
             )}
 
-            {rulesFor && (
-                <Modal title="Reply rules" onClose={() => setRulesFor(null)}>
-                    <ButtonRulesEditor
-                        template={rulesFor}
-                        templates={items}
-                        onSaved={() => setInfo(`Reply rules saved for “${rulesFor.name}”.`)}
-                        onClose={() => setRulesFor(null)}
-                    />
-                </Modal>
-            )}
         </div>
     );
 }
