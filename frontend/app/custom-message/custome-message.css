@@ -837,6 +837,16 @@
 }
 
 
+.bb-video-preview {
+    display: block;
+    width: 100%;
+    max-height: 190px;
+    object-fit: contain;
+    background: #000;
+    border-radius: 8px;
+}
+
+
 .bb-node textarea,
 .bb-node input,
 .bb-node select {

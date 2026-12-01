@@ -42,6 +42,11 @@ interface ListData {
     rows: Opt[];
 }
 
+interface VideoData {
+    url: string;
+    caption: string;
+}
+
 interface TextData {
     text: string;
 }
@@ -395,6 +400,175 @@ function ImageNode({ id, data }: NodeProps) {
         </Shell>
     );
 }
+
+
+function VideoNode({ id, data }: NodeProps) {
+    const d = data as unknown as VideoData;
+    const set = useSet(id);
+
+    const fileInputRef = useRef<HTMLInputElement>(null);
+
+    const [uploading, setUploading] = useState(false);
+    const [uploadError, setUploadError] = useState("");
+    const [previewUrl, setPreviewUrl] = useState(d.url ?? "");
+
+    useEffect(() => {
+        if (!previewUrl.startsWith("blob:")) {
+            return;
+        }
+
+        return () => {
+            URL.revokeObjectURL(previewUrl);
+        };
+    }, [previewUrl]);
+
+    const handleVideoSelect = async (
+        event: React.ChangeEvent<HTMLInputElement>
+    ) => {
+        const file = event.target.files?.[0];
+        event.target.value = "";
+
+        if (!file) return;
+
+        setUploadError("");
+
+        if (file.type !== "video/mp4") {
+            setUploadError("Only MP4 videos are allowed.");
+            return;
+        }
+
+        if (file.size > 16 * 1024 * 1024) {
+            setUploadError("Video size must not exceed 16 MB.");
+            return;
+        }
+
+        const previousUrl = d.url ?? "";
+        const temporaryUrl = URL.createObjectURL(file);
+
+        setPreviewUrl(temporaryUrl);
+        setUploading(true);
+
+        try {
+            const response = await botMediaService.uploadVideo(file);
+
+            if (!response.url) {
+                throw new Error("Server did not return a video URL.");
+            }
+
+            set({ url: response.url });
+            setPreviewUrl(response.url);
+
+        } catch (error) {
+            console.error("Video upload failed:", error);
+
+            setUploadError(
+                error instanceof Error
+                    ? error.message
+                    : "Unable to upload video."
+            );
+
+            setPreviewUrl(previousUrl);
+
+        } finally {
+            setUploading(false);
+        }
+    };
+
+    const removeVideo = () => {
+        set({ url: "" });
+        setPreviewUrl("");
+        setUploadError("");
+    };
+
+    return (
+        <Shell
+            id={id}
+            title="Video"
+            color="#dc2626"
+        >
+            <div className="bb-image-upload">
+
+                <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="video/mp4,.mp4"
+                    className="nodrag"
+                    style={{ display: "none" }}
+                    onChange={handleVideoSelect}
+                />
+
+                {!previewUrl ? (
+                    <div className="bb-image-empty">
+                        <div className="bb-image-icon">
+                            <i className="bi bi-camera-video" />
+                        </div>
+
+                        <strong>Select a video</strong>
+
+                        <small>
+                            MP4 · Maximum 16 MB
+                        </small>
+                    </div>
+                ) : (
+                    <div className="bb-image-preview">
+                        <video
+                            src={previewUrl}
+                            controls
+                            className="bb-video-preview"
+                        />
+                    </div>
+                )}
+
+                <button
+                    type="button"
+                    className="bb-add nodrag"
+                    disabled={uploading}
+                    onClick={() => fileInputRef.current?.click()}
+                >
+                    {uploading
+                        ? "Uploading video..."
+                        : previewUrl
+                            ? "Change video"
+                            : "+ Choose video"}
+                </button>
+
+                {previewUrl && !uploading && (
+                    <button
+                        type="button"
+                        className="bb-mini nodrag"
+                        onClick={removeVideo}
+                    >
+                        Remove video
+                    </button>
+                )}
+
+                {uploading && (
+                    <div className="bb-image-uploading">
+                        <span className="bb-image-spinner" />
+                        Uploading to Garage...
+                    </div>
+                )}
+
+                {uploadError && (
+                    <div className="bb-image-error">
+                        {uploadError}
+                    </div>
+                )}
+            </div>
+
+            <input
+                className="nodrag"
+                placeholder="Video caption (optional)"
+                maxLength={1024}
+                value={d.caption ?? ""}
+                onChange={(e) =>
+                    set({ caption: e.target.value })
+                }
+            />
+        </Shell>
+    );
+}
+
 
 function QuickReplyNode({ id, data }: NodeProps) {
     const d = data as unknown as QuickReplyData;
@@ -764,6 +938,7 @@ const nodeTypes = {
     template: TemplateNode,
     text: TextNode,
     image: ImageNode,
+    video: VideoNode,
     quickReply: QuickReplyNode,
     list: ListNode,
     input: InputNode,
@@ -787,6 +962,12 @@ const PALETTE: {
             type: "image",
             label: "Image",
             hint: "Send a picture",
+            group: "Messages",
+        },
+        {
+            type: "video",
+            label: "Video",
+            hint: "Send an MP4 video with caption",
             group: "Messages",
         },
         {
@@ -823,6 +1004,12 @@ function defaultData(type: string): Record<string, unknown> {
             };
 
         case "image":
+            return {
+                url: "",
+                caption: "",
+            };
+
+        case "video":
             return {
                 url: "",
                 caption: "",

@@ -29,6 +29,7 @@ public class BotFlowService {
             "template",
             "text",
             "image",
+            "video",
             "quickReply",
             "list",
             "input",
@@ -242,6 +243,22 @@ public class BotFlowService {
                     }
                 }
 
+                case "video" -> {
+                    String url = need(data, "url", 1000, "Video URL");
+
+                    if (!url.toLowerCase().startsWith("https://")) {
+                        throw new IllegalArgumentException(
+                                "Video URL must start with https://"
+                        );
+                    }
+
+                    if (str(data, "caption").length() > 1024) {
+                        throw new IllegalArgumentException(
+                                "Video caption is too long (max 1024)"
+                        );
+                    }
+                }
+
                 case "quickReply" -> {
                     need(data, "text", 1024, "Quick reply message");
                     validateOptions(data.path("buttons"), 3, 20, "Quick reply button");
@@ -289,6 +306,8 @@ public class BotFlowService {
             }
         }
     }
+
+
 
     private void validateOptions(JsonNode options, int maxCount, int maxTitle, String label) {
 
