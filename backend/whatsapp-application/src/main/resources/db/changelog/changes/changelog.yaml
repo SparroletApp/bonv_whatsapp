@@ -286,11 +286,11 @@ databaseChangeLog:
             relativeToChangelogFile: true
 
   - changeSet:
-      id: create_conversation_assignment
+      id: create_coversation_assignment
       author: amrutha
       changes:
         - sqlFile:
-            path: sql/create_conversation_assignment.sql
+            path: sql/create_coversation_assignment.sql
             relativeToChangelogFile: true
 
   - changeSet:
