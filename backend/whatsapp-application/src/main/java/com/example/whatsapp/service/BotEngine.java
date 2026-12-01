@@ -13,6 +13,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;
@@ -479,6 +480,7 @@ public class BotEngine {
 
         return null;
     }
+    
 
     private String resolveTemplateStart(
             Graph graph,
@@ -1028,6 +1030,54 @@ public class BotEngine {
                     );
 
                     record(company, to, "IMAGE", caption, null, "IMAGE", url, null);
+
+                    pause();
+
+                    current = nextEdge(
+                            graph,
+                            current,
+                            "out"
+                    );
+                }
+
+                case "video" -> {
+
+                    String url = str(data, "url").trim();
+
+                    String caption = render(
+                            str(data, "caption"),
+                            vars
+                    );
+
+                    if (url.isBlank()) {
+
+                        log.error(
+                                "Video node has no URL. Flow={}, node={}",
+                                session.getFlowId(),
+                                current
+                        );
+
+                        current = null;
+                        break;
+                    }
+
+                    sender.sendVideo(
+                            company,
+                            to,
+                            url,
+                            caption
+                    );
+
+                    record(
+                            company,
+                            to,
+                            "VIDEO",
+                            caption,
+                            null,
+                            "VIDEO",
+                            url,
+                            null
+                    );
 
                     pause();
 

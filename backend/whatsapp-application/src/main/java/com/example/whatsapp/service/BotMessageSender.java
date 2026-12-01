@@ -95,8 +95,23 @@ public class BotMessageSender {
         post(company, p);
     }
 
-    // ---------------------------------------------------------------- internals
+    public void sendVideo(
+            Company company,
+            String to,
+            String url,
+            String caption
+    ) {
+        ObjectNode p = base(to, "video");
 
+        ObjectNode video = p.putObject("video");
+        video.put("link", url);
+
+        if (caption != null && !caption.isBlank()) {
+            video.put("caption", caption);
+        }
+
+        post(company, p);
+    }
     private ObjectNode base(String to, String type) {
         ObjectNode p = mapper.createObjectNode();
         p.put("messaging_product", "whatsapp");
