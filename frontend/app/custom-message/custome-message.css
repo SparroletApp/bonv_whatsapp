@@ -795,10 +795,12 @@
 
 .bb-canvas .react-flow__controls-button {
     width: 30px;
+    display: none;
     height: 30px;
     background: #ffffff;
     border-bottom: 1px solid #e2e8f0;
 }
+
 
 .bb-canvas .react-flow__minimap {
     border: 1px solid #e2e8f0;
