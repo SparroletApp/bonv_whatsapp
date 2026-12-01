@@ -810,6 +810,33 @@
     display: none;
 }
 
+.bb-button-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 12px 0 8px;
+    font-size: 12px;
+}
+
+.bb-button-heading span {
+    color: #64748b;
+    font-size: 11px;
+    background: #f1f5f9;
+    padding: 4px 8px;
+    border-radius: 20px;
+}
+
+.bb-opt {
+    margin-bottom: 9px;
+}
+
+.bb-add {
+    width: 100%;
+    margin-top: 8px;
+    cursor: pointer;
+}
+
+
 .bb-node textarea,
 .bb-node input,
 .bb-node select {

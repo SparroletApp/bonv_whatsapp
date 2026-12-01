@@ -187,7 +187,6 @@ export default function BotBuilderPage() {
         );
     }
 
-
     return (
         <div className="bb-page">
             <div className="bb-head">

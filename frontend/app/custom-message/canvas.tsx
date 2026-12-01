@@ -403,11 +403,21 @@ function QuickReplyNode({ id, data }: NodeProps) {
 
     const { deleteElements, getEdges } = useReactFlow();
 
+    const addButton = () => {
+        set({
+            buttons: [
+                ...buttons,
+                {
+                    id: uid("b"),
+                    title: "",
+                },
+            ],
+        });
+    };
+
     const remove = (buttonId: string) => {
         set({
-            buttons: buttons.filter(
-                (b) => b.id !== buttonId
-            ),
+            buttons: buttons.filter((b) => b.id !== buttonId),
         });
 
         deleteElements({
@@ -422,7 +432,7 @@ function QuickReplyNode({ id, data }: NodeProps) {
     return (
         <Shell
             id={id}
-            title="Quick reply buttons"
+            title="Interactive buttons"
             color="#d97706"
             output={false}
         >
@@ -430,19 +440,24 @@ function QuickReplyNode({ id, data }: NodeProps) {
                 className="nodrag nowheel"
                 rows={3}
                 maxLength={1024}
-                placeholder="Question shown above the buttons"
+                placeholder="Enter your message"
                 value={d.text ?? ""}
                 onChange={(e) =>
                     set({ text: e.target.value })
                 }
             />
 
-            {buttons.map((b) => (
+            <div className="bb-button-heading">
+                <strong>Button options</strong>
+                <span>{buttons.length} options</span>
+            </div>
+
+            {buttons.map((b, index) => (
                 <div className="bb-opt" key={b.id}>
                     <input
                         className="nodrag"
                         maxLength={20}
-                        placeholder="Button label"
+                        placeholder={`Button ${index + 1}`}
                         value={b.title}
                         onChange={(e) =>
                             set({
@@ -462,6 +477,7 @@ function QuickReplyNode({ id, data }: NodeProps) {
                         type="button"
                         className="bb-mini nodrag"
                         onClick={() => remove(b.id)}
+                        title="Remove button"
                     >
                         ×
                     </button>
@@ -474,25 +490,13 @@ function QuickReplyNode({ id, data }: NodeProps) {
                 </div>
             ))}
 
-            {buttons.length < 3 && (
-                <button
-                    type="button"
-                    className="bb-add nodrag"
-                    onClick={() =>
-                        set({
-                            buttons: [
-                                ...buttons,
-                                {
-                                    id: uid("b"),
-                                    title: "",
-                                },
-                            ],
-                        })
-                    }
-                >
-                    + Add button (max 3)
-                </button>
-            )}
+            <button
+                type="button"
+                className="bb-add nodrag"
+                onClick={addButton}
+            >
+                + Add another button
+            </button>
 
             <div className="bb-opt bb-default">
                 <span>Default (typed / other reply)</span>
@@ -506,6 +510,7 @@ function QuickReplyNode({ id, data }: NodeProps) {
         </Shell>
     );
 }
+
 
 
 function ListNode({ id, data }: NodeProps) {
