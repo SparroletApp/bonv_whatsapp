@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.io.ByteArrayOutputStream;
@@ -22,6 +23,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class WhatsappClient {
@@ -166,6 +168,22 @@ public class WhatsappClient {
         }
 
         return value.trim();
+    }
+
+    /**
+     * Normalizes a MIME type for Meta uploads.
+     * Strips parameters, lower-cases, and for Ogg audio declares the Opus
+     * codec, because WhatsApp only accepts Ogg encoded with Opus.
+     */
+    private String normalizeMime(String mimeType) {
+
+        String base = mimeType.split(";")[0].trim().toLowerCase();
+
+        if (base.equals("audio/ogg")) {
+            return "audio/ogg; codecs=opus";
+        }
+
+        return base;
     }
 
     private String messagesUrl(Company company) {
@@ -722,6 +740,10 @@ public class WhatsappClient {
     }
 
 
+    // =========================================================
+    // UPLOAD MEDIA
+    // =========================================================
+
     public String uploadMedia(
             Company company,
             byte[] data,
@@ -744,8 +766,8 @@ public class WhatsappClient {
                     "whatsapp"
             );
 
-            // Use the actual MIME type, without codec parameters.
-            String cleanMime = mimeType.split(";")[0].trim();
+            // audio/ogg becomes "audio/ogg; codecs=opus"
+            String cleanMime = normalizeMime(mimeType);
 
             writeFormField(
                     out,
@@ -767,6 +789,13 @@ public class WhatsappClient {
             out.write((
                     "\r\n--" + boundary + "--\r\n"
             ).getBytes(StandardCharsets.UTF_8));
+
+            log.info(
+                    "Uploading WhatsApp media: filename={}, mime={}, size={} bytes",
+                    filename,
+                    cleanMime,
+                    data.length
+            );
 
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(mediaUrl(company)))
@@ -818,6 +847,7 @@ public class WhatsappClient {
     }
 
 
+    // Legacy single-company method.
     public String uploadMedia(
             byte[] data,
             String mimeType,
@@ -839,18 +869,20 @@ public class WhatsappClient {
                     "whatsapp"
             );
 
+            String cleanMime = normalizeMime(mimeType);
+
             writeFormField(
                     out,
                     boundary,
                     "type",
-                    mimeType
+                    cleanMime
             );
 
             out.write((
                     "--" + boundary
                             + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\""
                             + safeFilename(filename) + "\""
-                            + "\r\nContent-Type: " + mimeType
+                            + "\r\nContent-Type: " + cleanMime
                             + "\r\n\r\n"
             ).getBytes(StandardCharsets.UTF_8));
 
@@ -958,6 +990,10 @@ public class WhatsappClient {
         ).getBytes(StandardCharsets.UTF_8));
     }
 
+    // =========================================================
+    // TEMPLATE SAMPLE UPLOAD
+    // =========================================================
+
     public String uploadTemplateSample(
             Company company,
             byte[] data,
@@ -1062,6 +1098,7 @@ public class WhatsappClient {
         }
     }
 
+    // Legacy single-company method.
     public String uploadTemplateSample(
             byte[] data,
             String mimeType,
@@ -1168,6 +1205,10 @@ public class WhatsappClient {
         }
     }
 
+    // =========================================================
+    // SEND MEDIA MESSAGES
+    // =========================================================
+
     public String sendImage(
             Company company,
             String to,
@@ -1221,6 +1262,7 @@ public class WhatsappClient {
             String to,
             String mediaId
     ) {
+
         if (mediaId == null || mediaId.isBlank()) {
             throw new IllegalArgumentException(
                     "WhatsApp audio media ID is required."
@@ -1229,41 +1271,30 @@ public class WhatsappClient {
 
         ObjectNode payload = baseMessage(to, "audio");
 
+        // Audio messages take only the media id (no caption).
         payload.putObject("audio")
                 .put("id", mediaId);
 
-        try {
-            System.out.println("========== WHATSAPP AUDIO SEND ==========");
-            System.out.println("Recipient: " + to);
-            System.out.println("Media ID: " + mediaId);
-            System.out.println("Payload: " + mapper.writeValueAsString(payload));
+        log.info("Sending WhatsApp audio: to={}, mediaId={}", to, mediaId);
 
-            JsonNode response = post(
-                    messagesUrl(company),
-                    payload,
-                    token(company)
-            );
+        JsonNode response = post(
+                messagesUrl(company),
+                payload,
+                token(company)
+        );
 
-            System.out.println("Meta audio response: " + response);
-            System.out.println("=========================================");
+        log.debug("Meta audio response: {}", response);
 
-            return messageId(response);
-
-        } catch (Exception e) {
-            System.err.println("========== AUDIO SEND FAILED ==========");
-            e.printStackTrace();
-            System.err.println("=======================================");
-
-            throw new IllegalStateException(
-                    "WhatsApp audio send failed: " + e.getMessage(),
-                    e
-            );
-        }
+        return messageId(response);
     }
 
 
-
-    public String sendVideo(Company company, String to, String mediaId, String caption){
+    public String sendVideo(
+            Company company,
+            String to,
+            String mediaId,
+            String caption
+    ) {
 
         ObjectNode payload = baseMessage(to, "video");
 
@@ -1282,10 +1313,6 @@ public class WhatsappClient {
         ));
     }
 
-
-    // =========================================================
-    // SEND DOCUMENT - COMPANY SPECIFIC
-    // =========================================================
 
     public String sendDocument(
             Company company,
@@ -1317,20 +1344,9 @@ public class WhatsappClient {
     }
 
 
-    public String sendAudio(String to, String mediaId) {
-
-        ObjectNode payload = baseMessage(to, "audio");
-
-        payload.putObject("audio").put("id", mediaId);
-
-        return messageId(post(
-                root() + "/" + required(
-                        config.getPhoneNumberId(),
-                        "WhatsApp Phone Number ID"
-                ) + "/messages",
-                payload
-        ));
-    }
+    // =========================================================
+    // DOWNLOAD MEDIA
+    // =========================================================
 
     public MediaFile downloadMedia(
             Company company,
@@ -1374,88 +1390,6 @@ public class WhatsappClient {
                     .header(
                             "Authorization",
                             "Bearer " + companyToken
-                    )
-                    .GET()
-                    .build();
-
-            HttpResponse<byte[]> response = http.send(
-                    request,
-                    HttpResponse.BodyHandlers.ofByteArray()
-            );
-
-            if (response.statusCode() != 200) {
-                throw new IllegalStateException(
-                        "Media download failed. HTTP status: "
-                                + response.statusCode()
-                );
-            }
-
-            return new MediaFile(
-                    response.body(),
-                    meta.path("mime_type")
-                            .asText("application/octet-stream")
-            );
-
-        } catch (IOException e) {
-
-            throw new IllegalStateException(
-                    "Media download failed: " + e.getMessage(),
-                    e
-            );
-
-        } catch (InterruptedException e) {
-
-            Thread.currentThread().interrupt();
-
-            throw new IllegalStateException(
-                    "Media download interrupted.",
-                    e
-            );
-        }
-    }
-
-    public MediaFile downloadMedia(String mediaId) {
-
-        try {
-
-            String accessToken = required(
-                    config.getAccessToken(),
-                    "WhatsApp access token"
-            );
-
-            JsonNode meta = get(
-                    root() + "/" + required(
-                            mediaId,
-                            "WhatsApp media ID"
-                    ),
-                    accessToken
-            );
-
-            String url = meta.path("url").asText(null);
-
-            if (url == null || url.isBlank()) {
-                throw new IllegalStateException(
-                        "Media URL not found in Meta response."
-                );
-            }
-
-            URI mediaUri = URI.create(url);
-
-            if (!mediaUri.isAbsolute()
-                    || mediaUri.getScheme() == null
-                    || !"https".equalsIgnoreCase(mediaUri.getScheme())) {
-
-                throw new IllegalStateException(
-                        "Meta returned an invalid media download URL."
-                );
-            }
-
-            HttpRequest request = HttpRequest.newBuilder()
-                    .uri(mediaUri)
-                    .timeout(Duration.ofSeconds(60))
-                    .header(
-                            "Authorization",
-                            "Bearer " + accessToken
                     )
                     .GET()
                     .build();
