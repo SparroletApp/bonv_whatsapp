@@ -1,3 +1,4 @@
+
 package com.example.whatsapp.controller;
 
 import com.example.whatsapp.dto.inbox.*;
@@ -25,44 +26,64 @@ public class InboxController {
     private final ConversationAssignmentService assignments;
     private final CurrentUser currentUser;
 
+    // Conversations
     @GetMapping("/conversations")
     public List<ConversationDto> conversations(
             @RequestParam Long companyId
     ) {
         return service.conversations(companyId, currentUser.get());
     }
+
+    // Claim conversation
     @PostMapping("/conversations/{phone}/claim")
-    public ResponseEntity<Void> claim(@PathVariable String phone,
-                                      @RequestParam Long companyId,
-                                      @AuthenticationPrincipal UserEntity currentUser) {
-        assignments.claim(currentUser, companyId, phone);
+    public ResponseEntity<Void> claim(
+            @PathVariable String phone,
+            @RequestParam Long companyId,
+            @AuthenticationPrincipal UserEntity loggedInUser
+    ) {
+        assignments.claim(loggedInUser, companyId, phone);
         return ResponseEntity.ok().build();
     }
 
+    // Assign conversation
     @PostMapping("/conversations/{phone}/assign")
-    public ResponseEntity<Void> assign(@PathVariable String phone,
-                                       @RequestParam Long companyId,
-                                       @RequestBody AssignRequestDto body,
-                                       @AuthenticationPrincipal UserEntity currentUser) {
-        assignments.assign(currentUser, companyId, phone, body.staffId());
+    public ResponseEntity<Void> assign(
+            @PathVariable String phone,
+            @RequestParam Long companyId,
+            @RequestBody AssignRequestDto body,
+            @AuthenticationPrincipal UserEntity loggedInUser
+    ) {
+        assignments.assign(
+                loggedInUser,
+                companyId,
+                phone,
+                body.staffId()
+        );
+
         return ResponseEntity.ok().build();
     }
 
+    // Unassign conversation
     @PostMapping("/conversations/{phone}/unassign")
-    public ResponseEntity<Void> unassign(@PathVariable String phone,
-                                         @RequestParam Long companyId,
-                                         @AuthenticationPrincipal UserEntity currentUser) {
-        assignments.unassign(currentUser, companyId, phone);
-        return ResponseEntity.ok().build();
+    public ResponseEntity<Void> unassign(
+            @PathVariable String phone,
+            @RequestParam Long companyId,
+            @AuthenticationPrincipal UserEntity loggedInUser
+    ) {
+        assignments.unassign(loggedInUser, companyId, phone);
+        return ResponseEntity.noContent().build();
     }
 
+    // Staff options
     @GetMapping("/staff")
-    public List<StaffOptionDto> staff(@RequestParam Long companyId,
-                                      @AuthenticationPrincipal UserEntity currentUser) {
-        return assignments.staffOptions(currentUser, companyId);
+    public List<StaffOptionDto> staff(
+            @RequestParam Long companyId,
+            @AuthenticationPrincipal UserEntity loggedInUser
+    ) {
+        return assignments.staffOptions(loggedInUser, companyId);
     }
 
-
+    // Messages
     @GetMapping("/conversations/{phone}/messages")
     public List<InboxMessageDto> messages(
             @RequestParam Long companyId,
@@ -71,6 +92,7 @@ public class InboxController {
         return service.messages(companyId, phone, currentUser.get());
     }
 
+    // Mark read
     @PostMapping("/conversations/{phone}/read")
     public ResponseEntity<Void> markRead(
             @RequestParam Long companyId,
@@ -80,6 +102,7 @@ public class InboxController {
         return ResponseEntity.noContent().build();
     }
 
+    // Text reply
     @PostMapping("/conversations/{phone}/reply")
     public InboxMessageDto reply(
             @PathVariable String phone,
@@ -93,6 +116,7 @@ public class InboxController {
         );
     }
 
+    // Media reply
     @PostMapping(
             value = "/conversations/{phone}/reply-media",
             consumes = MediaType.MULTIPART_FORM_DATA_VALUE
@@ -112,12 +136,12 @@ public class InboxController {
         );
     }
 
+    // Media download
     @GetMapping("/media/{mediaId}")
     public ResponseEntity<byte[]> media(
             @RequestParam Long companyId,
             @PathVariable String mediaId
     ) {
-
         var file = service.media(companyId, mediaId, currentUser.get());
 
         MediaType mediaType;
@@ -137,6 +161,7 @@ public class InboxController {
                 .body(file.data());
     }
 
+    // Send template
     @PostMapping("/conversations/{phone}/send-template")
     public ResponseEntity<InboxMessageDto> sendTemplate(
             @PathVariable String phone,
@@ -150,33 +175,5 @@ public class InboxController {
                         currentUser.get()
                 )
         );
-    }
-
-    @PostMapping("/conversations/{phone}/assign")
-    public ResponseEntity<Void> assign(
-            @RequestParam Long companyId,
-            @PathVariable String phone,
-            @RequestBody AssignRequestDto req
-    ) {
-        assignments.assign(currentUser.get(), companyId, phone, req.staffId());
-        return ResponseEntity.noContent().build();
-    }
-
-    @PostMapping("/conversations/{phone}/claim")
-    public ResponseEntity<Void> claim(
-            @RequestParam Long companyId,
-            @PathVariable String phone
-    ) {
-        assignments.claim(currentUser.get(), companyId, phone);
-        return ResponseEntity.noContent().build();
-    }
-
-    @PostMapping("/conversations/{phone}/unassign")
-    public ResponseEntity<Void> unassign(
-            @RequestParam Long companyId,
-            @PathVariable String phone
-    ) {
-        assignments.unassign(currentUser.get(), companyId, phone);
-        return ResponseEntity.noContent().build();
     }
 }
