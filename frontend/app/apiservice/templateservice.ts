@@ -99,22 +99,26 @@ const templateService = {
             }
         ),
 
-    uploadMediaSample: (type: "IMAGE" | "VIDEO", file: File) => {
-        const formData = new FormData();
+uploadMediaSample: (type: "IMAGE" | "VIDEO", file: File) => {
+    const formData = new FormData();
 
-        formData.append("type", type);
-        formData.append("file", file);
+    formData.append("type", type);
+    formData.append("file", file);
 
-        return api.post<TemplateMediaUploadResponse>(
-            "/templates/media-sample",
-            formData,
-            {
-                headers: getCompanyHeaders(),
-                // videos take longer to upload (Garage + Meta)
-                timeout: 300000,
-            }
-        );
-    },
+    return api.post<TemplateMediaUploadResponse>(
+        "/templates/media-sample",
+        formData,
+        {
+            headers: {
+                ...getCompanyHeaders(),
+   
+                "Content-Type": "multipart/form-data",
+            },
+
+            timeout: 300000,
+        }
+    );
+},
 
     sync: () =>
         api.post<TemplateResponse[]>(
