@@ -5,7 +5,9 @@ import com.example.whatsapp.entity.CampaignEntity;
 import com.example.whatsapp.entity.Company;
 import com.example.whatsapp.entity.WhatsappEntity;
 import com.example.whatsapp.repository.CampaignRepository;
+import com.example.whatsapp.repository.CompanyRepository;
 import com.example.whatsapp.repository.WhatsappRepository;
+import com.example.whatsapp.util.AppTime;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -13,7 +15,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 
-import java.time.LocalDateTime;
 import java.util.List;
 
 @Slf4j
@@ -23,19 +24,46 @@ public class CampaignSender {
 
     private final CampaignRepository campaignRepo;
     private final WhatsappRepository messageRepo;
+    private final CompanyRepository companyRepo;
     private final WhatsappClient client;
     private final ObjectMapper mapper;
 
     @Async("campaignExecutor")
     public void sendAsync(Long campaignId) {
-        CampaignEntity campaign = campaignRepo.findById(campaignId).orElse(null);
-        if (campaign == null) return;
 
-        campaign.setStartedAt(LocalDateTime.now());
+        CampaignEntity campaign = campaignRepo.findById(campaignId).orElse(null);
+        if (campaign == null) {
+            log.error("Campaign {} not found", campaignId);
+            return;
+        }
+
+        // Load company credentials (token, phone number id, api version) from the company table
+        Long companyId = campaign.getCompany() == null ? null : campaign.getCompany().getId();
+        Company company = companyId == null
+                ? null
+                : companyRepo.findById(companyId).orElse(null);
+
+        if (company == null
+                || isBlank(company.getWhatsappAccessToken())
+                || isBlank(company.getWhatsappPhoneNumberId())
+                || isBlank(company.getWhatsappApiVersion())) {
+
+            log.error("Campaign {}: company WhatsApp settings are missing (companyId={})",
+                    campaignId, companyId);
+
+            campaign.setStatus("FAILED");
+            campaign.setCompletedAt(AppTime.now());
+            campaignRepo.save(campaign);
+            return;
+        }
+
+        campaign.setStartedAt(AppTime.now());
         campaignRepo.save(campaign);
 
         List<WhatsappEntity> pending =
                 messageRepo.findByCampaignIdAndStatusOrderByIdAsc(campaignId, "PENDING");
+
+        log.info("Campaign {} has {} pending messages", campaignId, pending.size());
 
         for (WhatsappEntity m : pending) {
             try {
@@ -45,14 +73,6 @@ public class CampaignSender {
                 List<String> params = mapper.readValue(
                         m.getTemplateParams() == null ? "[]" : m.getTemplateParams(),
                         new TypeReference<List<String>>() {});
-
-                Company company = m.getCompany();
-
-                if (company == null) {
-                    throw new IllegalStateException(
-                            "Company is missing for WhatsApp message ID: " + m.getId()
-                    );
-                }
 
                 String wamid = client.sendTemplate(
                         company,
@@ -66,14 +86,24 @@ public class CampaignSender {
 
                 m.setWhatsappMessageId(wamid);
                 m.setStatus("SENT");
-                m.setSentAt(LocalDateTime.now());
+                m.setSentAt(AppTime.now());
                 m.setErrorMessage(null);
+
+                log.info("Campaign {} – sent to {} (wamid={})",
+                        campaignId, m.getRecipientPhone(), wamid);
+
             } catch (Exception e) {
-                log.warn("Campaign {} – send to {} failed: {}", campaignId, m.getRecipientPhone(), e.getMessage());
+                log.error("Campaign {} – send to {} failed",
+                        campaignId, m.getRecipientPhone(), e);
+
                 m.setStatus("FAILED");
                 String err = e.getMessage();
-                m.setErrorMessage(err != null && err.length() > 1000 ? err.substring(0, 1000) : err);
+                if (err == null || err.isBlank()) {
+                    err = e.getClass().getSimpleName();
+                }
+                m.setErrorMessage(err.length() > 1000 ? err.substring(0, 1000) : err);
             }
+
             messageRepo.save(m);
 
             try {
@@ -85,7 +115,11 @@ public class CampaignSender {
         }
 
         campaign.setStatus("COMPLETED");
-        campaign.setCompletedAt(LocalDateTime.now());
+        campaign.setCompletedAt(AppTime.now());
         campaignRepo.save(campaign);
+    }
+
+    private boolean isBlank(String s) {
+        return s == null || s.isBlank();
     }
 }
