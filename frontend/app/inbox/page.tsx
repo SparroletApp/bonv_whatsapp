@@ -853,14 +853,14 @@ export default function InboxPage() {
     const remainingMs = remainingFor(activeConv, now);
     const windowOpen = remainingMs > 0;
 
-    // ---- assignment permissions ----
-    const isAssigned = activeConv?.assignedToId != null;
-    const assignedToMe = activeConv?.assignedToMe === true;
+const isAssigned = activeConv?.assignedToId != null;
+const assignedToMe = activeConv?.assignedToMe === true;
 
-    const canWrite = isManager || assignedToMe;
-    const canReply = windowOpen && canWrite;
-    const canAssign = isManager || !isAssigned || assignedToMe;
-    const canRelease = isAssigned && (isManager || assignedToMe);
+const canWrite = isManager || assignedToMe;
+const canReply = windowOpen && canWrite;
+
+const canAssign = true;
+const canRelease = isAssigned;
 
     const runAssignment = async (
         action: () => Promise<unknown>,
@@ -925,98 +925,87 @@ export default function InboxPage() {
         });
     };
 
+const releaseActive = async () => {
+    if (!active || assigning || !isAssigned) return;
 
-    const releaseActive = async () => {
-        if (!active || assigning) return;
+    const result = await Swal.fire({
+        title: "Unassign Conversation?",
+        text: "Are you sure you want to remove the current assignment?",
+        icon: "warning",
+        showCancelButton: true,
+        confirmButtonText: "Yes, Unassign",
+        cancelButtonText: "Cancel",
+        confirmButtonColor: "#dc3545",
+        cancelButtonColor: "#6c757d",
+        reverseButtons: true,
+    });
 
-        const result = await Swal.fire({
-            title: "Release Conversation?",
-            text: "Are you sure you want to unassign this conversation?",
-            icon: "warning",
-            showCancelButton: true,
-            confirmButtonText: "Yes, Release",
-            cancelButtonText: "No, Cancel",
-            confirmButtonColor: "#dc3545",
-            cancelButtonColor: "#6c757d",
-            reverseButtons: true,
-        });
+    if (!result.isConfirmed) return;
 
-        if (!result.isConfirmed) return;
+    const success = await runAssignment(
+        () => inboxService.unassign(active.phone)
+    );
 
-        const success = await runAssignment(
-            () => inboxService.unassign(active.phone)
-        );
+    if (!success) return;
 
-        if (!success) return;
+    await Swal.fire({
+        title: "Conversation Unassigned!",
+        text: "The conversation is now available for assignment.",
+        icon: "success",
+        confirmButtonColor: "#064e45",
+        timer: 1500,
+        showConfirmButton: false,
+    });
+};
 
-        await Swal.fire({
-            title: "Released Successfully!",
-            text: "This conversation is now unassigned.",
-            icon: "success",
-            confirmButtonColor: "#064e45",
-            timer: 1500,
-            showConfirmButton: false,
-        });
-    };
-
-
-    // ASSIGN / REASSIGN TO ANOTHER STAFF MEMBER
     const assignActive = async (staffId: number) => {
-        if (!active || assigning) return;
+    if (!active || assigning) return;
 
-        const target = staffList.find(
-            (staff) => staff.id === staffId
-        );
+    const target = staffList.find(
+        (staff) => staff.id === staffId
+    );
 
-        if (!target) return;
+    if (!target) return;
 
-        const isAssigningToMe = target.me === true;
+    const isAssigningToMe = target.me === true;
 
-        const result = await Swal.fire({
-            title: isAssigningToMe
-                ? "Assign to Yourself?"
-                : "Reassign Conversation?",
+    const result = await Swal.fire({
+        title: isAssigningToMe
+            ? "Assign to Yourself?"
+            : "Reassign Conversation?",
+        text: isAssigningToMe
+            ? "Do you want to assign this conversation to yourself?"
+            : `Do you want to assign this conversation to ${target.name}?`,
+        icon: "question",
+        showCancelButton: true,
+        confirmButtonText: isAssigningToMe
+            ? "Yes, Assign to Me"
+            : "Yes, Reassign",
+        cancelButtonText: "Cancel",
+        confirmButtonColor: "#064e45",
+        cancelButtonColor: "#6c757d",
+        reverseButtons: true,
+    });
 
-            text: isAssigningToMe
-                ? "Do you want to assign this conversation to yourself?"
-                : `Do you want to assign this conversation to ${target.name}?`,
+    if (!result.isConfirmed) return;
 
-            icon: "question",
-            showCancelButton: true,
+    const success = await runAssignment(
+        () => inboxService.assign(active.phone, staffId)
+    );
 
-            confirmButtonText: isAssigningToMe
-                ? "Yes, Assign to Me"
-                : "Yes, Reassign",
+    if (!success) return;
 
-            cancelButtonText: "No, Cancel",
-            confirmButtonColor: "#064e45",
-            cancelButtonColor: "#6c757d",
-            reverseButtons: true,
-        });
-
-        if (!result.isConfirmed) return;
-
-        const handingToSomeoneElse =
-            !isManager && !isAssigningToMe;
-
-        const success = await runAssignment(
-            () => inboxService.assign(active.phone, staffId),
-            handingToSomeoneElse
-        );
-
-        if (!success) return;
-
-        await Swal.fire({
-            title: "Assigned Successfully!",
-            text: isAssigningToMe
-                ? "This conversation has been assigned to you."
-                : `This conversation has been assigned to ${target.name}.`,
-            icon: "success",
-            confirmButtonColor: "#064e45",
-            timer: 1500,
-            showConfirmButton: false,
-        });
-    };
+    await Swal.fire({
+        title: "Assignment Updated!",
+        text: isAssigningToMe
+            ? "This conversation has been assigned to you."
+            : `This conversation has been assigned to ${target.name}.`,
+        icon: "success",
+        confirmButtonColor: "#064e45",
+        timer: 1500,
+        showConfirmButton: false,
+    });
+};
 
 
     const open = async (c: Conversation) => {

@@ -1,8 +1,9 @@
+
 package com.example.whatsapp.service;
 
 import com.example.whatsapp.dto.inbox.StaffOptionDto;
-import com.example.whatsapp.entity.Company;
 import com.example.whatsapp.entity.ConversationAssignment;
+import com.example.whatsapp.entity.Company;
 import com.example.whatsapp.entity.Roles;
 import com.example.whatsapp.entity.UserEntity;
 import com.example.whatsapp.repository.CompanyRepository;
@@ -29,9 +30,9 @@ public class ConversationAssignmentService {
     private final UserRepository userRepo;
     private final CompanyRepository companyRepo;
 
-    private void assertSameCompany(UserEntity u, Long companyId) {
+    private void assertSameCompany(UserEntity user, Long companyId) {
 
-        if (u == null) {
+        if (user == null) {
             throw new ResponseStatusException(
                     HttpStatus.UNAUTHORIZED,
                     "Logged-in user not found. Please login again."
@@ -45,14 +46,37 @@ public class ConversationAssignmentService {
             );
         }
 
-        if (u.getCompany() == null || u.getCompany().getId() == null
-                || !u.getCompany().getId().equals(companyId)) {
+        if (user.getCompany() == null
+                || user.getCompany().getId() == null
+                || !user.getCompany().getId().equals(companyId)) {
 
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
                     "Not your company"
             );
         }
+    }
+
+    private void assertValidPhone(String phone) {
+
+        if (phone == null || phone.trim().isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Phone number is required"
+            );
+        }
+    }
+
+    private boolean isAssignedToUser(
+            ConversationAssignment assignment,
+            UserEntity user
+    ) {
+        return assignment != null
+                && assignment.getAssignedTo() != null
+                && assignment.getAssignedTo().getId() != null
+                && user != null
+                && user.getId() != null
+                && assignment.getAssignedTo().getId().equals(user.getId());
     }
 
     @Transactional(readOnly = true)
@@ -66,90 +90,120 @@ public class ConversationAssignmentService {
         return map;
     }
 
+    /**
+     * MANAGER and STAFF can view conversations belonging to their company.
+     * Assignment ownership does not restrict viewing.
+     */
     @Transactional(readOnly = true)
-    public void assertCanView(UserEntity u, Long companyId, String phone) {
+    public void assertCanView(
+            UserEntity user,
+            Long companyId,
+            String phone
+    ) {
+        assertSameCompany(user, companyId);
+        assertValidPhone(phone);
 
-        assertSameCompany(u, companyId);
+        // All authorized company users can view company conversations.
+    }
 
-        if (Roles.isManager(u)) {
+    /**
+     * MANAGER can reply to any conversation.
+     * STAFF can reply only to conversations assigned to them.
+     */
+    @Transactional(readOnly = true)
+    public void assertCanReply(
+            UserEntity user,
+            Long companyId,
+            String phone
+    ) {
+
+        assertSameCompany(user, companyId);
+        assertValidPhone(phone);
+
+        if (Roles.isManager(user)) {
             return;
         }
 
-        repo.findByCompany_IdAndPhone(companyId, phone).ifPresent(a -> {
-            if (!a.getAssignedTo().getId().equals(u.getId())) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                        "This conversation is assigned to another staff member");
-            }
-        });
-    }
+        ConversationAssignment assignment =
+                repo.findByCompany_IdAndPhone(companyId, phone)
+                        .orElseThrow(() -> new ResponseStatusException(
+                                HttpStatus.FORBIDDEN,
+                                "Claim this conversation before replying"
+                        ));
 
-    @Transactional(readOnly = true)
-    public void assertCanReply(UserEntity u, Long companyId, String phone) {
-
-        assertSameCompany(u, companyId);
-
-        if (Roles.isManager(u)) {
-            return;
-        }
-
-        ConversationAssignment a = repo.findByCompany_IdAndPhone(companyId, phone)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN,
-                        "Claim this conversation before replying"));
-
-        if (!a.getAssignedTo().getId().equals(u.getId())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "This conversation is assigned to another staff member");
+        if (!isAssignedToUser(assignment, user)) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "This conversation is assigned to another staff member"
+            );
         }
     }
 
-    public ConversationAssignment assign(UserEntity actor, Long companyId,
-                                         String phone, Long staffId) {
+    /**
+     * MANAGER and STAFF can assign or reassign any conversation
+     * belonging to their company.
+     */
+    public ConversationAssignment assign(
+            UserEntity actor,
+            Long companyId,
+            String phone,
+            Long staffId
+    ) {
 
         assertSameCompany(actor, companyId);
+        assertValidPhone(phone);
 
         if (staffId == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "staffId is required");
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "staffId is required"
+            );
         }
 
         UserEntity staff = userRepo.findById(staffId)
                 .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Staff not found"));
+                        HttpStatus.NOT_FOUND,
+                        "Staff not found"
+                ));
 
         if (staff.getCompany() == null
+                || staff.getCompany().getId() == null
                 || !staff.getCompany().getId().equals(companyId)
                 || !Boolean.TRUE.equals(staff.getStatus())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Staff must be an active member of this company");
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Staff must be an active member of this company"
+            );
         }
 
-        var existing = repo.findByCompany_IdAndPhone(companyId, phone);
+        // No assignment ownership restriction:
+        // STAFF and MANAGER can both reassign any conversation.
+        ConversationAssignment assignment =
+                repo.findByCompany_IdAndPhone(companyId, phone)
+                        .orElseGet(() -> {
+                            ConversationAssignment newAssignment =
+                                    new ConversationAssignment();
 
-        // staff may only hand over chats that are unassigned or already theirs
-        if (!Roles.isManager(actor)) {
-            existing.ifPresent(a -> {
-                if (!a.getAssignedTo().getId().equals(actor.getId())) {
-                    throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                            "This conversation is assigned to another staff member");
-                }
-            });
-        }
+                            newAssignment.setCompany(
+                                    companyRepo.getReferenceById(companyId)
+                            );
+                            newAssignment.setPhone(phone);
 
-        ConversationAssignment a = existing.orElseGet(() -> {
-            ConversationAssignment n = new ConversationAssignment();
-            n.setCompany(companyRepo.getReferenceById(companyId));
-            n.setPhone(phone);
-            return n;
-        });
+                            return newAssignment;
+                        });
 
-        a.setAssignedTo(staff);
-        a.setAssignedBy(actor);
-        a.setAssignedAt(LocalDateTime.now());
+        assignment.setAssignedTo(staff);
+        assignment.setAssignedBy(actor);
+        assignment.setAssignedAt(LocalDateTime.now());
 
         try {
-            return repo.saveAndFlush(a);
+            return repo.saveAndFlush(assignment);
         } catch (DataIntegrityViolationException e) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Someone else just assigned this conversation");
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Someone else just assigned this conversation"
+            );
         }
     }
 
@@ -169,50 +223,78 @@ public class ConversationAssignmentService {
     }
 
     @Transactional(readOnly = true)
-    public List<StaffOptionDto> staffOptions(UserEntity viewer, Long companyId) {
+    public List<StaffOptionDto> staffOptions(
+            UserEntity viewer,
+            Long companyId
+    ) {
+
         assertSameCompany(viewer, companyId);
-        return userRepo.findByCompany_Id(companyId).stream()
-                .filter(u -> Boolean.TRUE.equals(u.getStatus()))
-                .map(u -> new StaffOptionDto(u.getId(), u.getName(), u.getRole()))
+
+        return userRepo.findByCompany_Id(companyId)
+                .stream()
+                .filter(user -> Boolean.TRUE.equals(user.getStatus()))
+                .map(user -> new StaffOptionDto(
+                        user.getId(),
+                        user.getName(),
+                        user.getRole()
+                ))
                 .toList();
     }
 
-    public ConversationAssignment claim(UserEntity actor, Long companyId, String phone) {
+    /**
+     * A user can claim an unassigned conversation.
+     */
+    public ConversationAssignment claim(
+            UserEntity actor,
+            Long companyId,
+            String phone
+    ) {
 
         assertSameCompany(actor, companyId);
+        assertValidPhone(phone);
 
         if (repo.findByCompany_IdAndPhone(companyId, phone).isPresent()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Conversation is already assigned");
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Conversation is already assigned"
+            );
         }
 
-        ConversationAssignment a = new ConversationAssignment();
-        a.setCompany(companyRepo.getReferenceById(companyId));
-        a.setPhone(phone);
-        a.setAssignedTo(actor);
-        a.setAssignedBy(actor);
+        ConversationAssignment assignment =
+                new ConversationAssignment();
+
+        assignment.setCompany(
+                companyRepo.getReferenceById(companyId)
+        );
+        assignment.setPhone(phone);
+        assignment.setAssignedTo(actor);
+        assignment.setAssignedBy(actor);
+        assignment.setAssignedAt(LocalDateTime.now());
 
         try {
-            return repo.saveAndFlush(a);
+            return repo.saveAndFlush(assignment);
         } catch (DataIntegrityViolationException e) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Someone else just claimed this conversation");
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Someone else just claimed this conversation"
+            );
         }
     }
 
-    public void unassign(UserEntity actor, Long companyId, String phone) {
+    /**
+     * MANAGER and STAFF can unassign any conversation
+     * belonging to their company.
+     */
+    public void unassign(
+            UserEntity actor,
+            Long companyId,
+            String phone
+    ) {
 
         assertSameCompany(actor, companyId);
+        assertValidPhone(phone);
 
-        repo.findByCompany_IdAndPhone(companyId, phone).ifPresent(a -> {
-
-            if (!Roles.isManager(actor)
-                    && !a.getAssignedTo().getId().equals(actor.getId())) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                        "You can only release your own conversations");
-            }
-
-            repo.delete(a);
-        });
+        repo.findByCompany_IdAndPhone(companyId, phone)
+                .ifPresent(repo::delete);
     }
 }
