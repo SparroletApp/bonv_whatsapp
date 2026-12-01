@@ -2943,6 +2943,36 @@
     50% { opacity: .25; }
 }
 
+.wa-add-contact-header-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 9px 13px;
+    border: 1px solid #064e45;
+    border-radius: 8px;
+    background: #064e45;
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.wa-add-contact-header-btn:hover {
+    background: #043c35;
+    border-color: #043c35;
+}
+
+.wa-add-contact-header-btn i {
+    font-size: 15px;
+}
+
+.wa-add-contact-header-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
 .wa-contact-spinner {
     width: 25px;
     height: 25px;
