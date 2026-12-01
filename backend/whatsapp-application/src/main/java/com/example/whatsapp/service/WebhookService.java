@@ -65,8 +65,6 @@ public class WebhookService {
                         case "messages" -> {
                             handleStatuses(value.path("statuses"));
                             handleInbound(value, company);
-
-                            // Start/continue the active bot flow
                             botEngine.processWebhook(root, company);
                         }
 
@@ -161,10 +159,6 @@ public class WebhookService {
         }
     }
 
-    /**
-     * Builds a readable error such as:
-     * "131053 Media upload error - Unsupported audio codec"
-     */
     private String buildFailureMessage(JsonNode status) {
 
         JsonNode err = status.path("errors").path(0);
@@ -226,29 +220,20 @@ public class WebhookService {
                 log.info("Duplicate webhook message ignored: {}", wamid);
                 continue;
             }
-
             String from = msg.path("from").asText();
-
             String type = msg.path("type").asText("unknown");
-
             if (from.isBlank()) {
                 log.warn("Incoming message has no sender number");
                 continue;
             }
-
             WhatsappEntity m = new WhatsappEntity();
             m.setCompany(company);
-
             m.setDirection("INBOUND");
             m.setStatus("RECEIVED");
             m.setAgentRead(false);
-
             m.setWhatsappMessageId(wamid);
-
             m.setRecipientPhone(from);
-
             String profile = names.get(from);
-
             m.setRecipientName(
                     profile == null || profile.isBlank()
                             ? from
@@ -258,9 +243,6 @@ public class WebhookService {
             m.setMessageType(type.toUpperCase());
 
             m.setMessage(extractText(msg, type));
-
-            // Save media ID and MIME type so the inbox can display
-            // customer images, voice notes, videos and documents.
             if (MEDIA_TYPES.contains(type)) {
 
                 JsonNode media = msg.path(type);
@@ -283,8 +265,6 @@ public class WebhookService {
                     company.getCompanyName(),
                     from
             );
-
-            // Reply bot: a template quick-reply button was tapped
             if ("button".equals(type)) {
 
                 try {

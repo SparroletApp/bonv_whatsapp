@@ -23,7 +23,6 @@ public interface WhatsappRepository extends JpaRepository<WhatsappEntity, Long> 
     Optional<WhatsappEntity> findByWhatsappMessageId(String whatsappMessageId);
 
     List<WhatsappEntity> findByCampaignIdOrderByIdAsc(Long campaignId);
-    // Inbox messages for one company and one contact
     @EntityGraph(attributePaths = {"company"})
     List<WhatsappEntity> findByCompany_IdAndRecipientPhoneOrderByCreatedAtAsc(
             Long companyId,
@@ -102,4 +101,49 @@ public interface WhatsappRepository extends JpaRepository<WhatsappEntity, Long> 
             "where m.campaignId = :id and m.status = 'PENDING'")
     void markCancelled(@Param("id") Long id);
 
+    // imports needed: Query, Modifying, Param, Optional, List
+
+    @Query("""
+    select m.recipientPhone, count(m)
+    from WhatsappEntity m
+    where m.company.id = :companyId
+      and m.direction = 'INBOUND'
+      and m.agentRead = false
+    group by m.recipientPhone
+""")
+    List<Object[]> unreadCounts(@Param("companyId") Long companyId);
+
+    @Query("""
+    select m.recipientPhone, max(m.createdAt)
+    from WhatsappEntity m
+    where m.company.id = :companyId
+      and m.direction = 'INBOUND'
+    group by m.recipientPhone
+""")
+    List<Object[]> lastInboundTimes(@Param("companyId") Long companyId);
+
+    @Query("""
+    select m from WhatsappEntity m
+    where m.company.id = :companyId
+      and m.id = (
+          select max(m2.id) from WhatsappEntity m2
+          where m2.company.id = :companyId
+            and m2.recipientPhone = m.recipientPhone
+      )
+""")
+    List<WhatsappEntity> findLatestPerPhone(@Param("companyId") Long companyId);
+
+    @Modifying(clearAutomatically = true)
+    @Query("""
+    update WhatsappEntity m set m.agentRead = true
+    where m.company.id = :companyId
+      and m.recipientPhone = :phone
+      and m.direction = 'INBOUND'
+      and m.agentRead = false
+""")
+    void markConversationRead(@Param("companyId") Long companyId,
+                              @Param("phone") String phone);
+
+    // used to check who may download a media file
+    Optional<WhatsappEntity> findFirstByCompany_IdAndMediaId(Long companyId, String mediaId);
 }

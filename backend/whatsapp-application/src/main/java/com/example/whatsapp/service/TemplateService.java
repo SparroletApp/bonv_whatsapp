@@ -85,10 +85,6 @@ public class TemplateService {
     private final TemplateButtonRuleRepository ruleRepo;
 
 
-    // =========================================================
-    // UPLOAD TEMPLATE MEDIA SAMPLE (IMAGE / VIDEO)
-    // =========================================================
-
     public String uploadMediaSample(
             Long companyId,
             String type,
@@ -204,9 +200,6 @@ public class TemplateService {
     }
 
 
-    // =========================================================
-    // CREATE TEMPLATE
-    // =========================================================
 
     public TemplateResponse create(
             Long companyId,
@@ -214,8 +207,6 @@ public class TemplateService {
     ) {
 
         log.info("Starting WhatsApp template creation for company: {}", companyId);
-
-        // Fetch company BEFORE calling Meta
         Company company = companyRepository.findById(companyId)
                 .orElseThrow(() ->
                         new IllegalArgumentException(
@@ -579,8 +570,6 @@ public class TemplateService {
         JsonNode metaResponse;
 
         try {
-
-            // IMPORTANT: Use company-specific credentials
             metaResponse = client.createTemplate(company, payload);
 
             log.info(
@@ -677,8 +666,6 @@ public class TemplateService {
         }
 
         if (mediaHeader) {
-
-            // Keep the Garage object; remove only the temporary mapping.
             try {
                 sampleRepo.deleteById(mediaHandle);
             } catch (Exception ex) {

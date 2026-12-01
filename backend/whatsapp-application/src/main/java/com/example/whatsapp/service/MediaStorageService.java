@@ -38,7 +38,6 @@ public class MediaStorageService {
                 : trimmed;
     }
 
-    /** Saves the file and returns its public HTTPS URL. */
     public String save(MultipartFile file) throws IOException {
 
         if (baseUrl.isBlank()) {

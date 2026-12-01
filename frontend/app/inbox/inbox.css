@@ -2988,6 +2988,104 @@
     font-weight: 600;
 }
 
+
+.wa-conversation-assignee {
+    margin-top: 6px;
+}
+
+.wa-assignee-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-size: 10px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.wa-assignee-tag i {
+    font-size: 11px;
+}
+
+.wa-assignee-none {
+    background: #f3eefb;
+    color: #7b3fb0;
+}
+
+.wa-assignee-me {
+    background: #e1f2e9;
+    color: #08765d;
+}
+
+.wa-assignee-other {
+    background: #eaf1fb;
+    color: #2a62b0;
+}
+
+.wa-assign-select {
+    height: 34px;
+    max-width: 160px;
+    padding: 0 10px;
+    border: 1px solid #dfe9e3;
+    border-radius: 9px;
+    background: #fff;
+    color: #52685e;
+    font-size: 11px;
+    font-weight: 600;
+    outline: none;
+    cursor: pointer;
+    transition: .2s;
+}
+
+.wa-assign-select:hover {
+    border-color: #bdd9ca;
+    background: #f5f9f7;
+}
+
+.wa-assign-select:focus {
+    border-color: #75b69b;
+    box-shadow: 0 0 0 3px rgba(6, 78, 69, .07);
+}
+
+.wa-assign-select:disabled {
+    opacity: .55;
+    cursor: not-allowed;
+}
+
+.wa-chat-header-actions button:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+}
+
+.wa-chat-header-actions button:disabled:hover {
+    color: #71847c;
+}
+
+.wa-template-bottom-button:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+.wa-template-bottom-button:disabled:hover {
+    background: #f5f9f6;
+    border-color: #dce9e2;
+    color: #55766a;
+}
+
+.wa-window-closed i.bi-person-lock {
+    margin-right: 6px;
+}
+
+@media (max-width: 650px) {
+    .wa-assign-select {
+        max-width: 110px;
+        font-size: 10px;
+    }
+}
 .wa-window-tag-open {
     background: #e1f2e9;
     color: #08765d;

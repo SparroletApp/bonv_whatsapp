@@ -29,10 +29,6 @@ public class WebhookController {
     private final WebhookService webhookService;
     private final ObjectMapper mapper;
 
-    /**
-     * Meta webhook verification.
-     * Verify token is checked against the company table.
-     */
     @GetMapping
     public ResponseEntity<String> verify(
             @RequestParam(name = "hub.mode", required = false) String mode,
@@ -79,9 +75,6 @@ public class WebhookController {
                 .body(challenge);
     }
 
-    /**
-     * Meta sends incoming messages and message status updates here.
-     */
     @PostMapping
     public ResponseEntity<Void> receive(
             @RequestBody byte[] body,
@@ -137,9 +130,6 @@ public class WebhookController {
         }
     }
 
-    /**
-     * Identify the company using WABA ID or phone number ID.
-     */
     private Company findCompany(JsonNode root) {
 
         for (JsonNode entry : root.path("entry")) {
@@ -180,9 +170,6 @@ public class WebhookController {
         return null;
     }
 
-    /**
-     * Validate Meta X-Hub-Signature-256 header.
-     */
     private boolean validSignature(
             byte[] payload,
             String header,

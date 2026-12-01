@@ -62,13 +62,13 @@ public class WhatsappEntity {
     private String languageCode;
 
     @Column(columnDefinition = "TEXT")
-    private String templateParams;           // JSON array of body variables
+    private String templateParams;
 
     @Column(length = 20)
-    private String headerType;               // NONE / TEXT / IMAGE / VIDEO / DOCUMENT
+    private String headerType;
 
     @Column(length = 1000)
-    private String headerMediaUrl;           // https URL or uploaded media ID
+    private String headerMediaUrl;
 
     @Column(nullable = false, length = 30)
     private String messageType = "TEXT";
@@ -77,7 +77,7 @@ public class WhatsappEntity {
     private LocalDateTime readAt;
 
     @Column(nullable = false)
-    private boolean agentRead = true;        // false for unread inbound messages
+    private boolean agentRead = true;
 
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;

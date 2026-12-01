@@ -37,8 +37,6 @@ public class UserServiceImpl implements UserService {
     private final MailService mailService;
 
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
-
-    // CREATE USER
     @Override
     public AuthResponseDto createUser(UserCreateDto dto) {
 
@@ -88,8 +86,6 @@ public class UserServiceImpl implements UserService {
                 .map(this::mapToResponse)
                 .toList();
     }
-
-    // LOGIN
     @Override
     @Transactional(readOnly = true)
     public AuthResponseDto login(LoginUserDto dto) {
@@ -119,7 +115,6 @@ public class UserServiceImpl implements UserService {
         return buildAuthResponse(user, token);
     }
 
-    // GET ALL USERS
     @Override
     @Transactional(readOnly = true)
     public List<UserResponseDto> getAllUsers() {
@@ -130,7 +125,6 @@ public class UserServiceImpl implements UserService {
                 .toList();
     }
 
-    // GET USER BY ID
     @Override
     @Transactional(readOnly = true)
     public UserResponseDto getUserById(UserIdDto dto) {
@@ -144,7 +138,6 @@ public class UserServiceImpl implements UserService {
         return mapToResponse(user);
     }
 
-    // UPDATE USER
     @Override
     public UserResponseDto updateUser(UserUpdateDto dto) {
 
@@ -194,7 +187,6 @@ public class UserServiceImpl implements UserService {
         return mapToResponse(userRepository.save(user));
     }
 
-    // DELETE USER
     @Override
     public void deleteUser(UserIdDto dto) {
 
@@ -207,7 +199,6 @@ public class UserServiceImpl implements UserService {
         userRepository.delete(user);
     }
 
-    // SEND FORGOT PASSWORD OTP
     @Override
     public void sendForgotPasswordOtp(ForgotPasswordDto dto) {
 
@@ -238,7 +229,6 @@ public class UserServiceImpl implements UserService {
         mailService.sendOtp(user.getEmail(), otp);
     }
 
-    // VERIFY FORGOT PASSWORD OTP
     @Override
     public void verifyForgotPasswordOtp(VerifyOtpDto dto) {
 
@@ -281,7 +271,6 @@ public class UserServiceImpl implements UserService {
         userRepository.save(user);
     }
 
-    // RESET PASSWORD
     @Override
     public void resetPassword(ResetPasswordDto dto) {
 
@@ -321,7 +310,6 @@ public class UserServiceImpl implements UserService {
         }
 
         user.setPassword(dto.getNewPassword());
-        // Clear OTP after successful reset
         user.setOtp(null);
         user.setOtpVerified(false);
         user.setOtpExpiry(null);
@@ -363,7 +351,6 @@ public class UserServiceImpl implements UserService {
             dto.setCompanyId(null);
             dto.setCompanyName(null);
         }
-
         return dto;
     }
 }

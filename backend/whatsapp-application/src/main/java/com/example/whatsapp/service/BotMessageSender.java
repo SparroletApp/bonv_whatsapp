@@ -51,7 +51,6 @@ public class BotMessageSender {
         post(company, p);
     }
 
-    /** Up to 3 reply buttons, 20 characters each. */
     public void sendButtons(Company company, String to, String body, List<Option> options) {
         ObjectNode p = base(to, "interactive");
         ObjectNode interactive = p.putObject("interactive");
@@ -124,8 +123,6 @@ public class BotMessageSender {
     private void post(Company company, ObjectNode payload) {
 
         try {
-
-            // NOTE: getter names below must match your Company entity.
             String url = config.getBaseUrl()
                     + "/" + config.getApiVersion()
                     + "/" + company.getWhatsappPhoneNumberId()

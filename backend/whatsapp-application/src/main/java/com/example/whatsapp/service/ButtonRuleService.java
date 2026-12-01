@@ -26,9 +26,6 @@ public class ButtonRuleService {
     private final TemplateButtonRuleRepository ruleRepo;
     private final ObjectMapper mapper;
 
-    /**
-     * Replaces all button rules of one template.
-     */
     @Transactional
     public List<ButtonRuleResponseDto> save(
             Long companyId,
@@ -114,8 +111,6 @@ public class ButtonRuleService {
                 ))
                 .toList();
     }
-
-    // -----------------------------------------------------
 
     private TemplateEntity findOwned(Long id, Long companyId) {
 

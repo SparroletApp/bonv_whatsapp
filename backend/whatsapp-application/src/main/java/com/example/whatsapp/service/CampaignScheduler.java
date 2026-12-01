@@ -31,8 +31,6 @@ public class CampaignScheduler {
                 campaignRepo.findByStatusAndScheduledAtLessThanEqual("SCHEDULED", now)) {
 
             try {
-                // claim() flips SCHEDULED -> RUNNING; returns 1 only for the caller that wins,
-                // so a campaign can never be started twice (e.g. two server instances).
                 if (campaignRepo.claim(c.getId(), now) == 1) {
                     sender.sendAsync(c.getId());
                     log.info("Started scheduled campaign {}", c.getId());

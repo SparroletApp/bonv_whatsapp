@@ -11,6 +11,8 @@ function getCompanyId(): number {
     return companyId;
 }
 
+export interface StaffOption { id: number; name: string; role: string; }
+
 export interface Conversation {
     phone: string;
     name: string;
@@ -21,6 +23,8 @@ export interface Conversation {
     lastMessageStatus: string | null;
     lastInboundAt: string | null;
     windowExpiresAt: string | null;
+    assignedToId: number | null;
+    assignedToName: string | null;
 }
 
 export interface InboxButton {
@@ -93,36 +97,36 @@ const inboxService = {
 
 
 
-replyMedia: (
-    phone: string,
-    file: Blob,
-    filename: string,
-    caption?: string
-) => {
-    const fd = new FormData();
+    replyMedia: (
+        phone: string,
+        file: Blob,
+        filename: string,
+        caption?: string
+    ) => {
+        const fd = new FormData();
 
-    fd.append("file", file, filename);
+        fd.append("file", file, filename);
 
-    if (caption?.trim()) {
-        fd.append("caption", caption.trim());
-    }
-
-    return api.post<InboxMessage>(
-        `/inbox/conversations/${encodeURIComponent(phone)}/reply-media`,
-        fd,
-        {
-            params: {
-                companyId: getCompanyId(),
-            },
-            transformRequest: [
-                (data) => data,
-            ],
-            headers: {
-                "Content-Type": undefined,
-            },
+        if (caption?.trim()) {
+            fd.append("caption", caption.trim());
         }
-    );
-},
+
+        return api.post<InboxMessage>(
+            `/inbox/conversations/${encodeURIComponent(phone)}/reply-media`,
+            fd,
+            {
+                params: {
+                    companyId: getCompanyId(),
+                },
+                transformRequest: [
+                    (data) => data,
+                ],
+                headers: {
+                    "Content-Type": undefined,
+                },
+            }
+        );
+    },
 
 
     sendTemplate: (
@@ -136,6 +140,21 @@ replyMedia: (
                 companyId: getCompanyId(),
             }
         ),
+
+    staff: () =>
+        api.get<StaffOption[]>("/inbox/staff", { params: { companyId: getCompanyId() } }),
+
+    claim: (phone: string) =>
+        api.post<void>(`/inbox/conversations/${encodeURIComponent(phone)}/claim`, {},
+            { params: { companyId: getCompanyId() } }),
+
+    assign: (phone: string, staffId: number) =>
+        api.post<void>(`/inbox/conversations/${encodeURIComponent(phone)}/assign`,
+            { staffId }, { params: { companyId: getCompanyId() } }),
+
+    unassign: (phone: string) =>
+        api.post<void>(`/inbox/conversations/${encodeURIComponent(phone)}/unassign`, {},
+            { params: { companyId: getCompanyId() } }),
 
     media: (mediaId: string) =>
         api.get<Blob>(

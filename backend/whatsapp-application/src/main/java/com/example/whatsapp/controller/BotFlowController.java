@@ -19,7 +19,6 @@ public class BotFlowController {
 
     private final BotFlowService service;
 
-    // Get all flows by company ID
     @PostMapping("/get-by-company")
     public ResponseEntity<List<BotFlowResponseDto>> list(
             @Valid @RequestBody BotCompanyIdDto request
@@ -27,7 +26,6 @@ public class BotFlowController {
         return ResponseEntity.ok(service.list(request));
     }
 
-    // Get one flow by company ID and flow ID
     @PostMapping("/get-by-id")
     public ResponseEntity<BotFlowResponseDto> get(
             @Valid @RequestBody BotCompanyIdDto request,
@@ -38,7 +36,6 @@ public class BotFlowController {
         );
     }
 
-    // Create flow
     @PostMapping
     public ResponseEntity<BotFlowResponseDto> create(
             @Valid @RequestBody BotFlowRequestDto req
@@ -46,7 +43,6 @@ public class BotFlowController {
         return ResponseEntity.ok(service.create(req));
     }
 
-    // Update flow
     @PutMapping("/{id}")
     public ResponseEntity<BotFlowResponseDto> update(
             @PathVariable Long id,
@@ -55,7 +51,6 @@ public class BotFlowController {
         return ResponseEntity.ok(service.update(id, req));
     }
 
-    // Activate / Deactivate
     @PutMapping("/{id}/active")
     public ResponseEntity<BotFlowResponseDto> setActive(
             @RequestBody @Valid BotCompanyIdDto request,
