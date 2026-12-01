@@ -35,12 +35,6 @@ apiService.interceptors.response.use(
     (error) => {
         if (error.response) {
             console.error("API Error:", error.response.data);
-
-            if (error.response.status === 401) {
-                if (typeof window !== "undefined") {
-                    sessionStorage.removeItem("access_token");
-                }
-            }
         } else if (error.request) {
             console.error("Server not responding:", error.message);
         } else {
