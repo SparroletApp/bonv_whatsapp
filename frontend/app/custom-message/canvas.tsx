@@ -1527,7 +1527,6 @@ function Editor({
                         }}
                         minZoom={0.3}
                     >
-                        <Background gap={20} />
                         <Controls />
                         <MiniMap
                             pannable
