@@ -1,4 +1,3 @@
-
 package com.example.whatsapp.service;
 
 import com.example.whatsapp.client.WhatsappClient;
@@ -24,7 +23,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -43,15 +41,18 @@ public class InboxService {
     private static final long MAX_VIDEO = 16L * 1024 * 1024;
     private static final long MAX_DOCUMENT = 100L * 1024 * 1024;
 
-    private static final ZoneId INDIA_ZONE = ZoneId.of("Asia/Kolkata");
-
     private final TemplateRepository templateRepo;
     private final ObjectMapper mapper;
     private final CompanyRepository companyRepo;
     private final WhatsappRepository repo;
     private final WhatsappClient client;
 
-    private final Clock clock = Clock.system(INDIA_ZONE);
+    /**
+     * Must use the same zone that WhatsappEntity.createdAt uses
+     * (LocalDateTime.now() = JVM default zone, which is UTC in the container).
+     * Mixing zones makes the 24-hour window calculation wrong.
+     */
+    private final Clock clock = Clock.systemDefaultZone();
 
     private LocalDateTime currentTime() {
         return LocalDateTime.now(clock);
@@ -346,6 +347,7 @@ public class InboxService {
         try {
 
             byte[] data = file.getBytes();
+
             log.info(
                     "INBOX MEDIA RECEIVED: companyId={}, phone={}, filename={}, MIME={}, size={} bytes",
                     companyId,
@@ -354,6 +356,7 @@ public class InboxService {
                     mime,
                     data.length
             );
+
             String uploadMime = mime;
 
             // AUDIO CONVERSION
@@ -362,10 +365,12 @@ public class InboxService {
                 currentStage = "CONVERTING_AUDIO";
 
                 data = toOggOpus(data, mime);
+
                 log.info(
                         "AUDIO CONVERSION SUCCESS: outputMime=audio/ogg, outputSize={} bytes",
                         data.length
                 );
+
                 mime = "audio/ogg";
                 uploadMime = "audio/ogg";
                 originalFilename = "voice.ogg";
@@ -382,11 +387,13 @@ public class InboxService {
                     uploadMime,
                     originalFilename
             );
+
             log.info(
                     "WHATSAPP MEDIA UPLOAD SUCCESS: companyId={}, mediaId={}",
                     companyId,
                     mediaId
             );
+
             out.setMediaId(mediaId);
 
             // SEND MEDIA MESSAGE
@@ -451,33 +458,26 @@ public class InboxService {
             out.setStatus("SENT");
             out.setSentAt(currentTime());
 
-        }  catch (Exception e) {
+        } catch (Exception e) {
 
-        log.error(
-                "WhatsApp media operation failed. " +
-                        "Stage={}, CompanyId={}, Phone={}, Type={}, MIME={}, " +
-                        "File={}, Size={}, MediaId={}",
-                currentStage,
-                companyId,
-                phone,
-                messageType,
-                mime,
-                originalFilename,
-                file.getSize(),
-                out.getMediaId(),
-                e
-        );
+            log.error(
+                    "WhatsApp media operation failed. "
+                            + "Stage={}, CompanyId={}, Phone={}, Type={}, MIME={}, "
+                            + "File={}, Size={}, MediaId={}",
+                    currentStage,
+                    companyId,
+                    phone,
+                    messageType,
+                    mime,
+                    originalFilename,
+                    file.getSize(),
+                    out.getMediaId(),
+                    e
+            );
 
-        out.setStatus("FAILED");
-
-        String error = errorMessage(e);
-
-        out.setErrorMessage(
-                currentStage + ": " + error
-        );
-    }
-
-
+            out.setStatus("FAILED");
+            out.setErrorMessage(currentStage + ": " + errorMessage(e));
+        }
 
         return toDto(repo.save(out));
     }
@@ -708,19 +708,22 @@ public class InboxService {
                     "-hide_banner",
                     "-loglevel", "error",
                     "-i", in.toString(),
-                    "-vn",
+                    "-vn", "-sn", "-dn",
                     "-map", "0:a:0",
+                    "-map_metadata", "-1",
                     "-c:a", "libopus",
                     "-application", "voip",
                     "-b:a", "32k",
                     "-ar", "48000",
                     "-ac", "1",
+                    "-frame_duration", "20",
+                    "-fflags", "+bitexact",
+                    "-flags:a", "+bitexact",
                     "-f", "ogg",
                     out.toString()
             )
                     .redirectErrorStream(true)
                     .start();
-
 
             ByteArrayOutputStream processLog =
                     new ByteArrayOutputStream();
@@ -780,6 +783,31 @@ public class InboxService {
 
                 throw new IllegalArgumentException(
                         "Converted audio exceeds the 16 MB limit."
+                );
+            }
+
+            // Sanity check: a valid Ogg Opus file starts with "OggS" and the
+            // first page contains "OpusHead" at byte offset 28.
+            boolean oggHeader = converted.length > 36
+                    && converted[0] == 'O' && converted[1] == 'g'
+                    && converted[2] == 'g' && converted[3] == 'S';
+
+            String opusHead = converted.length > 36
+                    ? new String(converted, 28, 8, StandardCharsets.US_ASCII)
+                    : "";
+
+            log.info(
+                    "OGG CHECK: size={}, oggHeader={}, opusHead={}",
+                    converted.length,
+                    oggHeader,
+                    opusHead
+            );
+
+            if (!oggHeader || !"OpusHead".equals(opusHead)) {
+
+                throw new IllegalStateException(
+                        "FFmpeg output is not a valid Ogg Opus file. ffmpeg log: "
+                                + ffmpegLog
                 );
             }
 
