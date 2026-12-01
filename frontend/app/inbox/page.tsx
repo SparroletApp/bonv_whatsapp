@@ -175,22 +175,6 @@ function formatWa(s: string) {
         .replace(/~(\S(?:[^~\n]*\S)?)~/g, "<s>$1</s>");
 }
 
-function readCurrentUser() {
-    const id = Number(
-        sessionStorage.getItem("userId") ??
-        sessionStorage.getItem("user_id") ??
-        0
-    );
-
-    const role = (
-        sessionStorage.getItem("role") ??
-        sessionStorage.getItem("userRole") ??
-        ""
-    ).toUpperCase();
-
-    return { id: Number.isFinite(id) ? id : 0, isManager: role === "MANAGER" };
-}
-
 function MediaBubble({ m }: { m: InboxMessage }) {
     const [url, setUrl] = useState("");
     const [failed, setFailed] = useState(false);
@@ -368,7 +352,7 @@ export default function InboxPage() {
     const [sendingTemplate, setSendingTemplate] = useState(false);
     const [templateError, setTemplateError] = useState("");
 
-    const [myId, setMyId] = useState(0);
+    // assignment state (role comes from sessionStorage, "mine" comes from the backend)
     const [isManager, setIsManager] = useState(false);
     const [staffList, setStaffList] = useState<StaffOption[]>([]);
     const [assigning, setAssigning] = useState(false);
@@ -578,9 +562,11 @@ export default function InboxPage() {
     };
 
     useEffect(() => {
-        const user = readCurrentUser();
-        setMyId(user.id);
-        setIsManager(user.isManager);
+        const role = (sessionStorage.getItem("role") || "")
+            .trim()
+            .toUpperCase();
+
+        setIsManager(role === "MANAGER");
 
         loadConvs();
         loadCategoriesAndContacts();
@@ -654,11 +640,18 @@ export default function InboxPage() {
 
     const remainingMs = remainingFor(activeConv, now);
     const windowOpen = remainingMs > 0;
+
+    // ---- assignment permissions ----
     const isAssigned = activeConv?.assignedToId != null;
-    const assignedToMe = isAssigned && activeConv?.assignedToId === myId;
+    const assignedToMe = activeConv?.assignedToMe === true;
+
+    // manager: always; staff: only when the chat is assigned to them
     const canWrite = isManager || assignedToMe;
+    // text / media / voice also need the 24h window
     const canReply = windowOpen && canWrite;
+    // manager: always; staff: when unassigned or already theirs
     const canAssign = isManager || !isAssigned || assignedToMe;
+    // manager: any assigned chat; staff: only their own
     const canRelease = isAssigned && (isManager || assignedToMe);
 
     const runAssignment = async (
@@ -672,6 +665,7 @@ export default function InboxPage() {
             await action();
             await loadConvs();
 
+            // a staff member who hands the chat to someone else can no longer see it
             if (leaveChatAfter) {
                 activePhoneRef.current = null;
                 setActive(null);
@@ -697,9 +691,12 @@ export default function InboxPage() {
     const assignActive = (staffId: number) => {
         if (!active) return;
 
+        const target = staffList.find((s) => s.id === staffId);
+        const handingToSomeoneElse = !isManager && !target?.me;
+
         runAssignment(
             () => inboxService.assign(active.phone, staffId),
-            !isManager && staffId !== myId
+            handingToSomeoneElse
         );
     };
 
@@ -1193,7 +1190,7 @@ export default function InboxPage() {
         }
         if (
             activeFilter === "MYSELF" &&
-            conversation.assignedToId !== myId
+            conversation.assignedToMe !== true
         ) {
             return false;
         }
@@ -1277,6 +1274,7 @@ export default function InboxPage() {
             windowExpiresAt: null,
             assignedToId: null,
             assignedToName: null,
+            assignedToMe: false,
         } as unknown as Conversation;
 
         activePhoneRef.current = phone;
@@ -1490,7 +1488,7 @@ export default function InboxPage() {
 
                                     {[
                                         { label: "All", value: "ALL", color: "#064e45" },
-                                        { label: "Myself", value: "Myself", color: "#1d7cf2" },
+                                        { label: "Myself", value: "MYSELF", color: "#1d7cf2" },
                                         { label: "Unassigned", value: "UNASSIGNED", color: "#8e44ad" },
                                         { label: "Unread", value: "UNREAD", color: "#e5a000" },
                                         { label: "Closed", value: "CLOSED", color: "#89949a" },
@@ -1645,7 +1643,7 @@ export default function InboxPage() {
                                                     <span
                                                         className={`wa-assignee-tag ${c.assignedToId == null
                                                             ? "wa-assignee-none"
-                                                            : c.assignedToId === myId
+                                                            : c.assignedToMe
                                                                 ? "wa-assignee-me"
                                                                 : "wa-assignee-other"
                                                             }`}
@@ -1653,7 +1651,7 @@ export default function InboxPage() {
                                                         <i className="bi bi-person"></i>
                                                         {c.assignedToId == null
                                                             ? "Unassigned"
-                                                            : c.assignedToId === myId
+                                                            : c.assignedToMe
                                                                 ? "Assigned to you"
                                                                 : c.assignedToName}
                                                     </span>
@@ -1787,7 +1785,7 @@ export default function InboxPage() {
                                                 .map((s) => (
                                                     <option key={s.id} value={s.id}>
                                                         {s.name}
-                                                        {s.id === myId ? " (me)" : ""}
+                                                        {s.me ? " (me)" : ""}
                                                     </option>
                                                 ))}
                                         </select>

@@ -843,20 +843,15 @@ public class InboxService {
     private List<InboxButtonDto> buttons(WhatsappEntity m) {
 
         String json = m.getButtonsJson();
-
         if (json == null || json.isBlank()) {
             return List.of();
         }
-
         try {
-
             return mapper.readValue(
                     json,
                     new TypeReference<List<InboxButtonDto>>() {}
             );
-
         } catch (Exception e) {
-
             log.warn(
                     "Unable to parse WhatsApp template buttons for message ID {}",
                     m.getId(),

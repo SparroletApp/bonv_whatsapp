@@ -1,4 +1,3 @@
-
 import api from "./apiservice";
 
 function getCompanyId(): number {
@@ -11,7 +10,12 @@ function getCompanyId(): number {
     return companyId;
 }
 
-export interface StaffOption { id: number; name: string; role: string; }
+export interface StaffOption {
+    id: number;
+    name: string;
+    role: string;
+    me: boolean;
+}
 
 export interface Conversation {
     phone: string;
@@ -25,6 +29,7 @@ export interface Conversation {
     windowExpiresAt: string | null;
     assignedToId: number | null;
     assignedToName: string | null;
+    assignedToMe: boolean;
 }
 
 export interface InboxButton {
@@ -95,8 +100,6 @@ const inboxService = {
             }
         ),
 
-
-
     replyMedia: (
         phone: string,
         file: Blob,
@@ -128,7 +131,6 @@ const inboxService = {
         );
     },
 
-
     sendTemplate: (
         phone: string,
         request: Omit<InboxTemplateRequest, "companyId">
@@ -141,20 +143,42 @@ const inboxService = {
             }
         ),
 
+    // ---- assignment ----
+
     staff: () =>
-        api.get<StaffOption[]>("/inbox/staff", { params: { companyId: getCompanyId() } }),
+        api.get<StaffOption[]>(
+            "/inbox/staff",
+            {
+                params: { companyId: getCompanyId() },
+            }
+        ),
 
     claim: (phone: string) =>
-        api.post<void>(`/inbox/conversations/${encodeURIComponent(phone)}/claim`, {},
-            { params: { companyId: getCompanyId() } }),
+        api.post<void>(
+            `/inbox/conversations/${encodeURIComponent(phone)}/claim`,
+            {},
+            {
+                params: { companyId: getCompanyId() },
+            }
+        ),
 
     assign: (phone: string, staffId: number) =>
-        api.post<void>(`/inbox/conversations/${encodeURIComponent(phone)}/assign`,
-            { staffId }, { params: { companyId: getCompanyId() } }),
+        api.post<void>(
+            `/inbox/conversations/${encodeURIComponent(phone)}/assign`,
+            { staffId },
+            {
+                params: { companyId: getCompanyId() },
+            }
+        ),
 
     unassign: (phone: string) =>
-        api.post<void>(`/inbox/conversations/${encodeURIComponent(phone)}/unassign`, {},
-            { params: { companyId: getCompanyId() } }),
+        api.post<void>(
+            `/inbox/conversations/${encodeURIComponent(phone)}/unassign`,
+            {},
+            {
+                params: { companyId: getCompanyId() },
+            }
+        ),
 
     media: (mediaId: string) =>
         api.get<Blob>(
