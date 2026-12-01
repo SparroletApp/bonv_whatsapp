@@ -918,18 +918,18 @@ export default function InboxPage() {
 
         if (!file) return;
 
-       const allowed =
-    ["image/jpeg", "image/png"].includes(file.type) ||
-    ["video/mp4", "video/3gpp"].includes(file.type) ||
-    file.type.startsWith("audio/") ||
-    [
-        "application/pdf",
-        "application/msword",
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        "application/vnd.ms-excel",
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "text/plain",
-    ].includes(file.type);
+        const allowed =
+            ["image/jpeg", "image/png"].includes(file.type) ||
+            ["video/mp4", "video/3gpp"].includes(file.type) ||
+            file.type.startsWith("audio/") ||
+            [
+                "application/pdf",
+                "application/msword",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                "application/vnd.ms-excel",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                "text/plain",
+            ].includes(file.type);
 
         if (!allowed) {
             setError("Unsupported attachment format.");
@@ -1670,10 +1670,21 @@ export default function InboxPage() {
                                                 {m.mediaId && <MediaBubble m={m} />}
 
                                                 {m.text && (
-                                                    <div
-                                                        className="wa-message-text"
-                                                        dangerouslySetInnerHTML={{ __html: formatWa(m.text) }}
-                                                    />
+                                                    <div className="wa-message-text">
+                                                        {m.text.includes("[VIDEO]") ? (
+                                                            m.mediaId ? (
+                                                                <MediaBubble m={m} />
+                                                            ) : (
+                                                                <span>Video unavailable</span>
+                                                            )
+                                                        ) : (
+                                                            <div
+                                                                dangerouslySetInnerHTML={{
+                                                                    __html: formatWa(m.text),
+                                                                }}
+                                                            />
+                                                        )}
+                                                    </div>
                                                 )}
 
                                                 {m.footerText && (
