@@ -1,5 +1,7 @@
 package com.example.whatsapp.dto.botdto;
 
+import jakarta.validation.constraints.NotNull;
+
 import java.time.LocalDateTime;
 
 public record BotFlowResponseDto(
@@ -10,6 +12,8 @@ public record BotFlowResponseDto(
         boolean active,
         String graphJson,
         LocalDateTime createdAt,
-        LocalDateTime updatedAt
+        LocalDateTime updatedAt,
+        @NotNull Long companyId
+
 ) {
 }

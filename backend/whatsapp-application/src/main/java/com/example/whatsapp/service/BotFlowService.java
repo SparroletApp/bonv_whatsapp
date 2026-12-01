@@ -1,5 +1,6 @@
 package com.example.whatsapp.service;
 
+import com.example.whatsapp.dto.botdto.BotCompanyIdDto;
 import com.example.whatsapp.dto.botdto.BotFlowRequestDto;
 import com.example.whatsapp.dto.botdto.BotFlowResponseDto;
 import com.example.whatsapp.entity.BotFlowEntity;
@@ -52,7 +53,10 @@ public class BotFlowService {
 
 
     @Transactional(readOnly = true)
-    public List<BotFlowResponseDto> list(Long companyId) {
+    public List<BotFlowResponseDto> list(BotCompanyIdDto request) {
+
+        Long companyId = request.getCompanyId();
+
         return flowRepo.findByCompany_IdOrderByUpdatedAtDesc(companyId)
                 .stream()
                 .map(this::map)
@@ -65,22 +69,30 @@ public class BotFlowService {
     }
 
     @Transactional
-    public BotFlowResponseDto create(Long companyId, BotFlowRequestDto r) {
+    public BotFlowResponseDto create(BotFlowRequestDto r) {
+
+        Long companyId = r.companyId();
 
         Company company = companyRepo.findById(companyId)
-                .orElseThrow(() -> new IllegalArgumentException("Company not found: " + companyId));
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Company not found: " + companyId));
 
         TemplateEntity template = templateRepo.findById(r.templateId())
-                .orElseThrow(() -> new IllegalArgumentException("Template not found"));
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Template not found"));
 
         if (template.getCompany() == null
                 || !companyId.equals(template.getCompany().getId())) {
-            throw new IllegalArgumentException("Template does not belong to this company");
+
+            throw new IllegalArgumentException(
+                    "Template does not belong to this company"
+            );
         }
 
         validateGraph(r.graphJson());
 
         BotFlowEntity flow = new BotFlowEntity();
+
         flow.setCompany(company);
         flow.setName(r.name().trim());
         flow.setTemplateId(template.getId());
@@ -92,8 +104,9 @@ public class BotFlowService {
     }
 
     @Transactional
-    public BotFlowResponseDto update(Long companyId, Long id, BotFlowRequestDto r) {
+    public BotFlowResponseDto update(Long id, BotFlowRequestDto r) {
 
+        Long companyId = r.companyId();
         BotFlowEntity flow = load(companyId, id);
 
         validateGraph(r.graphJson());
@@ -135,7 +148,8 @@ public class BotFlowService {
                 f.isActive(),
                 f.getGraphJson(),
                 f.getCreatedAt(),
-                f.getUpdatedAt()
+                f.getUpdatedAt(),
+                f.getCompany().getId()
         );
     }
 

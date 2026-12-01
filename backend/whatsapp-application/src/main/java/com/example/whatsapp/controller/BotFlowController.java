@@ -1,5 +1,7 @@
+
 package com.example.whatsapp.controller;
 
+import com.example.whatsapp.dto.botdto.BotCompanyIdDto;
 import com.example.whatsapp.dto.botdto.BotFlowRequestDto;
 import com.example.whatsapp.dto.botdto.BotFlowResponseDto;
 import com.example.whatsapp.service.BotFlowService;
@@ -17,52 +19,60 @@ public class BotFlowController {
 
     private final BotFlowService service;
 
-    @GetMapping
+    // Get all flows by company ID
+    @PostMapping("/get-by-company")
     public ResponseEntity<List<BotFlowResponseDto>> list(
-            @RequestHeader("X-Company-Id") Long companyId
+            @Valid @RequestBody BotCompanyIdDto request
     ) {
-        return ResponseEntity.ok(service.list(companyId));
+        return ResponseEntity.ok(service.list(request));
     }
 
-    @GetMapping("/{id}")
+    // Get one flow by company ID and flow ID
+    @PostMapping("/get-by-id")
     public ResponseEntity<BotFlowResponseDto> get(
-            @RequestHeader("X-Company-Id") Long companyId,
-            @PathVariable Long id
+            @Valid @RequestBody BotCompanyIdDto request,
+            @RequestParam Long id
     ) {
-        return ResponseEntity.ok(service.get(companyId, id));
+        return ResponseEntity.ok(
+                service.get(request.getCompanyId(), id)
+        );
     }
 
+    // Create flow
     @PostMapping
     public ResponseEntity<BotFlowResponseDto> create(
-            @RequestHeader("X-Company-Id") Long companyId,
             @Valid @RequestBody BotFlowRequestDto req
     ) {
-        return ResponseEntity.ok(service.create(companyId, req));
+        return ResponseEntity.ok(service.create(req));
     }
 
+    // Update flow
     @PutMapping("/{id}")
     public ResponseEntity<BotFlowResponseDto> update(
-            @RequestHeader("X-Company-Id") Long companyId,
             @PathVariable Long id,
             @Valid @RequestBody BotFlowRequestDto req
     ) {
-        return ResponseEntity.ok(service.update(companyId, id, req));
+        return ResponseEntity.ok(service.update(id, req));
     }
+
+    // Activate / Deactivate
     @PutMapping("/{id}/active")
     public ResponseEntity<BotFlowResponseDto> setActive(
-            @RequestHeader("X-Company-Id") Long companyId,
+            @RequestBody @Valid BotCompanyIdDto request,
             @PathVariable Long id,
             @RequestParam boolean active
     ) {
-        return ResponseEntity.ok(service.setActive(companyId, id, active));
+        return ResponseEntity.ok(
+                service.setActive(request.getCompanyId(), id, active)
+        );
     }
 
-    @DeleteMapping("/{id}")
+    @PostMapping("/{id}/delete")
     public ResponseEntity<Void> delete(
-            @RequestHeader("X-Company-Id") Long companyId,
-            @PathVariable Long id
+            @PathVariable Long id,
+            @Valid @RequestBody BotCompanyIdDto request
     ) {
-        service.delete(companyId, id);
+        service.delete(request.getCompanyId(), id);
         return ResponseEntity.noContent().build();
     }
 }

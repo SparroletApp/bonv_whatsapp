@@ -1,4 +1,3 @@
-
 import api from "./apiservice";
 
 export interface BotFlowResponse {
@@ -10,6 +9,7 @@ export interface BotFlowResponse {
     graphJson: string;
     createdAt: string;
     updatedAt: string;
+    companyId: number;
 }
 
 export interface BotFlowRequest {
@@ -17,70 +17,64 @@ export interface BotFlowRequest {
     templateId: number;
     graphJson: string;
     active?: boolean;
+    companyId: number;
 }
 
-const getCompanyConfig = () => {
+const getCompanyId = (): number => {
     if (typeof window === "undefined") {
         throw new Error("Company ID is not available.");
     }
 
     const companyId = sessionStorage.getItem("companyId");
 
-    if (!companyId) {
-        throw new Error(
-            "Company ID not found in session storage. Please connect your company."
-        );
+    if (!companyId || !Number.isInteger(Number(companyId)) || Number(companyId) <= 0) {
+        throw new Error("Company ID not found in session storage. Please connect your company.");
     }
 
-    return {
-        headers: {
-            "X-Company-Id": companyId,
-        },
-    };
+    return Number(companyId);
 };
+
+const getCompanyBody = () => ({
+    companyId: getCompanyId(),
+});
 
 const botService = {
     list: () =>
-        api.get<BotFlowResponse[]>(
-            "/bot-flows",
-            getCompanyConfig()
+        api.post<BotFlowResponse[]>(
+            "/bot-flows/get-by-company",
+            getCompanyBody()
         ),
 
     get: (id: number) =>
-        api.get<BotFlowResponse>(
-            `/bot-flows/${id}`,
-            getCompanyConfig()
-        ),
-
-    create: (body: BotFlowRequest) =>
         api.post<BotFlowResponse>(
-            "/bot-flows",
-            body,
-            getCompanyConfig()
+            `/bot-flows/get-by-id?id=${id}`,
+            getCompanyBody()
         ),
 
-    update: (id: number, body: BotFlowRequest) =>
-        api.put<BotFlowResponse>(
-            `/bot-flows/${id}`,
-            body,
-            getCompanyConfig()
-        ),
+    // CREATE with companyId
+    create: (body: Omit<BotFlowRequest, "companyId">) =>
+        api.post<BotFlowResponse>("/bot-flows", {
+            ...body,
+            companyId: getCompanyId(),
+        }),
+
+    // UPDATE with companyId
+    update: (id: number, body: Omit<BotFlowRequest, "companyId">) =>
+        api.put<BotFlowResponse>(`/bot-flows/${id}`, {
+            ...body,
+            companyId: getCompanyId(),
+        }),
 
     setActive: (id: number, active: boolean) =>
         api.put<BotFlowResponse>(
-            `/bot-flows/${id}/active`,
-            null,
-            {
-                ...getCompanyConfig(),
-                params: { active },
-            }
+            `/bot-flows/${id}/active?active=${active}`,
+            getCompanyBody()
         ),
 
     remove: (id: number) =>
-        api.delete<void>(
-            `/bot-flows/${id}`,
-            undefined,
-            getCompanyConfig()
+        api.post<void>(
+            `/bot-flows/${id}/delete`,
+            getCompanyBody()
         ),
 };
 
