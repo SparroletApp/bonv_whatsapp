@@ -1,3 +1,4 @@
+
 import api from "./apiservice";
 
 function getCompanyId(): number {
@@ -8,6 +9,16 @@ function getCompanyId(): number {
     }
 
     return companyId;
+}
+
+function getUserId(): number {
+    const userId = Number(sessionStorage.getItem("userId"));
+
+    if (!userId || !Number.isInteger(userId) || userId <= 0) {
+        throw new Error("User ID not found. Please login again.");
+    }
+
+    return userId;
 }
 
 export interface StaffOption {
@@ -96,7 +107,7 @@ const inboxService = {
             `/inbox/conversations/${encodeURIComponent(phone)}/reply`,
             {
                 companyId: getCompanyId(),
-                message: message,
+                message,
             }
         ),
 
@@ -121,9 +132,7 @@ const inboxService = {
                 params: {
                     companyId: getCompanyId(),
                 },
-                transformRequest: [
-                    (data) => data,
-                ],
+                transformRequest: [(data) => data],
                 headers: {
                     "Content-Type": undefined,
                 },
@@ -149,34 +158,50 @@ const inboxService = {
         api.get<StaffOption[]>(
             "/inbox/staff",
             {
-                params: { companyId: getCompanyId() },
+                params: {
+                    companyId: getCompanyId(),
+                },
             }
         ),
 
+    // Claim conversation
     claim: (phone: string) =>
         api.post<void>(
             `/inbox/conversations/${encodeURIComponent(phone)}/claim`,
             {},
             {
-                params: { companyId: getCompanyId() },
+                params: {
+                    companyId: getCompanyId(),
+                    userId: getUserId(),
+                },
             }
         ),
 
+    // Assign conversation to staff
     assign: (phone: string, staffId: number) =>
         api.post<void>(
             `/inbox/conversations/${encodeURIComponent(phone)}/assign`,
-            { staffId },
             {
-                params: { companyId: getCompanyId() },
+                staffId,
+            },
+            {
+                params: {
+                    companyId: getCompanyId(),
+                    userId: getUserId(),
+                },
             }
         ),
 
+    // Release conversation assignment
     unassign: (phone: string) =>
         api.post<void>(
             `/inbox/conversations/${encodeURIComponent(phone)}/unassign`,
             {},
             {
-                params: { companyId: getCompanyId() },
+                params: {
+                    companyId: getCompanyId(),
+                    userId: getUserId(),
+                },
             }
         ),
 
@@ -184,7 +209,9 @@ const inboxService = {
         api.get<Blob>(
             `/inbox/media/${encodeURIComponent(mediaId)}`,
             {
-                params: { companyId: getCompanyId() },
+                params: {
+                    companyId: getCompanyId(),
+                },
                 responseType: "blob",
             }
         ),

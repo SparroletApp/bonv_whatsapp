@@ -34,15 +34,19 @@ public class InboxController {
         return service.conversations(companyId, currentUser.get());
     }
 
-    // Claim conversation
     @PostMapping("/conversations/{phone}/claim")
-    public ResponseEntity<Void> claim(
+    public ResponseEntity<?> claim(
             @PathVariable String phone,
             @RequestParam Long companyId,
-            @AuthenticationPrincipal UserEntity loggedInUser
+            @RequestParam Long userId
     ) {
-        assignments.claim(loggedInUser, companyId, phone);
-        return ResponseEntity.ok().build();
+        return ResponseEntity.ok(
+                assignments.claimByUserId(
+                        userId,
+                        companyId,
+                        phone
+                )
+        );
     }
 
     // Assign conversation
