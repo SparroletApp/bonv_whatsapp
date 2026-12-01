@@ -30,8 +30,28 @@ public class ConversationAssignmentService {
     private final CompanyRepository companyRepo;
 
     private void assertSameCompany(UserEntity u, Long companyId) {
-        if (u.getCompany() == null || !u.getCompany().getId().equals(companyId)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Not your company");
+
+        if (u == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Logged-in user not found. Please login again."
+            );
+        }
+
+        if (companyId == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "companyId is required"
+            );
+        }
+
+        if (u.getCompany() == null || u.getCompany().getId() == null
+                || !u.getCompany().getId().equals(companyId)) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Not your company"
+            );
         }
     }
 
@@ -131,6 +151,21 @@ public class ConversationAssignmentService {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Someone else just assigned this conversation");
         }
+    }
+
+    public ConversationAssignment claimByUserId(
+            Long userId,
+            Long companyId,
+            String phone
+    ) {
+
+        UserEntity actor = userRepo.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.UNAUTHORIZED,
+                        "User not found"
+                ));
+
+        return claim(actor, companyId, phone);
     }
 
     @Transactional(readOnly = true)
