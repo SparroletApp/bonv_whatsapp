@@ -329,6 +329,27 @@ export default function InboxPage() {
         }
     };
 
+    const findActiveContact = () => {
+        if (!active?.phone) return null;
+
+        const activePhoneKeys = getPhoneKeys(active.phone);
+
+        return allContacts.find((contact) => {
+            const contactPhoneKeys = getPhoneKeys(
+                contact.phone ??
+                contact.contactPhone ??
+                contact.mobile ??
+                contact.phoneNumber
+            );
+
+            return activePhoneKeys.some((key) =>
+                contactPhoneKeys.includes(key)
+            );
+        }) || null;
+    };
+
+    const activeContact = findActiveContact();
+
     const [loadingFilters, setLoadingFilters] = useState(false);
 
     const [text, setText] = useState("");
@@ -519,6 +540,196 @@ export default function InboxPage() {
         } catch (error) {
             console.error("Edit contact error:", error);
             setError(apiError(error));
+        }
+    };
+
+    const addActiveContact = async () => {
+        if (!active) return;
+
+        const companyId = Number(
+            sessionStorage.getItem("companyId")
+        );
+
+        if (!companyId || !Number.isInteger(companyId) || companyId <= 0) {
+            Swal.fire({
+                icon: "error",
+                title: "Company ID Not Found",
+                text: "Please login again.",
+                confirmButtonColor: "#064e45",
+            });
+            return;
+        }
+
+        if (categories.length === 0) {
+            Swal.fire({
+                icon: "warning",
+                title: "No Categories Found",
+                text: "Please create a category before adding this contact.",
+                confirmButtonColor: "#064e45",
+            });
+            return;
+        }
+
+        // Check again before creating to avoid duplicate contacts.
+        await loadCategoriesAndContacts();
+
+        const existingContact = findActiveContact();
+
+        if (existingContact) {
+            Swal.fire({
+                icon: "info",
+                title: "Contact Already Exists",
+                text: "This WhatsApp number is already saved in your contacts.",
+                confirmButtonColor: "#064e45",
+            });
+            return;
+        }
+
+        const categoryOptions = categories.map((category) => `
+        <label style="
+            display:flex;
+            align-items:center;
+            gap:10px;
+            padding:10px 12px;
+            margin-bottom:7px;
+            border:1px solid #e5e7eb;
+            border-radius:8px;
+            cursor:pointer;
+            text-align:left;
+        ">
+            <input
+                type="checkbox"
+                class="wa-add-contact-category"
+                value="${Number(category.id)}"
+                style="width:16px;height:16px;accent-color:#064e45;"
+            />
+            <span>${escapeHtml(category.categoryName || "")}</span>
+        </label>
+    `).join("");
+
+        const result = await Swal.fire({
+            title: "Add WhatsApp Contact",
+            html: `
+            <div style="text-align:left;margin-bottom:15px;">
+                <div style="margin-bottom:12px;">
+                    <label style="display:block;font-weight:600;margin-bottom:5px;">
+                        Contact Name
+                    </label>
+                    <input
+                        id="wa-contact-name"
+                        class="swal2-input"
+                        value="${escapeHtml(active.name || "")}"
+                        placeholder="Enter contact name"
+                        style="width:100%;margin:0;"
+                    />
+                </div>
+
+                <div style="margin-bottom:15px;">
+                    <label style="display:block;font-weight:600;margin-bottom:5px;">
+                        Phone Number
+                    </label>
+                    <input
+                        class="swal2-input"
+                        value="+${escapeHtml(normalizePhone(active.phone))}"
+                        readonly
+                        style="width:100%;margin:0;"
+                    />
+                </div>
+
+                <label style="display:block;font-weight:600;margin-bottom:9px;">
+                    Select Categories
+                </label>
+
+                <div style="
+                    max-height:220px;
+                    overflow-y:auto;
+                    padding:4px;
+                ">
+                    ${categoryOptions}
+                </div>
+            </div>
+        `,
+            showCancelButton: true,
+            confirmButtonText: "Save Contact",
+            cancelButtonText: "Cancel",
+            confirmButtonColor: "#064e45",
+            cancelButtonColor: "#6c757d",
+            reverseButtons: true,
+            focusConfirm: false,
+
+            preConfirm: () => {
+                const nameInput = document.getElementById(
+                    "wa-contact-name"
+                ) as HTMLInputElement | null;
+
+                const name = nameInput?.value.trim() || "";
+
+                const selectedCategories = Array.from(
+                    document.querySelectorAll<HTMLInputElement>(
+                        ".wa-add-contact-category:checked"
+                    )
+                ).map((input) => Number(input.value));
+
+                if (!name) {
+                    Swal.showValidationMessage(
+                        "Please enter the contact name."
+                    );
+                    return false;
+                }
+
+                if (selectedCategories.length === 0) {
+                    Swal.showValidationMessage(
+                        "Please select at least one category."
+                    );
+                    return false;
+                }
+
+                return {
+                    name,
+                    categoryIds: selectedCategories,
+                };
+            },
+        });
+
+        if (!result.isConfirmed || !result.value) return;
+
+        try {
+            Swal.fire({
+                title: "Saving Contact...",
+                allowOutsideClick: false,
+                allowEscapeKey: false,
+                didOpen: () => Swal.showLoading(),
+            });
+
+            await contactService.createContact({
+                name: result.value.name,
+                phone: normalizePhone(active.phone),
+                email: "",
+                categoryIds: result.value.categoryIds,
+                companyId,
+            });
+
+            await Promise.all([
+                loadCategoriesAndContacts(),
+                loadConvs(),
+            ]);
+
+            Swal.fire({
+                icon: "success",
+                title: "Contact Added!",
+                text: `${result.value.name} has been added successfully.`,
+                confirmButtonColor: "#064e45",
+            });
+
+        } catch (error) {
+            console.error("Add WhatsApp contact error:", error);
+
+            Swal.fire({
+                icon: "error",
+                title: "Unable to Add Contact",
+                text: apiError(error),
+                confirmButtonColor: "#064e45",
+            });
         }
     };
 
@@ -1898,13 +2109,25 @@ export default function InboxPage() {
                                         </select>
                                     )}
 
-                                    <button
-                                        type="button"
-                                        title="Edit contact"
-                                        onClick={openEditContact}
-                                    >
-                                        <i className="bi bi-pencil"></i>
-                                    </button>
+                                    {activeContact ? (
+                                        <button
+                                            type="button"
+                                            title="Edit contact"
+                                            onClick={openEditContact}
+                                        >
+                                            <i className="bi bi-pencil"></i>
+                                        </button>
+                                    ) : (
+                                        <button
+                                            type="button"
+                                            className="wa-add-contact-header-btn"
+                                            title="Add this number to contacts"
+                                            onClick={addActiveContact}
+                                        >
+                                            <i className="bi bi-person-plus-fill"></i>
+                                            <span>Add to Contact</span>
+                                        </button>
+                                    )}
 
                                 </div>
 
