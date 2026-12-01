@@ -58,10 +58,6 @@ public class InboxService {
         return LocalDateTime.now(clock);
     }
 
-    // ------------------------------------------------------------------
-    // Conversations list
-    // ------------------------------------------------------------------
-
     @Transactional(readOnly = true)
     public List<ConversationDto> conversations(Long companyId, UserEntity viewer) {
 
@@ -133,10 +129,6 @@ public class InboxService {
                 .toList();
     }
 
-    // ------------------------------------------------------------------
-    // Messages / mark read
-    // ------------------------------------------------------------------
-
     @Transactional(readOnly = true)
     public List<InboxMessageDto> messages(
             Long companyId,
@@ -164,10 +156,6 @@ public class InboxService {
 
         repo.markConversationRead(companyId, phone);
     }
-
-    // ------------------------------------------------------------------
-    // Helpers
-    // ------------------------------------------------------------------
 
     private WhatsappEntity requireOpenWindow(Long companyId, String phone) {
 
@@ -232,10 +220,6 @@ public class InboxService {
         return company;
     }
 
-    // ------------------------------------------------------------------
-    // Reply (text)
-    // ------------------------------------------------------------------
-
     @Transactional
     public InboxMessageDto reply(
             Long companyId,
@@ -282,10 +266,6 @@ public class InboxService {
 
         return toDto(repo.save(out));
     }
-
-    // ------------------------------------------------------------------
-    // Reply (media)
-    // ------------------------------------------------------------------
 
     @Transactional
     public InboxMessageDto replyMedia(
@@ -478,10 +458,6 @@ public class InboxService {
         return toDto(repo.save(out));
     }
 
-    // ------------------------------------------------------------------
-    // Media download
-    // ------------------------------------------------------------------
-
     @Transactional(readOnly = true)
     public WhatsappClient.MediaFile media(
             Long companyId,
@@ -496,11 +472,9 @@ public class InboxService {
                 .orElse(null);
 
         if (owner != null) {
-            // manager: always allowed, staff: only if they can view that chat
             assignments.assertCanView(viewer, companyId, owner.getRecipientPhone());
 
         } else if (Roles.isManager(viewer)) {
-            // unknown media id: managers still must belong to this company
             assignments.assertCanView(viewer, companyId, "");
 
         } else {

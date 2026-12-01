@@ -51,14 +51,12 @@ const botService = {
             getCompanyBody()
         ),
 
-    // CREATE with companyId
     create: (body: Omit<BotFlowRequest, "companyId">) =>
         api.post<BotFlowResponse>("/bot-flows", {
             ...body,
             companyId: getCompanyId(),
         }),
 
-    // UPDATE with companyId
     update: (id: number, body: Omit<BotFlowRequest, "companyId">) =>
         api.put<BotFlowResponse>(`/bot-flows/${id}`, {
             ...body,

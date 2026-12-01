@@ -175,8 +175,6 @@ function formatWa(s: string) {
         .replace(/~(\S(?:[^~\n]*\S)?)~/g, "<s>$1</s>");
 }
 
-// Reads the logged-in user from sessionStorage.
-// Adjust the keys if your login stores them under different names.
 function readCurrentUser() {
     const id = Number(
         sessionStorage.getItem("userId") ??
@@ -332,7 +330,7 @@ export default function InboxPage() {
         useState<Record<string, number[]>>({});
 
     const [activeFilter, setActiveFilter] = useState<
-        "ALL" | "UNREAD" | "CLOSED" | "MINE" | "UNASSIGNED"
+        "ALL" | "UNREAD" | "CLOSED" | "MYSELF" | "UNASSIGNED"
     >("ALL");
 
     const [selectedCategoryId, setSelectedCategoryId] =
@@ -345,6 +343,7 @@ export default function InboxPage() {
             categoryRowRef.current.scrollLeft += e.deltaY;
         }
     };
+
     const [loadingFilters, setLoadingFilters] = useState(false);
 
     const [text, setText] = useState("");
@@ -353,31 +352,22 @@ export default function InboxPage() {
     const [now, setNow] = useState(0);
     const [pendingImage, setPendingImage] = useState<File | null>(null);
     const [previewUrl, setPreviewUrl] = useState("");
-
     const [recording, setRecording] = useState(false);
     const [recSecs, setRecSecs] = useState(0);
-
     const [showEditContact, setShowEditContact] = useState(false);
     const [editingContactId, setEditingContactId] = useState<number | null>(null);
-
     const [showCreateCategory, setShowCreateCategory] = useState(false);
-
     const [showTemplateModal, setShowTemplateModal] = useState(false);
-
     const [approvedTemplates, setApprovedTemplates] =
         useState<TemplateResponse[]>([]);
-
     const [selectedTemplateId, setSelectedTemplateId] =
         useState<number | "">("");
-
     const [templateParameters, setTemplateParameters] =
         useState<string[]>([]);
-
     const [loadingTemplates, setLoadingTemplates] = useState(false);
     const [sendingTemplate, setSendingTemplate] = useState(false);
     const [templateError, setTemplateError] = useState("");
 
-    // ---- assignment state ----
     const [myId, setMyId] = useState(0);
     const [isManager, setIsManager] = useState(false);
     const [staffList, setStaffList] = useState<StaffOption[]>([]);
@@ -664,18 +654,11 @@ export default function InboxPage() {
 
     const remainingMs = remainingFor(activeConv, now);
     const windowOpen = remainingMs > 0;
-
-    // ---- assignment permissions ----
     const isAssigned = activeConv?.assignedToId != null;
     const assignedToMe = isAssigned && activeConv?.assignedToId === myId;
-
-    // manager: always; staff: only when the chat is assigned to them
     const canWrite = isManager || assignedToMe;
-    // text / media / voice also need the 24h window
     const canReply = windowOpen && canWrite;
-    // manager: always; staff: when unassigned or already theirs
     const canAssign = isManager || !isAssigned || assignedToMe;
-    // manager: any assigned chat; staff: only their own
     const canRelease = isAssigned && (isManager || assignedToMe);
 
     const runAssignment = async (
@@ -689,7 +672,6 @@ export default function InboxPage() {
             await action();
             await loadConvs();
 
-            // a staff member who hands the chat to someone else can no longer see it
             if (leaveChatAfter) {
                 activePhoneRef.current = null;
                 setActive(null);
@@ -1210,7 +1192,7 @@ export default function InboxPage() {
             return false;
         }
         if (
-            activeFilter === "MINE" &&
+            activeFilter === "MYSELF" &&
             conversation.assignedToId !== myId
         ) {
             return false;
@@ -1508,7 +1490,7 @@ export default function InboxPage() {
 
                                     {[
                                         { label: "All", value: "ALL", color: "#064e45" },
-                                        { label: "Mine", value: "MINE", color: "#1d7cf2" },
+                                        { label: "Myself", value: "Myself", color: "#1d7cf2" },
                                         { label: "Unassigned", value: "UNASSIGNED", color: "#8e44ad" },
                                         { label: "Unread", value: "UNREAD", color: "#e5a000" },
                                         { label: "Closed", value: "CLOSED", color: "#89949a" },
@@ -1833,8 +1815,6 @@ export default function InboxPage() {
 
                                 {msgs.map((m) => {
                                     const isTemplate = m.messageType === "TEMPLATE";
-
-                                    // Template header images AND bot image messages both use headerMediaUrl
                                     const hasHeaderImage =
                                         m.headerType?.toUpperCase() === "IMAGE" &&
                                         !!m.headerMediaUrl &&
