@@ -60,22 +60,18 @@ public class GarageStorageService {
             "application/ogg"
     );
 
-    // IMAGE UPLOAD
     public String uploadImage(MultipartFile file, String folder) {
         return uploadMedia(file, folder, IMAGE_TYPES, "Image");
     }
 
-    // VIDEO UPLOAD
     public String uploadVideo(MultipartFile file, String folder) {
         return uploadMedia(file, folder, VIDEO_TYPES, "Video");
     }
 
-    // AUDIO UPLOAD (WhatsApp voice messages supported)
     public String uploadAudio(MultipartFile file, String folder) {
         return uploadMedia(file, folder, AUDIO_TYPES, "Audio");
     }
 
-    // AUTOMATIC IMAGE / VIDEO / AUDIO UPLOAD
     public String uploadMedia(MultipartFile file, String folder) {
 
         if (file == null || file.isEmpty()) {
@@ -176,7 +172,6 @@ public class GarageStorageService {
         return contentType.toLowerCase(Locale.ROOT).trim();
     }
 
-    // PUBLIC URL
     public String getPublicUrl(String objectKey) {
 
         if (objectKey == null || objectKey.isBlank()) {
@@ -191,7 +186,6 @@ public class GarageStorageService {
                 + "/public/template-media/" + filename;
     }
 
-    // PUBLIC URL WITH CUSTOM MEDIA FOLDER
     public String getPublicUrl(String objectKey, String publicFolder) {
 
         if (objectKey == null || objectKey.isBlank()) {
@@ -213,7 +207,6 @@ public class GarageStorageService {
                 + "/public/" + publicFolder + "/" + filename;
     }
 
-    // DOWNLOAD OBJECT
     public byte[] getObjectBytes(String objectKey) {
 
         return s3Client.getObjectAsBytes(
@@ -224,7 +217,6 @@ public class GarageStorageService {
         ).asByteArray();
     }
 
-    // DELETE OBJECT
     public void deleteImage(String objectKey) {
 
         if (objectKey == null || objectKey.isBlank()) {
