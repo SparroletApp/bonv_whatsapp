@@ -22,8 +22,6 @@ public class TemplateMediaController {
 
     private final GarageStorageService storage;
 
-    // Returning a Resource lets Spring handle HTTP Range requests,
-    // which browsers need to play/seek video.
     @GetMapping("/public/template-media/{filename:.+}")
     public ResponseEntity<Resource> get(@PathVariable String filename) {
 

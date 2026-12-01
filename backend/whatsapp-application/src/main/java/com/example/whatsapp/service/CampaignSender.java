@@ -37,7 +37,6 @@ public class CampaignSender {
             return;
         }
 
-        // Load company credentials (token, phone number id, api version) from the company table
         Long companyId = campaign.getCompany() == null ? null : campaign.getCompany().getId();
         Company company = companyId == null
                 ? null
@@ -107,7 +106,7 @@ public class CampaignSender {
             messageRepo.save(m);
 
             try {
-                Thread.sleep(120);          // ~8 msgs/sec, gentle on Meta's rate limits
+                Thread.sleep(120);
             } catch (InterruptedException ie) {
                 Thread.currentThread().interrupt();
                 break;

@@ -14,6 +14,7 @@ import { apiError } from "../utils/apiError";
 import inboxService, {
     Conversation,
     InboxMessage,
+    StaffOption,
 } from "../apiservice/inboxservice";
 
 import templateService, {
@@ -174,6 +175,24 @@ function formatWa(s: string) {
         .replace(/~(\S(?:[^~\n]*\S)?)~/g, "<s>$1</s>");
 }
 
+// Reads the logged-in user from sessionStorage.
+// Adjust the keys if your login stores them under different names.
+function readCurrentUser() {
+    const id = Number(
+        sessionStorage.getItem("userId") ??
+        sessionStorage.getItem("user_id") ??
+        0
+    );
+
+    const role = (
+        sessionStorage.getItem("role") ??
+        sessionStorage.getItem("userRole") ??
+        ""
+    ).toUpperCase();
+
+    return { id: Number.isFinite(id) ? id : 0, isManager: role === "MANAGER" };
+}
+
 function MediaBubble({ m }: { m: InboxMessage }) {
     const [url, setUrl] = useState("");
     const [failed, setFailed] = useState(false);
@@ -313,7 +332,7 @@ export default function InboxPage() {
         useState<Record<string, number[]>>({});
 
     const [activeFilter, setActiveFilter] = useState<
-        "ALL" | "UNREAD" | "CLOSED"
+        "ALL" | "UNREAD" | "CLOSED" | "MINE" | "UNASSIGNED"
     >("ALL");
 
     const [selectedCategoryId, setSelectedCategoryId] =
@@ -357,6 +376,12 @@ export default function InboxPage() {
     const [loadingTemplates, setLoadingTemplates] = useState(false);
     const [sendingTemplate, setSendingTemplate] = useState(false);
     const [templateError, setTemplateError] = useState("");
+
+    // ---- assignment state ----
+    const [myId, setMyId] = useState(0);
+    const [isManager, setIsManager] = useState(false);
+    const [staffList, setStaffList] = useState<StaffOption[]>([]);
+    const [assigning, setAssigning] = useState(false);
 
     const fileInput = useRef<HTMLInputElement>(null);
     const recRef = useRef<MediaRecorder | null>(null);
@@ -552,9 +577,24 @@ export default function InboxPage() {
         }
     };
 
+    const loadStaff = async () => {
+        try {
+            const response = await inboxService.staff();
+            const data = unwrapResponse<StaffOption[]>(response);
+            setStaffList(Array.isArray(data) ? data : []);
+        } catch (e) {
+            console.error("Unable to load staff list:", e);
+        }
+    };
+
     useEffect(() => {
+        const user = readCurrentUser();
+        setMyId(user.id);
+        setIsManager(user.isManager);
+
         loadConvs();
         loadCategoriesAndContacts();
+        loadStaff();
 
         const interval = setInterval(() => {
             loadConvs();
@@ -625,6 +665,61 @@ export default function InboxPage() {
     const remainingMs = remainingFor(activeConv, now);
     const windowOpen = remainingMs > 0;
 
+    // ---- assignment permissions ----
+    const isAssigned = activeConv?.assignedToId != null;
+    const assignedToMe = isAssigned && activeConv?.assignedToId === myId;
+
+    // manager: always; staff: only when the chat is assigned to them
+    const canWrite = isManager || assignedToMe;
+    // text / media / voice also need the 24h window
+    const canReply = windowOpen && canWrite;
+    // manager: always; staff: when unassigned or already theirs
+    const canAssign = isManager || !isAssigned || assignedToMe;
+    // manager: any assigned chat; staff: only their own
+    const canRelease = isAssigned && (isManager || assignedToMe);
+
+    const runAssignment = async (
+        action: () => Promise<unknown>,
+        leaveChatAfter = false
+    ) => {
+        try {
+            setError("");
+            setAssigning(true);
+
+            await action();
+            await loadConvs();
+
+            // a staff member who hands the chat to someone else can no longer see it
+            if (leaveChatAfter) {
+                activePhoneRef.current = null;
+                setActive(null);
+                setMsgs([]);
+            }
+        } catch (e) {
+            setError(apiError(e));
+        } finally {
+            setAssigning(false);
+        }
+    };
+
+    const claimActive = () => {
+        if (!active) return;
+        runAssignment(() => inboxService.claim(active.phone));
+    };
+
+    const releaseActive = () => {
+        if (!active) return;
+        runAssignment(() => inboxService.unassign(active.phone));
+    };
+
+    const assignActive = (staffId: number) => {
+        if (!active) return;
+
+        runAssignment(
+            () => inboxService.assign(active.phone, staffId),
+            !isManager && staffId !== myId
+        );
+    };
 
 
     const open = async (c: Conversation) => {
@@ -692,6 +787,11 @@ export default function InboxPage() {
 
     const openTemplateModal = async () => {
         if (!active) return;
+
+        if (!canWrite) {
+            setError("Claim this conversation before sending a template.");
+            return;
+        }
 
         setTemplateError("");
         setError("");
@@ -880,7 +980,7 @@ export default function InboxPage() {
     };
 
     const send = async () => {
-        if (!active || !windowOpen) return;
+        if (!active || !canReply) return;
 
         setError("");
 
@@ -936,9 +1036,7 @@ export default function InboxPage() {
             return;
         }
 
-        const maxSize = file.type.startsWith("video/")
-            ? 16 * 1024 * 1024
-            : 16 * 1024 * 1024;
+        const maxSize = 16 * 1024 * 1024;
 
         if (file.size > maxSize) {
             setError("Attachment must be 16 MB or smaller.");
@@ -951,7 +1049,7 @@ export default function InboxPage() {
     };
 
     const startRecording = async () => {
-        if (!active || !windowOpen) return;
+        if (!active || !canReply) return;
         setError("");
         const phone = active.phone;
         try {
@@ -1111,6 +1209,18 @@ export default function InboxPage() {
         ) {
             return false;
         }
+        if (
+            activeFilter === "MINE" &&
+            conversation.assignedToId !== myId
+        ) {
+            return false;
+        }
+        if (
+            activeFilter === "UNASSIGNED" &&
+            conversation.assignedToId != null
+        ) {
+            return false;
+        }
         if (selectedCategoryId !== null) {
             const phoneKeys = getPhoneKeys(conversation.phone);
             const contactCategories = phoneKeys.flatMap(
@@ -1183,6 +1293,8 @@ export default function InboxPage() {
             lastDirection: "",
             lastMessage: "",
             windowExpiresAt: null,
+            assignedToId: null,
+            assignedToName: null,
         } as unknown as Conversation;
 
         activePhoneRef.current = phone;
@@ -1212,6 +1324,14 @@ export default function InboxPage() {
 
         await loadCategoriesAndContacts();
     };
+
+    const composerPlaceholder = !canWrite
+        ? "Claim this chat to reply"
+        : !windowOpen
+            ? "Window closed - template only"
+            : pendingImage
+                ? "Add a caption"
+                : "Type a message";
 
     return (
         <>
@@ -1340,7 +1460,11 @@ export default function InboxPage() {
 
                                     <div className="wa-profile-title">
                                         <strong>WhatsApp Inbox</strong>
-                                        <span>Business conversations</span>
+                                        <span>
+                                            {isManager
+                                                ? "Manager · all conversations"
+                                                : "Staff · unassigned + yours"}
+                                        </span>
                                     </div>
 
                                     <div className="wa-top-actions">
@@ -1384,6 +1508,8 @@ export default function InboxPage() {
 
                                     {[
                                         { label: "All", value: "ALL", color: "#064e45" },
+                                        { label: "Mine", value: "MINE", color: "#1d7cf2" },
+                                        { label: "Unassigned", value: "UNASSIGNED", color: "#8e44ad" },
                                         { label: "Unread", value: "UNREAD", color: "#e5a000" },
                                         { label: "Closed", value: "CLOSED", color: "#89949a" },
                                     ].map((filter) => (
@@ -1533,6 +1659,24 @@ export default function InboxPage() {
                                                     </span>
                                                 </div>
 
+                                                <div className="wa-conversation-assignee">
+                                                    <span
+                                                        className={`wa-assignee-tag ${c.assignedToId == null
+                                                            ? "wa-assignee-none"
+                                                            : c.assignedToId === myId
+                                                                ? "wa-assignee-me"
+                                                                : "wa-assignee-other"
+                                                            }`}
+                                                    >
+                                                        <i className="bi bi-person"></i>
+                                                        {c.assignedToId == null
+                                                            ? "Unassigned"
+                                                            : c.assignedToId === myId
+                                                                ? "Assigned to you"
+                                                                : c.assignedToName}
+                                                    </span>
+                                                </div>
+
                                             </div>
                                         </div>
                                     );
@@ -1606,11 +1750,66 @@ export default function InboxPage() {
                                             {windowOpen
                                                 ? `${formatRemaining(remainingMs)} left to reply`
                                                 : "reply window closed"}
+                                            {" · "}
+                                            {isAssigned
+                                                ? assignedToMe
+                                                    ? "Assigned to you"
+                                                    : `Assigned: ${activeConv?.assignedToName}`
+                                                : "Unassigned"}
                                         </span>
                                     </div>
                                 </div>
 
                                 <div className="wa-chat-header-actions">
+
+                                    {!isAssigned && (
+                                        <button
+                                            type="button"
+                                            title="Claim this chat"
+                                            disabled={assigning}
+                                            onClick={claimActive}
+                                        >
+                                            <i className="bi bi-person-plus"></i>
+                                        </button>
+                                    )}
+
+                                    {canRelease && (
+                                        <button
+                                            type="button"
+                                            title="Release (unassign) this chat"
+                                            disabled={assigning}
+                                            onClick={releaseActive}
+                                        >
+                                            <i className="bi bi-person-dash"></i>
+                                        </button>
+                                    )}
+
+                                    {canAssign && (
+                                        <select
+                                            className="wa-assign-select"
+                                            title="Assign to"
+                                            disabled={assigning}
+                                            value=""
+                                            onChange={(e) => {
+                                                if (e.target.value) {
+                                                    assignActive(Number(e.target.value));
+                                                }
+                                            }}
+                                        >
+                                            <option value="">
+                                                {isAssigned ? "Reassign to…" : "Assign to…"}
+                                            </option>
+
+                                            {staffList
+                                                .filter((s) => s.id !== activeConv?.assignedToId)
+                                                .map((s) => (
+                                                    <option key={s.id} value={s.id}>
+                                                        {s.name}
+                                                        {s.id === myId ? " (me)" : ""}
+                                                    </option>
+                                                ))}
+                                        </select>
+                                    )}
 
                                     <button
                                         type="button"
@@ -1745,18 +1944,29 @@ export default function InboxPage() {
                                 </div>
                             )}
 
-                            {windowOpen ? (
-                                <div className="wa-window-info">
-                                    <i className="bi bi-clock"></i>
-                                    Reply window open: {formatRemaining(remainingMs)} left
-                                </div>
-                            ) : (
+                            {!canWrite && (
                                 <div className="wa-window-closed">
-                                    <i className="bi bi-clock-history"></i>
-                                    24-hour window closed. You can reply only after
-                                    the customer messages you again, or send an
-                                    approved template.
+                                    <i className="bi bi-person-lock"></i>
+                                    {isAssigned
+                                        ? `This conversation is assigned to ${activeConv?.assignedToName}. Only they or a manager can reply.`
+                                        : "Claim this conversation to reply to the customer."}
                                 </div>
+                            )}
+
+                            {canWrite && (
+                                windowOpen ? (
+                                    <div className="wa-window-info">
+                                        <i className="bi bi-clock"></i>
+                                        Reply window open: {formatRemaining(remainingMs)} left
+                                    </div>
+                                ) : (
+                                    <div className="wa-window-closed">
+                                        <i className="bi bi-clock-history"></i>
+                                        24-hour window closed. You can reply only after
+                                        the customer messages you again, or send an
+                                        approved template.
+                                    </div>
+                                )
                             )}
 
 
@@ -1806,7 +2016,7 @@ export default function InboxPage() {
                                 <input
                                     ref={fileInput}
                                     type="file"
-                                    accept="image/*,video/mp4,video/webm,application/pdf,audio/*"
+                                    accept="image/jpeg,image/png,video/mp4,video/3gpp,audio/*,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/plain"
                                     hidden
                                     onChange={pickImage}
                                 />
@@ -1839,10 +2049,10 @@ export default function InboxPage() {
                                     <>
                                         <div className="wa-composer-actions">
 
-                                            {windowOpen && (
+                                            {canReply && (
                                                 <button
                                                     type="button"
-                                                    title="Attach image"
+                                                    title="Attach file"
                                                     className="wa-composer-icon"
                                                     onClick={() =>
                                                         fileInput.current?.click()
@@ -1855,7 +2065,12 @@ export default function InboxPage() {
                                             <button
                                                 type="button"
                                                 className="wa-template-bottom-button"
-                                                title="Send approved WhatsApp template"
+                                                title={
+                                                    canWrite
+                                                        ? "Send approved WhatsApp template"
+                                                        : "Claim this chat to send a template"
+                                                }
+                                                disabled={!canWrite}
                                                 onClick={openTemplateModal}
                                             >
                                                 <i className="bi bi-file-earmark-text"></i>
@@ -1868,7 +2083,7 @@ export default function InboxPage() {
                                         <div className="wa-input-wrapper">
                                             <input
                                                 value={text}
-                                                disabled={!windowOpen}
+                                                disabled={!canReply}
                                                 onChange={(e) =>
                                                     setText(e.target.value)
                                                 }
@@ -1881,13 +2096,7 @@ export default function InboxPage() {
                                                         send();
                                                     }
                                                 }}
-                                                placeholder={
-                                                    windowOpen
-                                                        ? pendingImage
-                                                            ? "Add a caption"
-                                                            : "Type a message"
-                                                        : "Window closed - template only"
-                                                }
+                                                placeholder={composerPlaceholder}
                                             />
                                         </div>
 
@@ -1895,7 +2104,7 @@ export default function InboxPage() {
                                             <button
                                                 className="wa-send-button"
                                                 onClick={send}
-                                                disabled={!windowOpen}
+                                                disabled={!canReply}
                                                 title="Send message"
                                             >
                                                 <i className="bi bi-send-fill"></i>
@@ -1904,7 +2113,7 @@ export default function InboxPage() {
                                             <button
                                                 className="wa-send-button"
                                                 onClick={startRecording}
-                                                disabled={!windowOpen}
+                                                disabled={!canReply}
                                                 title="Record voice message"
                                             >
                                                 <i className="bi bi-mic-fill"></i>

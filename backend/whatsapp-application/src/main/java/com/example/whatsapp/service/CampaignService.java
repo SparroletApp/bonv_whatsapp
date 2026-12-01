@@ -183,7 +183,6 @@ public class CampaignService {
         return toResponse(campaign);
     }
 
-    // Fails fast at create time if the company has no WhatsApp credentials
     private void validateCompanyWhatsapp(Company company) {
 
         if (company.getWhatsappAccessToken() == null

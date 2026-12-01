@@ -34,8 +34,6 @@ public class BotMediaController {
             Pattern.CASE_INSENSITIVE
     );
 
-    // ================= IMAGE UPLOAD =================
-
     @PostMapping(
             value = "/api/bot-media/upload",
             consumes = MediaType.MULTIPART_FORM_DATA_VALUE
@@ -105,7 +103,6 @@ public class BotMediaController {
         }
     }
 
-    // ================= VIDEO UPLOAD =================
 
     @PostMapping(
             value = "/api/bot-media/upload-video",
@@ -174,8 +171,6 @@ public class BotMediaController {
             );
         }
     }
-
-    // ================= PUBLIC MEDIA =================
 
     @GetMapping("/public/bot-media/{filename:.+}")
     public ResponseEntity<byte[]> getMedia(

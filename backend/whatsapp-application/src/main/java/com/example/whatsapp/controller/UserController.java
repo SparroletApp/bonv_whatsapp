@@ -87,7 +87,6 @@ public class UserController {
         );
     }
 
-    // VERIFY FORGOT PASSWORD OTP
     @PostMapping("/verify-otp")
     public ResponseEntity<String> verifyOtp(
             @Valid @RequestBody VerifyOtpDto request) {
@@ -99,7 +98,6 @@ public class UserController {
         );
     }
 
-    // RESET PASSWORD
     @PostMapping("/reset-password")
     public ResponseEntity<String> resetPassword(
             @Valid @RequestBody ResetPasswordDto request) {

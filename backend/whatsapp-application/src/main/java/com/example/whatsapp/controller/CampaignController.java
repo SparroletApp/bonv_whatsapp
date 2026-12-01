@@ -52,7 +52,6 @@ public class CampaignController {
     public ResponseEntity<CampaignResponse> create(@Valid @RequestBody CampaignCreateRequest req) {
         CampaignResponse created = service.create(req);   // committed when this returns
 
-        // Scheduled campaigns are started later by CampaignScheduler
         if (!"SCHEDULED".equals(created.status())) {
             startSending(created.id());
         }

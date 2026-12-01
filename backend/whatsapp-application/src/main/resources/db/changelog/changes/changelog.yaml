@@ -285,6 +285,22 @@ databaseChangeLog:
             path: sql/alter_whatsapp_messages_add_header_details.sql
             relativeToChangelogFile: true
 
+  - changeSet:
+      id: create_conversation_assignment
+      author: amrutha
+      changes:
+        - sqlFile:
+            path: sql/create_conversation_assignment.sql
+            relativeToChangelogFile: true
+
+  - changeSet:
+      id: create_roles_table
+      author: amrutha
+      changes:
+        - sqlFile:
+            path: sql/create_roles_table.sql
+            relativeToChangelogFile: true
+
 
 
 

@@ -170,11 +170,6 @@ public class WhatsappClient {
         return value.trim();
     }
 
-    /**
-     * Normalizes a MIME type for Meta uploads.
-     * Strips parameters, lower-cases, and for Ogg audio declares the Opus
-     * codec, because WhatsApp only accepts Ogg encoded with Opus.
-     */
     private String normalizeMime(String mimeType) {
 
         String base = mimeType.split(";")[0].trim().toLowerCase();
@@ -243,14 +238,6 @@ public class WhatsappClient {
         ));
     }
 
-    // =========================================================
-    // SEND TEMPLATE
-    // =========================================================
-
-    /**
-     * Existing signature kept for backward compatibility.
-     * Sends the template without quick-reply button payloads.
-     */
     public String sendTemplate(
             Company company,
             String to,
@@ -273,14 +260,6 @@ public class WhatsappClient {
         );
     }
 
-    /**
-     * Sends a template with optional quick-reply payloads.
-     *
-     * quickReplyPayloads: index = button position in the template.
-     * A null or blank entry skips that button (URL / PHONE_NUMBER buttons).
-     * When the user taps a quick-reply button, Meta returns this payload
-     * in the webhook (messages[].button.payload).
-     */
     public String sendTemplate(
             Company company,
             String to,
@@ -309,7 +288,6 @@ public class WhatsappClient {
         ));
     }
 
-    // Legacy single-company method.
     public String sendTemplate(
             String to,
             String name,
@@ -413,7 +391,6 @@ public class WhatsappClient {
             }
         }
 
-        // Quick-reply button payloads (used by the auto-reply bot)
         if (quickReplyPayloads != null) {
 
             for (int i = 0; i < quickReplyPayloads.size(); i++) {
@@ -494,7 +471,6 @@ public class WhatsappClient {
         return all;
     }
 
-    // Legacy single-company method.
     public ArrayNode listTemplates() {
 
         ArrayNode all = mapper.createArrayNode();
@@ -740,10 +716,6 @@ public class WhatsappClient {
     }
 
 
-    // =========================================================
-    // UPLOAD MEDIA
-    // =========================================================
-
     public String uploadMedia(
             Company company,
             byte[] data,
@@ -766,7 +738,6 @@ public class WhatsappClient {
                     "whatsapp"
             );
 
-            // audio/ogg becomes "audio/ogg; codecs=opus"
             String cleanMime = normalizeMime(mimeType);
 
             writeFormField(
@@ -847,7 +818,6 @@ public class WhatsappClient {
     }
 
 
-    // Legacy single-company method.
     public String uploadMedia(
             byte[] data,
             String mimeType,
@@ -990,9 +960,6 @@ public class WhatsappClient {
         ).getBytes(StandardCharsets.UTF_8));
     }
 
-    // =========================================================
-    // TEMPLATE SAMPLE UPLOAD
-    // =========================================================
 
     public String uploadTemplateSample(
             Company company,
@@ -1098,7 +1065,6 @@ public class WhatsappClient {
         }
     }
 
-    // Legacy single-company method.
     public String uploadTemplateSample(
             byte[] data,
             String mimeType,
@@ -1205,10 +1171,6 @@ public class WhatsappClient {
         }
     }
 
-    // =========================================================
-    // SEND MEDIA MESSAGES
-    // =========================================================
-
     public String sendImage(
             Company company,
             String to,
@@ -1270,8 +1232,6 @@ public class WhatsappClient {
         }
 
         ObjectNode payload = baseMessage(to, "audio");
-
-        // Audio messages take only the media id (no caption).
         payload.putObject("audio")
                 .put("id", mediaId);
 
@@ -1342,11 +1302,6 @@ public class WhatsappClient {
                 token(company)
         ));
     }
-
-
-    // =========================================================
-    // DOWNLOAD MEDIA
-    // =========================================================
 
     public MediaFile downloadMedia(
             Company company,
