@@ -480,7 +480,7 @@ public class BotEngine {
 
         return null;
     }
-    
+
 
     private String resolveTemplateStart(
             Graph graph,
