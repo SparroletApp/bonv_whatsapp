@@ -58,54 +58,116 @@ public class InboxService {
         return LocalDateTime.now(clock);
     }
 
+
     @Transactional(readOnly = true)
-    public List<ConversationDto> conversations(Long companyId, UserEntity viewer) {
+    public List<ConversationDto> conversations(
+            Long companyId,
+            UserEntity viewer
+    ) {
 
-        getWhatsappCompany(companyId);
-
-        if (viewer.getCompany() == null
-                || !viewer.getCompany().getId().equals(companyId)) {
+        // 1. Validate authenticated user
+        if (viewer == null || viewer.getId() == null) {
             throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN, "You do not belong to this company.");
+                    HttpStatus.UNAUTHORIZED,
+                    "Authenticated user not found. Please login again."
+            );
         }
 
+        // 2. Validate company and WhatsApp configuration
+        Company company = getWhatsappCompany(companyId);
+
+        // 3. Validate user belongs to the requested company
+        if (viewer.getCompany() == null
+                || viewer.getCompany().getId() == null
+                || !viewer.getCompany().getId().equals(company.getId())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "You do not belong to this company."
+            );
+        }
+
+        // 4. Identify manager
         boolean manager = Roles.isManager(viewer);
 
+        // 5. Get conversation assignments
         Map<String, ConversationAssignment> assigned =
                 assignments.mapForCompany(companyId);
 
+        // 6. Get unread message counts
         Map<String, Long> unread = new HashMap<>();
+
         for (Object[] r : repo.unreadCounts(companyId)) {
-            unread.put((String) r[0], ((Number) r[1]).longValue());
+
+            unread.put(
+                    (String) r[0],
+                    ((Number) r[1]).longValue()
+            );
         }
 
+        // 7. Get latest inbound message times
         Map<String, LocalDateTime> lastInbound = new HashMap<>();
+
         for (Object[] r : repo.lastInboundTimes(companyId)) {
-            lastInbound.put((String) r[0], (LocalDateTime) r[1]);
+
+            lastInbound.put(
+                    (String) r[0],
+                    (LocalDateTime) r[1]
+            );
         }
 
+        // 8. Get latest conversation per phone number
         return repo.findLatestPerPhone(companyId)
                 .stream()
+
+                // 9. Apply MANAGER / STAFF visibility
                 .filter(m -> {
+
                     if (manager) {
+                        // MANAGER can see every company conversation
                         return true;
                     }
-                    ConversationAssignment a = assigned.get(m.getRecipientPhone());
-                    // staff see: unassigned OR assigned to themselves
-                    return a == null
-                            || a.getAssignedTo().getId().equals(viewer.getId());
+
+                    ConversationAssignment assignment =
+                            assigned.get(m.getRecipientPhone());
+
+                    // STAFF can see:
+                    // 1. Unassigned conversations
+                    // 2. Conversations assigned to themselves
+                    return assignment == null
+                            || (assignment.getAssignedTo() != null
+                            && assignment.getAssignedTo().getId() != null
+                            && assignment.getAssignedTo().getId()
+                            .equals(viewer.getId()));
                 })
+
+                // 10. Convert to ConversationDto
                 .map(m -> {
 
                     String phone = m.getRecipientPhone();
 
-                    LocalDateTime inboundTime = lastInbound.get(phone);
+                    LocalDateTime inboundTime =
+                            lastInbound.get(phone);
 
-                    LocalDateTime expiresAt = inboundTime == null
-                            ? null
-                            : inboundTime.plusHours(WINDOW_HOURS);
+                    LocalDateTime expiresAt =
+                            inboundTime == null
+                                    ? null
+                                    : inboundTime.plusHours(WINDOW_HOURS);
 
-                    ConversationAssignment a = assigned.get(phone);
+                    ConversationAssignment assignment =
+                            assigned.get(phone);
+
+                    Long assignedToId =
+                            assignment != null
+                                    && assignment.getAssignedTo() != null
+                                    ? assignment.getAssignedTo().getId()
+                                    : null;
+
+                    String assignedToName =
+                            assignment != null
+                                    && assignment.getAssignedTo() != null
+                                    ? assignment.getAssignedTo().getName()
+                                    : null;
 
                     return new ConversationDto(
                             phone,
@@ -116,18 +178,24 @@ public class InboxService {
                             unread.getOrDefault(phone, 0L),
                             inboundTime,
                             expiresAt,
-                            a == null ? null : a.getAssignedTo().getId(),
-                            a == null ? null : a.getAssignedTo().getName()
+                            assignedToId,
+                            assignedToName
                     );
                 })
+
+                // 11. Sort latest conversations first
                 .sorted(
                         Comparator.comparing(
                                 ConversationDto::lastMessageAt,
-                                Comparator.nullsLast(Comparator.naturalOrder())
+                                Comparator.nullsLast(
+                                        Comparator.naturalOrder()
+                                )
                         ).reversed()
                 )
+
                 .toList();
     }
+
 
     @Transactional(readOnly = true)
     public List<InboxMessageDto> messages(

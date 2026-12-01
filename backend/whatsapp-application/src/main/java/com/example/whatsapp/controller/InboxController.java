@@ -6,14 +6,17 @@ import com.example.whatsapp.entity.UserEntity;
 import com.example.whatsapp.security.CurrentUser;
 import com.example.whatsapp.service.ConversationAssignmentService;
 import com.example.whatsapp.service.InboxService;
+
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -26,39 +29,60 @@ public class InboxController {
     private final ConversationAssignmentService assignments;
     private final CurrentUser currentUser;
 
+    // Get authenticated user
+    private UserEntity authenticatedUser() {
+
+        UserEntity user = currentUser.get();
+
+        if (user == null || user.getId() == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Authenticated user not found. Please login again."
+            );
+        }
+
+        return user;
+    }
+
     // Conversations
     @GetMapping("/conversations")
     public List<ConversationDto> conversations(
             @RequestParam Long companyId
     ) {
-        return service.conversations(companyId, currentUser.get());
+        UserEntity user = authenticatedUser();
+
+        return service.conversations(companyId, user);
     }
 
+    // Claim conversation for logged-in user
     @PostMapping("/conversations/{phone}/claim")
     public ResponseEntity<?> claim(
             @PathVariable String phone,
-            @RequestParam Long companyId,
-            @RequestParam Long userId
+            @RequestParam Long companyId
     ) {
+        UserEntity user = authenticatedUser();
+
         return ResponseEntity.ok(
                 assignments.claimByUserId(
-                        userId,
+                        user.getId(),
                         companyId,
                         phone
                 )
         );
     }
 
-    // Assign conversation
+    // Assign conversation to staff
     @PostMapping("/conversations/{phone}/assign")
     public ResponseEntity<Void> assign(
             @PathVariable String phone,
             @RequestParam Long companyId,
-            @RequestBody AssignRequestDto body,
-            @AuthenticationPrincipal UserEntity loggedInUser
+            @Valid @RequestBody AssignRequestDto body
     ) {
+
+        UserEntity user = authenticatedUser();
+
         assignments.assign(
-                loggedInUser,
+                user,
                 companyId,
                 phone,
                 body.staffId()
@@ -71,20 +95,32 @@ public class InboxController {
     @PostMapping("/conversations/{phone}/unassign")
     public ResponseEntity<Void> unassign(
             @PathVariable String phone,
-            @RequestParam Long companyId,
-            @AuthenticationPrincipal UserEntity loggedInUser
+            @RequestParam Long companyId
     ) {
-        assignments.unassign(loggedInUser, companyId, phone);
+
+        UserEntity user = authenticatedUser();
+
+        assignments.unassign(
+                user,
+                companyId,
+                phone
+        );
+
         return ResponseEntity.noContent().build();
     }
 
     // Staff options
     @GetMapping("/staff")
     public List<StaffOptionDto> staff(
-            @RequestParam Long companyId,
-            @AuthenticationPrincipal UserEntity loggedInUser
+            @RequestParam Long companyId
     ) {
-        return assignments.staffOptions(loggedInUser, companyId);
+
+        UserEntity user = authenticatedUser();
+
+        return assignments.staffOptions(
+                user,
+                companyId
+        );
     }
 
     // Messages
@@ -93,16 +129,31 @@ public class InboxController {
             @RequestParam Long companyId,
             @PathVariable String phone
     ) {
-        return service.messages(companyId, phone, currentUser.get());
+
+        UserEntity user = authenticatedUser();
+
+        return service.messages(
+                companyId,
+                phone,
+                user
+        );
     }
 
-    // Mark read
+    // Mark conversation as read
     @PostMapping("/conversations/{phone}/read")
     public ResponseEntity<Void> markRead(
             @RequestParam Long companyId,
             @PathVariable String phone
     ) {
-        service.markRead(companyId, phone, currentUser.get());
+
+        UserEntity user = authenticatedUser();
+
+        service.markRead(
+                companyId,
+                phone,
+                user
+        );
+
         return ResponseEntity.noContent().build();
     }
 
@@ -112,11 +163,14 @@ public class InboxController {
             @PathVariable String phone,
             @Valid @RequestBody ReplyRequest req
     ) {
+
+        UserEntity user = authenticatedUser();
+
         return service.reply(
                 req.companyId(),
                 phone,
                 req.message(),
-                currentUser.get()
+                user
         );
     }
 
@@ -131,12 +185,15 @@ public class InboxController {
             @RequestParam("file") MultipartFile file,
             @RequestParam(value = "caption", required = false) String caption
     ) {
+
+        UserEntity user = authenticatedUser();
+
         return service.replyMedia(
                 companyId,
                 phone,
                 file,
                 caption,
-                currentUser.get()
+                user
         );
     }
 
@@ -146,12 +203,21 @@ public class InboxController {
             @RequestParam Long companyId,
             @PathVariable String mediaId
     ) {
-        var file = service.media(companyId, mediaId, currentUser.get());
+
+        UserEntity user = authenticatedUser();
+
+        var file = service.media(
+                companyId,
+                mediaId,
+                user
+        );
 
         MediaType mediaType;
 
         try {
-            mediaType = MediaType.parseMediaType(file.mimeType());
+            mediaType = MediaType.parseMediaType(
+                    file.mimeType()
+            );
         } catch (Exception e) {
             mediaType = MediaType.APPLICATION_OCTET_STREAM;
         }
@@ -165,18 +231,21 @@ public class InboxController {
                 .body(file.data());
     }
 
-    // Send template
+    // Send approved template
     @PostMapping("/conversations/{phone}/send-template")
     public ResponseEntity<InboxMessageDto> sendTemplate(
             @PathVariable String phone,
             @Valid @RequestBody InboxTemplateRequestDto request
     ) {
+
+        UserEntity user = authenticatedUser();
+
         return ResponseEntity.ok(
                 service.sendTemplate(
                         request.getCompanyId(),
                         phone,
                         request,
-                        currentUser.get()
+                        user
                 )
         );
     }
