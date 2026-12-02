@@ -1,4 +1,3 @@
-
 "use client";
 
 import "./dashboard.css";
@@ -26,6 +25,8 @@ import inboxService, {
 import categoryInsightService, {
     CategorySummary,
 } from "@/app/apiservice/categoryinsightservice";
+
+import embeddedSignupService from "@/app/apiservice/embeddedsignupservice";
 
 import Swal from "sweetalert2";
 
@@ -83,14 +84,20 @@ interface WhatsAppSignupInfo {
 
 function Dashboard() {
     const nav = useRouter();
+
+    // Dashboard data
     const [campaigns, setCampaigns] = useState<CampaignResponse[]>([]);
     const [templates, setTemplates] = useState<TemplateResponse[]>([]);
     const [conversations, setConversations] = useState<Conversation[]>([]);
     const [categories, setCategories] = useState<CategorySummary[]>([]);
+
+    // Dashboard states
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [error, setError] = useState("");
     const [days, setDays] = useState(30);
+
+    // WhatsApp states
     const [showWhatsAppModal, setShowWhatsAppModal] = useState(false);
     const [metaSdkReady, setMetaSdkReady] = useState(false);
     const [connectingWhatsApp, setConnectingWhatsApp] = useState(false);
@@ -104,9 +111,87 @@ function Dashboard() {
 
     const [currentTime, setCurrentTime] = useState<number | null>(null);
 
+    // --------------------------------------------------
+    // CURRENT TIME
+    // --------------------------------------------------
+
     useEffect(() => {
         setCurrentTime(Date.now());
     }, []);
+
+    // --------------------------------------------------
+    // LOAD DASHBOARD DATA
+    // (declared before the effects that use it)
+    // --------------------------------------------------
+
+    const load = useCallback(async () => {
+        setRefreshing(true);
+
+        try {
+            const companyId = Number(
+                sessionStorage.getItem("companyId")
+            );
+
+            if (!companyId || Number.isNaN(companyId)) {
+                setError("Company ID not found. Please login again.");
+                setLoading(false);
+                setRefreshing(false);
+                return;
+            }
+
+            const [c, t, i, k] = await Promise.allSettled([
+                campaignService.getByCompanyId(companyId),
+                templateService.list(),
+                inboxService.conversations(),
+                categoryInsightService.list(),
+            ]);
+
+            if (c.status === "fulfilled") {
+                setCampaigns(c.value);
+            } else {
+                console.error("Campaign loading error:", c.reason);
+                setCampaigns([]);
+            }
+
+            if (t.status === "fulfilled") {
+                setTemplates(t.value);
+            } else {
+                console.error("Template loading error:", t.reason);
+            }
+
+            if (i.status === "fulfilled") {
+                setConversations(i.value);
+            } else {
+                console.error("Inbox loading error:", i.reason);
+            }
+
+            if (k.status === "fulfilled") {
+                setCategories(k.value);
+            } else {
+                console.error("Category loading error:", k.reason);
+            }
+
+            const failed = [c, t, i, k].filter(
+                (r) => r.status === "rejected"
+            ).length;
+
+            setError(
+                failed
+                    ? `${failed} of 4 data sources could not be loaded.`
+                    : ""
+            );
+        } catch (err) {
+            console.error("Dashboard loading error:", err);
+            setError("Unable to load dashboard data.");
+        } finally {
+            setLoading(false);
+            setRefreshing(false);
+        }
+    }, []);
+
+    // --------------------------------------------------
+    // FACEBOOK SDK INITIALIZATION
+    // --------------------------------------------------
 
     useEffect(() => {
         const appId = process.env.NEXT_PUBLIC_META_APP_ID;
@@ -115,9 +200,7 @@ function Dashboard() {
             process.env.NEXT_PUBLIC_META_GRAPH_VERSION || "v24.0";
 
         if (!appId) {
-            console.error(
-                "NEXT_PUBLIC_META_APP_ID is missing."
-            );
+            console.error("NEXT_PUBLIC_META_APP_ID is missing.");
             return;
         }
 
@@ -146,16 +229,13 @@ function Dashboard() {
 
         window.fbAsyncInit = initializeFacebookSdk;
 
-        const existingScript =
-            document.getElementById("facebook-jssdk");
+        const existingScript = document.getElementById("facebook-jssdk");
 
         if (!existingScript) {
             const script = document.createElement("script");
 
             script.id = "facebook-jssdk";
-            script.src =
-                "https://connect.facebook.net/en_US/sdk.js";
-
+            script.src = "https://connect.facebook.net/en_US/sdk.js";
             script.async = true;
             script.defer = true;
             script.crossOrigin = "anonymous";
@@ -174,6 +254,9 @@ function Dashboard() {
         }
     }, []);
 
+    // --------------------------------------------------
+    // META EMBEDDED SIGNUP MESSAGE LISTENER
+    // --------------------------------------------------
 
     useEffect(() => {
         const handleMetaMessage = (event: MessageEvent) => {
@@ -185,6 +268,7 @@ function Dashboard() {
                 return;
             }
 
+            // Accept only Facebook-origin messages.
             if (
                 hostname !== "facebook.com" &&
                 !hostname.endsWith(".facebook.com")
@@ -194,6 +278,7 @@ function Dashboard() {
 
             let messageData: any = event.data;
 
+            // Some SDK messages arrive as JSON strings.
             if (typeof messageData === "string") {
                 try {
                     messageData = JSON.parse(messageData);
@@ -202,26 +287,21 @@ function Dashboard() {
                 }
             }
 
-            if (
-                !messageData ||
-                messageData.type !== "WA_EMBEDDED_SIGNUP"
-            ) {
+            if (!messageData || messageData.type !== "WA_EMBEDDED_SIGNUP") {
                 return;
             }
 
-            console.log(
-                "Meta Embedded Signup event:",
-                messageData
-            );
+            console.log("Meta Embedded Signup event:", messageData);
 
             const eventType = messageData.event;
 
+            // Meta sends FINISH for new numbers and
+            // FINISH_ONLY_WABA / FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING
+            // for other flows. Standard signup uses FINISH.
             if (eventType === "FINISH") {
                 const eventDetails = messageData.data || {};
 
-                const wabaId =
-                    eventDetails.waba_id ||
-                    eventDetails.wabaId;
+                const wabaId = eventDetails.waba_id || eventDetails.wabaId;
 
                 const phoneNumberId =
                     eventDetails.phone_number_id ||
@@ -244,25 +324,17 @@ function Dashboard() {
                     return;
                 }
 
-                console.log(
-                    "WhatsApp signup details received:",
-                    {
-                        wabaId,
-                        phoneNumberId,
-                    }
-                );
+                console.log("WhatsApp signup details received:", {
+                    wabaId,
+                    phoneNumberId,
+                });
 
                 setSignupInfo({
                     wabaId: String(wabaId),
                     phoneNumberId: String(phoneNumberId),
                 });
-            }
-
-            else if (eventType === "CANCEL") {
-                console.warn(
-                    "WhatsApp signup cancelled:",
-                    messageData
-                );
+            } else if (eventType === "CANCEL") {
+                console.warn("WhatsApp signup cancelled:", messageData);
 
                 signupStartedRef.current = false;
                 signupRequestStartedRef.current = false;
@@ -275,13 +347,8 @@ function Dashboard() {
                     "You cancelled WhatsApp signup.",
                     "info"
                 );
-            }
-
-            else if (eventType === "ERROR") {
-                console.error(
-                    "Meta Embedded Signup error:",
-                    messageData
-                );
+            } else if (eventType === "ERROR") {
+                console.error("Meta Embedded Signup error:", messageData);
 
                 signupStartedRef.current = false;
                 signupRequestStartedRef.current = false;
@@ -299,22 +366,19 @@ function Dashboard() {
             }
         };
 
-        window.addEventListener(
-            "message",
-            handleMetaMessage
-        );
+        window.addEventListener("message", handleMetaMessage);
 
         return () => {
-            window.removeEventListener(
-                "message",
-                handleMetaMessage
-            );
+            window.removeEventListener("message", handleMetaMessage);
         };
     }, []);
 
+    // --------------------------------------------------
+    // LAUNCH WHATSAPP EMBEDDED SIGNUP
+    // --------------------------------------------------
+
     const launchWhatsAppSignup = () => {
-        const configId =
-            process.env.NEXT_PUBLIC_META_CONFIG_ID;
+        const configId = process.env.NEXT_PUBLIC_META_CONFIG_ID;
 
         if (!window.FB || !metaSdkReady) {
             Swal.fire(
@@ -335,6 +399,8 @@ function Dashboard() {
 
             return;
         }
+
+        // Reset previous signup information.
         setSignupCode("");
         setSignupInfo(null);
 
@@ -345,23 +411,21 @@ function Dashboard() {
 
         window.FB.login(
             (response: any) => {
-                console.log(
-                    "Facebook login callback received."
-                );
+                console.log("Facebook login callback received.");
 
-                const code =
-                    response?.authResponse?.code;
+                const code = response?.authResponse?.code;
 
                 if (code) {
-                    console.log(
-                        "Meta authorization code received."
-                    );
-
+                    console.log("Meta authorization code received.");
                     setSignupCode(code);
                 } else {
-                    console.warn(
-                        "Meta authorization code was not returned."
-                    );
+                    console.warn("Meta authorization code was not returned.");
+
+                    // If the CANCEL / ERROR message already reset the flow,
+                    // don't show a second popup.
+                    if (!signupStartedRef.current) {
+                        return;
+                    }
 
                     signupStartedRef.current = false;
 
@@ -374,24 +438,19 @@ function Dashboard() {
             },
             {
                 config_id: configId,
-
                 response_type: "code",
-
                 override_default_response_type: true,
-
-                auth_type: "rerequest",
-
                 extras: {
-                    featureType:
-                        "whatsapp_business_app_onboarding",
-
+                    setup: {},
                     sessionInfoVersion: "3",
-
-                    feature: "app_only_install",
                 },
             }
         );
     };
+
+    // --------------------------------------------------
+    // CONNECT WHATSAPP TO BACKEND
+    // --------------------------------------------------
 
     useEffect(() => {
         if (
@@ -404,12 +463,7 @@ function Dashboard() {
         }
 
         const connectWhatsApp = async () => {
-            const companyId = Number(
-                sessionStorage.getItem("companyId")
-            );
-
-            const accessToken =
-                sessionStorage.getItem("access_token");
+            const companyId = Number(sessionStorage.getItem("companyId"));
 
             if (!companyId || Number.isNaN(companyId)) {
                 signupStartedRef.current = false;
@@ -423,7 +477,7 @@ function Dashboard() {
                 return;
             }
 
-            if (!accessToken) {
+            if (!sessionStorage.getItem("access_token")) {
                 signupStartedRef.current = false;
 
                 Swal.fire(
@@ -435,96 +489,32 @@ function Dashboard() {
                 return;
             }
 
-            const apiBaseUrl =
-                process.env.NEXT_PUBLIC_API_BASE_URL;
-
-            if (!apiBaseUrl) {
-                signupStartedRef.current = false;
-
-                Swal.fire(
-                    "Configuration Error",
-                    "Backend API URL is missing. Check NEXT_PUBLIC_API_BASE_URL.",
-                    "error"
-                );
-
-                return;
-            }
-
+            // Prevent duplicate API calls (the code is single-use).
             signupRequestStartedRef.current = true;
 
             try {
                 setConnectingWhatsApp(true);
 
-                console.log(
-                    "Sending Embedded Signup details to backend:",
-                    {
-                        companyId,
-                        wabaId: signupInfo.wabaId,
-                        phoneNumberId: signupInfo.phoneNumberId,
-                        hasAuthorizationCode: !!signupCode,
-                    }
-                );
+                console.log("Sending Embedded Signup details to backend:", {
+                    companyId,
+                    wabaId: signupInfo.wabaId,
+                    phoneNumberId: signupInfo.phoneNumberId,
+                    hasAuthorizationCode: !!signupCode,
+                });
 
-                const response = await fetch(
-                    `${apiBaseUrl.replace(/\/$/, "")}/api/whatsapp/embedded-signup/connect`,
-                    {
-                        method: "POST",
+                const result = await embeddedSignupService.connect({
+                    code: signupCode,
+                    wabaId: signupInfo.wabaId,
+                    phoneNumberId: signupInfo.phoneNumberId,
+                });
 
-                        headers: {
-                            "Content-Type": "application/json",
-
-                            Authorization: `Bearer ${accessToken}`,
-
-                            "X-Company-Id": String(companyId),
-                        },
-
-                        body: JSON.stringify({
-                            code: signupCode,
-                            wabaId: signupInfo.wabaId,
-                            phoneNumberId:
-                                signupInfo.phoneNumberId,
-                        }),
-                    }
-                );
-                const responseText =
-                    await response.text();
-
-                let result: any = null;
-
-                if (responseText) {
-                    try {
-                        result = JSON.parse(responseText);
-                    } catch {
-                        result = {
-                            message: responseText,
-                        };
-                    }
-                }
-
-                console.log(
-                    "Embedded Signup backend response:",
-                    {
-                        status: response.status,
-                        ok: response.ok,
-                        result,
-                    }
-                );
-
-                if (!response.ok) {
-                    throw new Error(
-                        result?.message ||
-                            result?.error ||
-                            result?.detail ||
-                            `WhatsApp connection failed. HTTP ${response.status}`
-                    );
-                }
+                console.log("Embedded Signup backend response:", result);
 
                 signupStartedRef.current = false;
                 signupRequestStartedRef.current = false;
 
                 setSignupCode("");
                 setSignupInfo(null);
-
                 setShowWhatsAppModal(false);
 
                 await Swal.fire(
@@ -533,129 +523,41 @@ function Dashboard() {
                         "Your WhatsApp Business Account has been connected successfully.",
                     "success"
                 );
-                await load();
 
-            } catch (error: any) {
-                console.error(
-                    "WhatsApp connection error:",
-                    error
-                );
+                // Refresh dashboard information.
+                await load();
+            } catch (err: any) {
+                console.error("WhatsApp connection error:", err);
 
                 signupStartedRef.current = false;
                 signupRequestStartedRef.current = false;
 
+                const data = err?.response?.data;
+
                 await Swal.fire(
                     "Connection Failed",
-                    error?.message ||
+                    data?.message ||
+                        data?.error ||
+                        data?.detail ||
+                        err?.message ||
                         "Unable to connect WhatsApp. Please try again.",
                     "error"
                 );
 
                 setSignupCode("");
                 setSignupInfo(null);
-
             } finally {
                 setConnectingWhatsApp(false);
             }
         };
 
         connectWhatsApp();
+    }, [signupCode, signupInfo, load]);
 
-    }, [signupCode, signupInfo]);
+    // --------------------------------------------------
+    // DASHBOARD REFRESH
+    // --------------------------------------------------
 
-    const load = useCallback(async () => {
-        setRefreshing(true);
-
-        try {
-            const companyId = Number(
-                sessionStorage.getItem("companyId")
-            );
-
-            if (!companyId || Number.isNaN(companyId)) {
-                setError(
-                    "Company ID not found. Please login again."
-                );
-
-                setLoading(false);
-                setRefreshing(false);
-
-                return;
-            }
-
-            const [c, t, i, k] =
-                await Promise.allSettled([
-                    campaignService.getByCompanyId(companyId),
-
-                    templateService.list(),
-
-                    inboxService.conversations(),
-
-                    categoryInsightService.list(),
-                ]);
-
-            if (c.status === "fulfilled") {
-                setCampaigns(c.value);
-            } else {
-                console.error(
-                    "Campaign loading error:",
-                    c.reason
-                );
-
-                setCampaigns([]);
-            }
-
-            if (t.status === "fulfilled") {
-                setTemplates(t.value);
-            } else {
-                console.error(
-                    "Template loading error:",
-                    t.reason
-                );
-            }
-
-            if (i.status === "fulfilled") {
-                setConversations(i.value);
-            } else {
-                console.error(
-                    "Inbox loading error:",
-                    i.reason
-                );
-            }
-
-            if (k.status === "fulfilled") {
-                setCategories(k.value);
-            } else {
-                console.error(
-                    "Category loading error:",
-                    k.reason
-                );
-            }
-
-            const failed = [c, t, i, k].filter(
-                (r) => r.status === "rejected"
-            ).length;
-
-            setError(
-                failed
-                    ? `${failed} of 4 data sources could not be loaded.`
-                    : ""
-            );
-
-        } catch (err) {
-            console.error(
-                "Dashboard loading error:",
-                err
-            );
-
-            setError(
-                "Unable to load dashboard data."
-            );
-
-        } finally {
-            setLoading(false);
-            setRefreshing(false);
-        }
-    }, []);
     useEffect(() => {
         load();
 
@@ -665,33 +567,33 @@ function Dashboard() {
 
         return () => clearInterval(timer);
     }, [load]);
+
+    // --------------------------------------------------
+    // FILTER CAMPAIGNS BY DATE
+    // --------------------------------------------------
+
     const inRange = useMemo(() => {
         if (!days || currentTime === null) {
             return campaigns;
         }
 
-        const since =
-            currentTime -
-            days * 24 * 60 * 60 * 1000;
+        const since = currentTime - days * 24 * 60 * 60 * 1000;
 
         return campaigns.filter(
-            (c) =>
-                new Date(c.createdAt).getTime() >= since
+            (c) => new Date(c.createdAt).getTime() >= since
         );
     }, [campaigns, days, currentTime]);
+
+    // --------------------------------------------------
+    // CAMPAIGN TOTALS
+    // --------------------------------------------------
+
     const totals = useMemo(() => {
-        const sum = (
-            f: (c: CampaignResponse) => number
-        ) =>
-            inRange.reduce(
-                (s, c) => s + (f(c) || 0),
-                0
-            );
+        const sum = (f: (c: CampaignResponse) => number) =>
+            inRange.reduce((s, c) => s + (f(c) || 0), 0);
 
         const sent = sum((c) => c.sent);
-
         const delivered = sum((c) => c.delivered);
-
         const failed = sum((c) => c.failed);
 
         return {
@@ -700,31 +602,17 @@ function Dashboard() {
             failed,
             read: sum((c) => c.read),
             pending: sum((c) => c.pending),
-
-            deliveryPct: sent
-                ? Math.round(
-                      (delivered / sent) * 100
-                  )
-                : 0,
+            deliveryPct: sent ? Math.round((delivered / sent) * 100) : 0,
         };
     }, [inRange]);
+
     const contacts = useMemo(
-        () =>
-            categories.reduce(
-                (s, c) =>
-                    s + (c.contactCount || 0),
-                0
-            ),
+        () => categories.reduce((s, c) => s + (c.contactCount || 0), 0),
         [categories]
     );
 
     const unread = useMemo(
-        () =>
-            conversations.reduce(
-                (s, c) =>
-                    s + (c.unreadCount || 0),
-                0
-            ),
+        () => conversations.reduce((s, c) => s + (c.unreadCount || 0), 0),
         [conversations]
     );
 
@@ -732,19 +620,12 @@ function Dashboard() {
         (c) => c.unreadCount > 0
     ).length;
 
-    const approved = templates.filter(
-        (t) => t.status === "APPROVED"
-    ).length;
+    const approved = templates.filter((t) => t.status === "APPROVED").length;
 
-    const pendingTpl = templates.filter(
-        (t) => t.status === "PENDING"
-    ).length;
+    const pendingTpl = templates.filter((t) => t.status === "PENDING").length;
 
     const recent = useMemo(
-        () =>
-            [...campaigns]
-                .sort((a, b) => b.id - a.id)
-                .slice(0, 5),
+        () => [...campaigns].sort((a, b) => b.id - a.id).slice(0, 5),
         [campaigns]
     );
 
@@ -783,55 +664,50 @@ function Dashboard() {
             icon: "bi-chat-dots",
             type: "orange",
             description: "Awaiting your response",
-            badge: `${unreadChats} chat${
-                unreadChats === 1 ? "" : "s"
-            }`,
+            badge: `${unreadChats} chat${unreadChats === 1 ? "" : "s"}`,
         },
     ];
 
     const failedPct =
         totals.sent + totals.failed
             ? Math.round(
-                  (totals.failed /
-                      (totals.sent + totals.failed)) *
-                      100
+                  (totals.failed / (totals.sent + totals.failed)) * 100
               )
             : 0;
 
     const circlePct =
         totals.sent + totals.failed
             ? Math.round(
-                  (totals.delivered /
-                      (totals.sent + totals.failed)) *
-                      100
+                  (totals.delivered / (totals.sent + totals.failed)) * 100
               )
             : 0;
+
+    // --------------------------------------------------
+    // DASHBOARD UI
+    // --------------------------------------------------
 
     return (
         <>
             <section className="dashboard">
+                {/* HEADER */}
+
                 <div className="dashboard-header">
                     <div>
-                        <span className="dashboard-subtitle">
-                            OVERVIEW
-                        </span>
+                        <span className="dashboard-subtitle">OVERVIEW</span>
 
                         <h1>Dashboard</h1>
 
                         <p>
-                            Welcome back! Here's what's happening with
-                            your WhatsApp account.
+                            Welcome back! Here's what's happening with your
+                            WhatsApp account.
                         </p>
                     </div>
 
                     <div className="dashboard-header-actions">
-
                         <button
                             type="button"
                             className="dashboard-connect-whatsapp"
-                            onClick={() =>
-                                setShowWhatsAppModal(true)
-                            }
+                            onClick={() => setShowWhatsAppModal(true)}
                         >
                             <i className="bi bi-whatsapp"></i>
                             Connect WhatsApp
@@ -840,17 +716,10 @@ function Dashboard() {
                         <select
                             className="dashboard-date-btn dashboard-range"
                             value={days}
-                            onChange={(e) =>
-                                setDays(
-                                    Number(e.target.value)
-                                )
-                            }
+                            onChange={(e) => setDays(Number(e.target.value))}
                         >
                             {RANGES.map((r) => (
-                                <option
-                                    key={r.days}
-                                    value={r.days}
-                                >
+                                <option key={r.days} value={r.days}>
                                     {r.label}
                                 </option>
                             ))}
@@ -868,29 +737,21 @@ function Dashboard() {
                                 }`}
                             ></i>
                         </button>
-
                     </div>
                 </div>
 
-                {error && (
-                    <div className="dashboard-error">
-                        {error}
-                    </div>
-                )}
+                {/* ERROR */}
+
+                {error && <div className="dashboard-error">{error}</div>}
+
+                {/* STATS */}
 
                 <div className="dashboard-stats">
                     {stats.map((item) => (
-                        <div
-                            className="stat-card"
-                            key={item.title}
-                        >
+                        <div className="stat-card" key={item.title}>
                             <div className="stat-card-top">
-                                <div
-                                    className={`stat-icon ${item.type}`}
-                                >
-                                    <i
-                                        className={`bi ${item.icon}`}
-                                    ></i>
+                                <div className={`stat-icon ${item.type}`}>
+                                    <i className={`bi ${item.icon}`}></i>
                                 </div>
 
                                 <span className="stat-change">
@@ -901,9 +762,7 @@ function Dashboard() {
                             <div className="stat-info">
                                 <p>{item.title}</p>
 
-                                <h2>
-                                    {loading ? "…" : item.value}
-                                </h2>
+                                <h2>{loading ? "…" : item.value}</h2>
 
                                 <span>{item.description}</span>
                             </div>
@@ -911,29 +770,24 @@ function Dashboard() {
                     ))}
                 </div>
 
+                {/* MIDDLE SECTION */}
+
                 <div className="dashboard-middle">
+                    {/* GET STARTED */}
 
                     <div className="dashboard-panel analytics-panel">
                         <div className="panel-header">
                             <div>
                                 <h3>Get Started</h3>
 
-                                <p>
-                                    Create something new for your
-                                    customers
-                                </p>
+                                <p>Create something new for your customers</p>
                             </div>
                         </div>
 
                         <div className="create-actions">
-
                             <button
                                 className="create-card campaign"
-                                onClick={() =>
-                                    nav.push(
-                                        ROUTES.createCampaign
-                                    )
-                                }
+                                onClick={() => nav.push(ROUTES.createCampaign)}
                             >
                                 <div className="create-card-icon">
                                     <i className="bi bi-megaphone"></i>
@@ -942,16 +796,13 @@ function Dashboard() {
                                 <h4>Create Campaign</h4>
 
                                 <p>
-                                    Send an approved template to a group
-                                    of contacts.
+                                    Send an approved template to a group of
+                                    contacts.
                                 </p>
 
                                 <span className="create-card-meta">
                                     {campaigns.length} campaign
-                                    {campaigns.length === 1
-                                        ? ""
-                                        : "s"}{" "}
-                                    so far
+                                    {campaigns.length === 1 ? "" : "s"} so far
                                 </span>
 
                                 <span className="create-card-cta">
@@ -962,9 +813,7 @@ function Dashboard() {
 
                             <button
                                 className="create-card template"
-                                onClick={() =>
-                                    nav.push(ROUTES.templates)
-                                }
+                                onClick={() => nav.push(ROUTES.templates)}
                             >
                                 <div className="create-card-icon">
                                     <i className="bi bi-file-earmark-plus"></i>
@@ -973,8 +822,8 @@ function Dashboard() {
                                 <h4>Create Template</h4>
 
                                 <p>
-                                    Design a message and submit it to Meta
-                                    for approval.
+                                    Design a message and submit it to Meta for
+                                    approval.
                                 </p>
 
                                 <span className="create-card-meta">
@@ -987,28 +836,24 @@ function Dashboard() {
                                     <i className="bi bi-arrow-right"></i>
                                 </span>
                             </button>
-
                         </div>
                     </div>
+
+                    {/* QUICK ACTIONS */}
 
                     <div className="dashboard-panel quick-actions-panel">
                         <div className="panel-header">
                             <div>
                                 <h3>Quick Actions</h3>
 
-                                <p>
-                                    Manage your WhatsApp easily
-                                </p>
+                                <p>Manage your WhatsApp easily</p>
                             </div>
                         </div>
 
                         <div className="quick-actions-list">
-
                             <button
                                 className="quick-action"
-                                onClick={() =>
-                                    nav.push(ROUTES.contacts)
-                                }
+                                onClick={() => nav.push(ROUTES.contacts)}
                             >
                                 <div className="quick-action-icon green">
                                     <i className="bi bi-person-plus"></i>
@@ -1017,9 +862,7 @@ function Dashboard() {
                                 <div>
                                     <h4>Contacts</h4>
 
-                                    <p>
-                                        {num(contacts)} saved contacts
-                                    </p>
+                                    <p>{num(contacts)} saved contacts</p>
                                 </div>
 
                                 <i className="bi bi-arrow-up-right action-arrow"></i>
@@ -1027,9 +870,7 @@ function Dashboard() {
 
                             <button
                                 className="quick-action"
-                                onClick={() =>
-                                    nav.push(ROUTES.campaigns)
-                                }
+                                onClick={() => nav.push(ROUTES.campaigns)}
                             >
                                 <div className="quick-action-icon blue">
                                     <i className="bi bi-megaphone"></i>
@@ -1038,9 +879,7 @@ function Dashboard() {
                                 <div>
                                     <h4>All Campaigns</h4>
 
-                                    <p>
-                                        View counts and recipients
-                                    </p>
+                                    <p>View counts and recipients</p>
                                 </div>
 
                                 <i className="bi bi-arrow-up-right action-arrow"></i>
@@ -1048,9 +887,7 @@ function Dashboard() {
 
                             <button
                                 className="quick-action"
-                                onClick={() =>
-                                    nav.push(ROUTES.templates)
-                                }
+                                onClick={() => nav.push(ROUTES.templates)}
                             >
                                 <div className="quick-action-icon purple">
                                     <i className="bi bi-file-earmark-text"></i>
@@ -1059,9 +896,7 @@ function Dashboard() {
                                 <div>
                                     <h4>All Templates</h4>
 
-                                    <p>
-                                        {templates.length} in your account
-                                    </p>
+                                    <p>{templates.length} in your account</p>
                                 </div>
 
                                 <i className="bi bi-arrow-up-right action-arrow"></i>
@@ -1069,9 +904,7 @@ function Dashboard() {
 
                             <button
                                 className="quick-action"
-                                onClick={() =>
-                                    nav.push(ROUTES.inbox)
-                                }
+                                onClick={() => nav.push(ROUTES.inbox)}
                             >
                                 <div className="quick-action-icon orange">
                                     <i className="bi bi-chat-left-text"></i>
@@ -1088,11 +921,15 @@ function Dashboard() {
 
                                 <i className="bi bi-arrow-up-right action-arrow"></i>
                             </button>
-
                         </div>
                     </div>
                 </div>
+
+                {/* BOTTOM SECTION */}
+
                 <div className="dashboard-bottom">
+                    {/* RECENT ACTIVITY */}
+
                     <div className="dashboard-panel recent-activity-panel">
                         <div className="panel-header">
                             <div>
@@ -1102,12 +939,9 @@ function Dashboard() {
 
                             <button
                                 className="view-all-btn"
-                                onClick={() =>
-                                    nav.push(ROUTES.campaigns)
-                                }
+                                onClick={() => nav.push(ROUTES.campaigns)}
                             >
-                                View All{" "}
-                                <i className="bi bi-arrow-right"></i>
+                                View All <i className="bi bi-arrow-right"></i>
                             </button>
                         </div>
 
@@ -1124,27 +958,24 @@ function Dashboard() {
                                 </thead>
 
                                 <tbody>
-                                    {!loading &&
-                                        recent.length === 0 && (
-                                            <tr>
-                                                <td
-                                                    colSpan={5}
-                                                    className="activity-empty"
-                                                >
-                                                    No campaigns yet. Create
-                                                    your first campaign above.
-                                                </td>
-                                            </tr>
-                                        )}
+                                    {!loading && recent.length === 0 && (
+                                        <tr>
+                                            <td
+                                                colSpan={5}
+                                                className="activity-empty"
+                                            >
+                                                No campaigns yet. Create your
+                                                first campaign above.
+                                            </td>
+                                        </tr>
+                                    )}
 
                                     {recent.map((item) => (
                                         <tr
                                             key={item.id}
                                             className="activity-row"
                                             onClick={() =>
-                                                nav.push(
-                                                    ROUTES.campaigns
-                                                )
+                                                nav.push(ROUTES.campaigns)
                                             }
                                         >
                                             <td>
@@ -1153,19 +984,13 @@ function Dashboard() {
                                                         <i className="bi bi-whatsapp"></i>
                                                     </div>
 
-                                                    <strong>
-                                                        {item.name}
-                                                    </strong>
+                                                    <strong>{item.name}</strong>
                                                 </div>
                                             </td>
 
-                                            <td>
-                                                {item.templateName}
-                                            </td>
+                                            <td>{item.templateName}</td>
 
-                                            <td>
-                                                {fmtDate(item.createdAt)}
-                                            </td>
+                                            <td>{fmtDate(item.createdAt)}</td>
 
                                             <td>
                                                 {num(item.sent)} /{" "}
@@ -1184,8 +1009,7 @@ function Dashboard() {
                                                             : "progress"
                                                     }`}
                                                 >
-                                                    {item.status ===
-                                                    "COMPLETED"
+                                                    {item.status === "COMPLETED"
                                                         ? "Completed"
                                                         : item.status ===
                                                           "FAILED"
@@ -1200,14 +1024,14 @@ function Dashboard() {
                         </div>
                     </div>
 
+                    {/* DELIVERY OVERVIEW */}
+
                     <div className="dashboard-panel delivery-panel">
                         <div className="panel-header">
                             <div>
                                 <h3>Delivery Overview</h3>
 
-                                <p>
-                                    Message delivery performance
-                                </p>
+                                <p>Message delivery performance</p>
                             </div>
                         </div>
 
@@ -1234,9 +1058,7 @@ function Dashboard() {
                                     Delivered
                                 </span>
 
-                                <strong>
-                                    {num(totals.delivered)}
-                                </strong>
+                                <strong>{num(totals.delivered)}</strong>
                             </div>
 
                             <div>
@@ -1245,15 +1067,15 @@ function Dashboard() {
                                     Failed ({failedPct}%)
                                 </span>
 
-                                <strong>
-                                    {num(totals.failed)}
-                                </strong>
+                                <strong>{num(totals.failed)}</strong>
                             </div>
                         </div>
                     </div>
-
                 </div>
             </section>
+
+            {/* WHATSAPP CONNECT MODAL */}
+
             {showWhatsAppModal && (
                 <div
                     className="whatsapp-modal-overlay"
@@ -1273,9 +1095,7 @@ function Dashboard() {
                         <button
                             type="button"
                             className="whatsapp-modal-close"
-                            onClick={() =>
-                                setShowWhatsAppModal(false)
-                            }
+                            onClick={() => setShowWhatsAppModal(false)}
                             disabled={connectingWhatsApp}
                             aria-label="Close"
                         >
@@ -1286,9 +1106,7 @@ function Dashboard() {
                             <i className="bi bi-whatsapp"></i>
                         </div>
 
-                        <h2 id="whatsapp-modal-title">
-                            Connect your WhatsApp
-                        </h2>
+                        <h2 id="whatsapp-modal-title">Connect your WhatsApp</h2>
 
                         <p className="whatsapp-modal-description">
                             Connect your WhatsApp Business Account to send
@@ -1317,10 +1135,7 @@ function Dashboard() {
                             type="button"
                             className="whatsapp-facebook-login"
                             onClick={launchWhatsAppSignup}
-                            disabled={
-                                !metaSdkReady ||
-                                connectingWhatsApp
-                            }
+                            disabled={!metaSdkReady || connectingWhatsApp}
                         >
                             <i className="bi bi-facebook"></i>
 
