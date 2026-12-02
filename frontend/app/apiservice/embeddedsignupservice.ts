@@ -24,7 +24,7 @@ const embeddedSignupService = {
         }
 
         return api.post<EmbeddedSignupResponse>(
-            "/api/whatsapp/embedded-signup/connect",
+            "/whatsapp/embedded-signup/connect",
             payload,
             {
                 headers: {
