@@ -5,6 +5,15 @@ export interface CompanyRequestDto {
     companyName: string;
     mailUsername: string;
     mailPassword: string;
+
+    // WhatsApp credentials
+    whatsappAccessToken?: string;
+    whatsappApiVersion?: string;
+    whatsappAppId?: string;
+    whatsappBusinessAccountId?: string;
+    whatsappPhoneNumberId?: string;
+    whatsappVerifyToken?: string;
+    whatsappAppSecret?: string;
 }
 
 export interface CompanyIdDto {
@@ -16,6 +25,15 @@ export interface CompanyUpdateDto {
     companyName: string;
     mailUsername: string;
     mailPassword: string;
+
+    // WhatsApp credentials
+    whatsappAccessToken?: string;
+    whatsappApiVersion?: string;
+    whatsappAppId?: string;
+    whatsappBusinessAccountId?: string;
+    whatsappPhoneNumberId?: string;
+    whatsappVerifyToken?: string;
+    whatsappAppSecret?: string;
 }
 
 export interface CompanyResponseDto {
@@ -23,8 +41,20 @@ export interface CompanyResponseDto {
     companyName: string;
     mailUsername: string;
 
-    // WhatsApp connection status only.
+    // WhatsApp credentials
+    whatsappAccessToken?: string;
+    whatsappApiVersion?: string;
+    whatsappAppId?: string;
+    whatsappBusinessAccountId?: string;
+    whatsappPhoneNumberId?: string;
+    whatsappVerifyToken?: string;
+    whatsappAppSecret?: string;
+
+    // WhatsApp connection status
     whatsappConnected?: boolean;
+
+    // Mail credentials (only if backend returns them)
+    mailPassword?: string;
 
     createdAt: string;
     updatedAt: string;
