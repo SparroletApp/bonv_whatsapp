@@ -667,6 +667,230 @@
     background: #f0a0a0;
 }
 
+.dashboard-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.dashboard-connect-whatsapp {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    padding: 11px 17px;
+    border: none;
+    border-radius: 9px;
+    background: #064e45;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+}
+
+.dashboard-connect-whatsapp:hover {
+    background: #043c35;
+    transform: translateY(-1px);
+}
+
+.dashboard-connect-whatsapp i {
+    font-size: 17px;
+}
+
+.whatsapp-modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(12, 25, 22, 0.62);
+    backdrop-filter: blur(4px);
+}
+
+.whatsapp-connect-modal {
+    position: relative;
+    width: 100%;
+    max-width: 460px;
+    padding: 38px 34px 28px;
+    border-radius: 18px;
+    background: #fff;
+    text-align: center;
+    box-shadow: 0 20px 70px rgba(0, 0, 0, 0.2);
+    animation: whatsappModalIn 0.2s ease;
+}
+
+@keyframes whatsappModalIn {
+    from {
+        opacity: 0;
+        transform: translateY(12px) scale(0.98);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.whatsapp-modal-close {
+    position: absolute;
+    top: 15px;
+    right: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border: none;
+    border-radius: 50%;
+    background: #f1f4f3;
+    color: #52615d;
+    cursor: pointer;
+}
+
+.whatsapp-modal-close:hover {
+    background: #e5ece9;
+}
+
+.whatsapp-modal-logo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 72px;
+    height: 72px;
+    margin: 0 auto 19px;
+    border-radius: 22px;
+    background: #e6f6ef;
+    color: #128c5a;
+}
+
+.whatsapp-modal-logo i {
+    font-size: 39px;
+}
+
+.whatsapp-connect-modal h2 {
+    margin: 0 0 11px;
+    color: #172b25;
+    font-size: 24px;
+    font-weight: 700;
+}
+
+.whatsapp-modal-description {
+    margin: 0 auto 23px;
+    max-width: 355px;
+    color: #718079;
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+.whatsapp-connect-benefits {
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+    margin: 0 0 27px;
+    padding: 18px;
+    border: 1px solid #e8efeb;
+    border-radius: 12px;
+    background: #f9fcfa;
+    text-align: left;
+}
+
+.whatsapp-connect-benefits div {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #40534b;
+    font-size: 13px;
+}
+
+.whatsapp-connect-benefits i {
+    color: #15945f;
+    font-size: 16px;
+}
+
+.whatsapp-facebook-login {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 11px;
+    width: 100%;
+    min-height: 48px;
+    border: none;
+    border-radius: 9px;
+    background: #1877f2;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.whatsapp-facebook-login:hover:not(:disabled) {
+    background: #0866d8;
+}
+
+.whatsapp-facebook-login:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.whatsapp-facebook-login i {
+    font-size: 19px;
+}
+
+.whatsapp-modal-footer {
+    margin: 17px 0 0;
+    color: #89958f;
+    font-size: 11px;
+    line-height: 1.6;
+}
+
+.whatsapp-connecting-status {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    margin-top: 17px;
+    color: #064e45;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.whatsapp-loading-spinner {
+    width: 16px;
+    height: 16px;
+    border: 2px solid #d6e8e0;
+    border-top-color: #064e45;
+    border-radius: 50%;
+    animation: whatsappSpin 0.7s linear infinite;
+}
+
+@keyframes whatsappSpin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (max-width: 650px) {
+    .dashboard-header-actions {
+        flex-wrap: wrap;
+    }
+
+    .dashboard-connect-whatsapp {
+        flex: 1;
+    }
+
+    .whatsapp-connect-modal {
+        padding: 34px 22px 24px;
+    }
+
+    .whatsapp-connect-modal h2 {
+        font-size: 21px;
+    }
+}
 
 @media (max-width: 1200px) {
     .dashboard-stats {

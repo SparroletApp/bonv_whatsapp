@@ -2,12 +2,13 @@
 "use client";
 
 import "./dashboard.css";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import campaignService, { CampaignResponse } from "@/app/apiservice/campaignservice";
 import templateService, { TemplateResponse } from "@/app/apiservice/templateservice";
 import inboxService, { Conversation } from "@/app/apiservice/inboxservice";
 import categoryInsightService, { CategorySummary } from "@/app/apiservice/categoryinsightservice";
+import Swal from "sweetalert2";
 
 const ROUTES = {
     campaigns: "/campaign",
@@ -29,12 +30,35 @@ const num = (n: number) => n.toLocaleString("en-IN");
 const fmtDate = (d: string | null) =>
     d
         ? new Date(d).toLocaleString(undefined, {
-              day: "numeric",
-              month: "short",
-              hour: "2-digit",
-              minute: "2-digit",
-          })
+            day: "numeric",
+            month: "short",
+            hour: "2-digit",
+            minute: "2-digit",
+        })
         : "-";
+
+declare global {
+    interface Window {
+        FB?: {
+            init: (options: {
+                appId: string;
+                autoLogAppEvents: boolean;
+                xfbml: boolean;
+                version: string;
+            }) => void;
+            login: (
+                callback: (response: any) => void,
+                options: Record<string, any>
+            ) => void;
+        };
+        fbAsyncInit?: () => void;
+    }
+}
+
+interface WhatsAppSignupInfo {
+    wabaId: string;
+    phoneNumberId: string;
+}
 
 function Dashboard() {
     const nav = useRouter();
@@ -48,74 +72,252 @@ function Dashboard() {
     const [refreshing, setRefreshing] = useState(false);
     const [error, setError] = useState("");
     const [days, setDays] = useState(30);
+    const [showWhatsAppModal, setShowWhatsAppModal] = useState(false);
+    const [metaSdkReady, setMetaSdkReady] = useState(false);
+    const [connectingWhatsApp, setConnectingWhatsApp] = useState(false);
 
+    const [signupCode, setSignupCode] = useState("");
+    const [signupInfo, setSignupInfo] = useState<WhatsAppSignupInfo | null>(null);
+
+    const signupStartedRef = useRef(false);
     const [currentTime, setCurrentTime] = useState<number | null>(null);
 
     useEffect(() => {
         setCurrentTime(Date.now());
     }, []);
+    useEffect(() => {
+        const appId = process.env.NEXT_PUBLIC_META_APP_ID;
+        const version = process.env.NEXT_PUBLIC_META_GRAPH_VERSION || "v26.0";
 
-    
-const load = useCallback(async () => {
-    setRefreshing(true);
-
-    try {
-        const companyId = Number(
-            sessionStorage.getItem("companyId")
-        );
-
-        if (!companyId || isNaN(companyId)) {
-            setError("Company ID not found. Please login again.");
-            setLoading(false);
-            setRefreshing(false);
+        if (!appId) {
+            console.error("NEXT_PUBLIC_META_APP_ID is missing");
             return;
         }
 
-        const [c, t, i, k] = await Promise.allSettled([
-            campaignService.getByCompanyId(companyId),
+        const initializeFacebookSdk = () => {
+            if (!window.FB) return;
 
-            templateService.list(),
-            inboxService.conversations(),
-            categoryInsightService.list(),
-        ]);
+            window.FB.init({
+                appId,
+                autoLogAppEvents: true,
+                xfbml: false,
+                version,
+            });
 
-        if (c.status === "fulfilled") {
-            setCampaigns(c.value);
-        } else {
-            console.error("Campaign loading error:", c.reason);
-            setCampaigns([]);
+            setMetaSdkReady(true);
+        };
+
+        if (window.FB) {
+            initializeFacebookSdk();
+            return;
         }
 
-        if (t.status === "fulfilled") {
-            setTemplates(t.value);
+        window.fbAsyncInit = initializeFacebookSdk;
+
+        const existingScript = document.getElementById("facebook-jssdk");
+
+        if (!existingScript) {
+            const script = document.createElement("script");
+
+            script.id = "facebook-jssdk";
+            script.src = "https://connect.facebook.net/en_US/sdk.js";
+            script.async = true;
+            script.defer = true;
+            script.crossOrigin = "anonymous";
+
+            document.body.appendChild(script);
+        }
+    }, []);
+
+    const launchWhatsAppSignup = () => {
+        const configId = process.env.NEXT_PUBLIC_META_CONFIG_ID;
+
+        if (!window.FB || !metaSdkReady) {
+            Swal.fire(
+                "Please wait",
+                "Facebook SDK is still loading. Try again in a moment.",
+                "info"
+            );
+            return;
         }
 
-        if (i.status === "fulfilled") {
-            setConversations(i.value);
+        if (!configId) {
+            Swal.fire(
+                "Configuration missing",
+                "Meta Embedded Signup Configuration ID is missing.",
+                "error"
+            );
+            return;
         }
 
-        if (k.status === "fulfilled") {
-            setCategories(k.value);
-        }
+        setSignupCode("");
+        setSignupInfo(null);
+        signupStartedRef.current = true;
 
-        const failed = [c, t, i, k].filter(
-            (r) => r.status === "rejected"
-        ).length;
+        window.FB.login(
+            (response: any) => {
+                const code = response?.authResponse?.code;
 
-        setError(
-            failed
-                ? `${failed} of 4 data sources could not be loaded.`
-                : ""
+                if (code) {
+                    setSignupCode(code);
+                } else {
+                    signupStartedRef.current = false;
+
+                    console.warn(
+                        "Meta login cancelled or authorization code was not returned.",
+                        response
+                    );
+                }
+            },
+            {
+                config_id: configId,
+                response_type: "code",
+                override_default_response_type: true,
+                auth_type: "rerequest",
+                extras: {
+                    featureType: "whatsapp_business_app_onboarding",
+                    sessionInfoVersion: "3",
+                    feature: "app_only_install",
+                },
+            }
         );
+    };
 
-    } catch (err) {
-        console.error("Dashboard loading error:", err);
-        setError("Unable to load dashboard data.");
-    } finally {
-        setLoading(false);
-        setRefreshing(false);
-    }
-}, []);
+    useEffect(() => {
+        if (!signupCode || !signupInfo || !signupStartedRef.current) {
+            return;
+        }
+
+        const connectWhatsApp = async () => {
+            const companyId = Number(sessionStorage.getItem("companyId"));
+            const accessToken = sessionStorage.getItem("access_token");
+
+            if (!companyId || !accessToken) {
+                Swal.fire(
+                    "Login required",
+                    "Company information or access token is missing. Please login again.",
+                    "error"
+                );
+                return;
+            }
+
+            try {
+                setConnectingWhatsApp(true);
+
+                const response = await fetch(
+                    `${process.env.NEXT_PUBLIC_API_BASE_URL}/api/whatsapp/embedded-signup/connect`,
+                    {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            Authorization: `Bearer ${accessToken}`,
+                            "X-Company-Id": String(companyId),
+                        },
+                        body: JSON.stringify({
+                            code: signupCode,
+                            wabaId: signupInfo.wabaId,
+                            phoneNumberId: signupInfo.phoneNumberId,
+                        }),
+                    }
+                );
+
+                const result = await response.json().catch(() => null);
+
+                if (!response.ok) {
+                    throw new Error(
+                        result?.message ||
+                        result?.error ||
+                        `WhatsApp connection failed (${response.status})`
+                    );
+                }
+
+                signupStartedRef.current = false;
+                setShowWhatsAppModal(false);
+                setSignupCode("");
+                setSignupInfo(null);
+
+                await Swal.fire(
+                    "WhatsApp Connected!",
+                    "Your WhatsApp Business Account has been connected successfully.",
+                    "success"
+                );
+
+            } catch (error: any) {
+                console.error("WhatsApp connection error:", error);
+
+                Swal.fire(
+                    "Connection failed",
+                    error?.message || "Unable to connect WhatsApp.",
+                    "error"
+                );
+            } finally {
+                setConnectingWhatsApp(false);
+            }
+        };
+
+        connectWhatsApp();
+    }, [signupCode, signupInfo]);
+
+    const load = useCallback(async () => {
+        setRefreshing(true);
+
+        try {
+            const companyId = Number(
+                sessionStorage.getItem("companyId")
+            );
+
+            if (!companyId || isNaN(companyId)) {
+                setError("Company ID not found. Please login again.");
+                setLoading(false);
+                setRefreshing(false);
+                return;
+            }
+
+            const [c, t, i, k] = await Promise.allSettled([
+                campaignService.getByCompanyId(companyId),
+
+                templateService.list(),
+                inboxService.conversations(),
+                categoryInsightService.list(),
+            ]);
+
+            if (c.status === "fulfilled") {
+                setCampaigns(c.value);
+            } else {
+                console.error("Campaign loading error:", c.reason);
+                setCampaigns([]);
+            }
+
+            if (t.status === "fulfilled") {
+                setTemplates(t.value);
+            }
+
+            if (i.status === "fulfilled") {
+                setConversations(i.value);
+            }
+
+            if (k.status === "fulfilled") {
+                setCategories(k.value);
+            }
+
+            const failed = [c, t, i, k].filter(
+                (r) => r.status === "rejected"
+            ).length;
+
+            setError(
+                failed
+                    ? `${failed} of 4 data sources could not be loaded.`
+                    : ""
+            );
+
+        } catch (err) {
+            console.error("Dashboard loading error:", err);
+            setError("Unable to load dashboard data.");
+        } finally {
+            setLoading(false);
+            setRefreshing(false);
+        }
+    }, []);
 
 
     useEffect(() => {
@@ -204,9 +406,8 @@ const load = useCallback(async () => {
             value: num(contacts),
             icon: "bi-people",
             type: "green",
-            description: `Across ${categories.length} categor${
-                categories.length === 1 ? "y" : "ies"
-            }`,
+            description: `Across ${categories.length} categor${categories.length === 1 ? "y" : "ies"
+                }`,
             badge: `${categories.length} categories`,
         },
         {
@@ -214,9 +415,8 @@ const load = useCallback(async () => {
             value: num(totals.sent),
             icon: "bi-send",
             type: "blue",
-            description: `${inRange.length} campaign${
-                inRange.length === 1 ? "" : "s"
-            } in this period`,
+            description: `${inRange.length} campaign${inRange.length === 1 ? "" : "s"
+                } in this period`,
             badge: `${num(totals.pending)} pending`,
         },
         {
@@ -233,428 +433,519 @@ const load = useCallback(async () => {
             icon: "bi-chat-dots",
             type: "orange",
             description: "Awaiting your response",
-            badge: `${unreadChats} chat${
-                unreadChats === 1 ? "" : "s"
-            }`,
+            badge: `${unreadChats} chat${unreadChats === 1 ? "" : "s"
+                }`,
         },
     ];
 
     const failedPct =
         totals.sent + totals.failed
             ? Math.round(
-                  (totals.failed /
-                      (totals.sent + totals.failed)) *
-                      100
-              )
+                (totals.failed /
+                    (totals.sent + totals.failed)) *
+                100
+            )
             : 0;
 
     const circlePct =
         totals.sent + totals.failed
             ? Math.round(
-                  (totals.delivered /
-                      (totals.sent + totals.failed)) *
-                      100
-              )
+                (totals.delivered /
+                    (totals.sent + totals.failed)) *
+                100
+            )
             : 0;
 
     return (
-        <section className="dashboard">
-            <div className="dashboard-header">
-                <div>
-                    <span className="dashboard-subtitle">
-                        OVERVIEW
-                    </span>
+        <>
+            <section className="dashboard">
+                <div className="dashboard-header">
+                    <div>
+                        <span className="dashboard-subtitle">
+                            OVERVIEW
+                        </span>
 
-                    <h1>Dashboard</h1>
+                        <h1>Dashboard</h1>
 
-                    <p>
-                        Welcome back! Here's what's happening with
-                        your WhatsApp account.
-                    </p>
+                        <p>
+                            Welcome back! Here's what's happening with
+                            your WhatsApp account.
+                        </p>
+                    </div>
+
+                    <div className="dashboard-header-actions">
+
+                        <button
+                            type="button"
+                            className="dashboard-connect-whatsapp"
+                            onClick={() => setShowWhatsAppModal(true)}
+                        >
+                            <i className="bi bi-whatsapp"></i>
+                            Connect WhatsApp
+                        </button>
+
+                        <select
+                            className="dashboard-date-btn dashboard-range"
+                            value={days}
+                            onChange={(e) => setDays(Number(e.target.value))}
+                        >
+                            {RANGES.map((r) => (
+                                <option key={r.days} value={r.days}>
+                                    {r.label}
+                                </option>
+                            ))}
+                        </select>
+
+                        <button
+                            className="dashboard-refresh-btn"
+                            aria-label="Refresh"
+                            onClick={load}
+                            disabled={refreshing}
+                        >
+                            <i
+                                className={`bi bi-arrow-clockwise ${refreshing ? "spin" : ""
+                                    }`}
+                            ></i>
+                        </button>
+
+                    </div>
                 </div>
 
-                <div className="dashboard-header-actions">
-                    <select
-                        className="dashboard-date-btn dashboard-range"
-                        value={days}
-                        onChange={(e) =>
-                            setDays(Number(e.target.value))
-                        }
-                    >
-                        {RANGES.map((r) => (
-                            <option key={r.days} value={r.days}>
-                                {r.label}
-                            </option>
-                        ))}
-                    </select>
+                {error && (
+                    <div className="dashboard-error">
+                        {error}
+                    </div>
+                )}
 
-                    <button
-                        className="dashboard-refresh-btn"
-                        aria-label="Refresh"
-                        onClick={load}
-                        disabled={refreshing}
-                    >
-                        <i
-                            className={`bi bi-arrow-clockwise ${
-                                refreshing ? "spin" : ""
-                            }`}
-                        ></i>
-                    </button>
+                <div className="dashboard-stats">
+                    {stats.map((item) => (
+                        <div className="stat-card" key={item.title}>
+                            <div className="stat-card-top">
+                                <div
+                                    className={`stat-icon ${item.type}`}
+                                >
+                                    <i className={`bi ${item.icon}`}></i>
+                                </div>
+
+                                <span className="stat-change">
+                                    {item.badge}
+                                </span>
+                            </div>
+
+                            <div className="stat-info">
+                                <p>{item.title}</p>
+                                <h2>
+                                    {loading ? "…" : item.value}
+                                </h2>
+                                <span>{item.description}</span>
+                            </div>
+                        </div>
+                    ))}
                 </div>
-            </div>
 
-            {error && (
-                <div className="dashboard-error">
-                    {error}
-                </div>
-            )}
+                <div className="dashboard-middle">
+                    <div className="dashboard-panel analytics-panel">
+                        <div className="panel-header">
+                            <div>
+                                <h3>Get Started</h3>
+                                <p>
+                                    Create something new for your
+                                    customers
+                                </p>
+                            </div>
+                        </div>
 
-            <div className="dashboard-stats">
-                {stats.map((item) => (
-                    <div className="stat-card" key={item.title}>
-                        <div className="stat-card-top">
-                            <div
-                                className={`stat-icon ${item.type}`}
+                        <div className="create-actions">
+                            <button
+                                className="create-card campaign"
+                                onClick={() =>
+                                    nav.push(ROUTES.createCampaign)
+                                }
                             >
-                                <i className={`bi ${item.icon}`}></i>
-                            </div>
+                                <div className="create-card-icon">
+                                    <i className="bi bi-megaphone"></i>
+                                </div>
 
-                            <span className="stat-change">
-                                {item.badge}
-                            </span>
-                        </div>
+                                <h4>Create Campaign</h4>
 
-                        <div className="stat-info">
-                            <p>{item.title}</p>
-                            <h2>
-                                {loading ? "…" : item.value}
-                            </h2>
-                            <span>{item.description}</span>
+                                <p>
+                                    Send an approved template to a group
+                                    of contacts.
+                                </p>
+
+                                <span className="create-card-meta">
+                                    {campaigns.length} campaign
+                                    {campaigns.length === 1 ? "" : "s"} so
+                                    far
+                                </span>
+
+                                <span className="create-card-cta">
+                                    + New campaign{" "}
+                                    <i className="bi bi-arrow-right"></i>
+                                </span>
+                            </button>
+
+                            <button
+                                className="create-card template"
+                                onClick={() =>
+                                    nav.push(ROUTES.templates)
+                                }
+                            >
+                                <div className="create-card-icon">
+                                    <i className="bi bi-file-earmark-plus"></i>
+                                </div>
+
+                                <h4>Create Template</h4>
+
+                                <p>
+                                    Design a message and submit it to Meta
+                                    for approval.
+                                </p>
+
+                                <span className="create-card-meta">
+                                    {templates.length} total · {approved}{" "}
+                                    approved · {pendingTpl} pending
+                                </span>
+
+                                <span className="create-card-cta">
+                                    + New template{" "}
+                                    <i className="bi bi-arrow-right"></i>
+                                </span>
+                            </button>
                         </div>
                     </div>
-                ))}
-            </div>
 
-            <div className="dashboard-middle">
-                <div className="dashboard-panel analytics-panel">
-                    <div className="panel-header">
-                        <div>
-                            <h3>Get Started</h3>
-                            <p>
-                                Create something new for your
-                                customers
-                            </p>
+                    <div className="dashboard-panel quick-actions-panel">
+                        <div className="panel-header">
+                            <div>
+                                <h3>Quick Actions</h3>
+                                <p>
+                                    Manage your WhatsApp easily
+                                </p>
+                            </div>
                         </div>
-                    </div>
 
-                    <div className="create-actions">
-                        <button
-                            className="create-card campaign"
-                            onClick={() =>
-                                nav.push(ROUTES.createCampaign)
-                            }
-                        >
-                            <div className="create-card-icon">
-                                <i className="bi bi-megaphone"></i>
-                            </div>
+                        <div className="quick-actions-list">
+                            <button
+                                className="quick-action"
+                                onClick={() =>
+                                    nav.push(ROUTES.contacts)
+                                }
+                            >
+                                <div className="quick-action-icon green">
+                                    <i className="bi bi-person-plus"></i>
+                                </div>
 
-                            <h4>Create Campaign</h4>
+                                <div>
+                                    <h4>Contacts</h4>
+                                    <p>
+                                        {num(contacts)} saved contacts
+                                    </p>
+                                </div>
 
-                            <p>
-                                Send an approved template to a group
-                                of contacts.
-                            </p>
+                                <i className="bi bi-arrow-up-right action-arrow"></i>
+                            </button>
 
-                            <span className="create-card-meta">
-                                {campaigns.length} campaign
-                                {campaigns.length === 1 ? "" : "s"} so
-                                far
-                            </span>
+                            <button
+                                className="quick-action"
+                                onClick={() =>
+                                    nav.push(ROUTES.campaigns)
+                                }
+                            >
+                                <div className="quick-action-icon blue">
+                                    <i className="bi bi-megaphone"></i>
+                                </div>
 
-                            <span className="create-card-cta">
-                                + New campaign{" "}
-                                <i className="bi bi-arrow-right"></i>
-                            </span>
-                        </button>
+                                <div>
+                                    <h4>All Campaigns</h4>
+                                    <p>
+                                        View counts and recipients
+                                    </p>
+                                </div>
 
-                        <button
-                            className="create-card template"
-                            onClick={() =>
-                                nav.push(ROUTES.templates)
-                            }
-                        >
-                            <div className="create-card-icon">
-                                <i className="bi bi-file-earmark-plus"></i>
-                            </div>
+                                <i className="bi bi-arrow-up-right action-arrow"></i>
+                            </button>
 
-                            <h4>Create Template</h4>
+                            <button
+                                className="quick-action"
+                                onClick={() =>
+                                    nav.push(ROUTES.templates)
+                                }
+                            >
+                                <div className="quick-action-icon purple">
+                                    <i className="bi bi-file-earmark-text"></i>
+                                </div>
 
-                            <p>
-                                Design a message and submit it to Meta
-                                for approval.
-                            </p>
+                                <div>
+                                    <h4>All Templates</h4>
+                                    <p>
+                                        {templates.length} in your account
+                                    </p>
+                                </div>
 
-                            <span className="create-card-meta">
-                                {templates.length} total · {approved}{" "}
-                                approved · {pendingTpl} pending
-                            </span>
+                                <i className="bi bi-arrow-up-right action-arrow"></i>
+                            </button>
 
-                            <span className="create-card-cta">
-                                + New template{" "}
-                                <i className="bi bi-arrow-right"></i>
-                            </span>
-                        </button>
+                            <button
+                                className="quick-action"
+                                onClick={() =>
+                                    nav.push(ROUTES.inbox)
+                                }
+                            >
+                                <div className="quick-action-icon orange">
+                                    <i className="bi bi-chat-left-text"></i>
+                                </div>
+
+                                <div>
+                                    <h4>Open Inbox</h4>
+                                    <p>
+                                        {unread} unread message
+                                        {unread === 1 ? "" : "s"}
+                                    </p>
+                                </div>
+
+                                <i className="bi bi-arrow-up-right action-arrow"></i>
+                            </button>
+                        </div>
                     </div>
                 </div>
 
-                <div className="dashboard-panel quick-actions-panel">
-                    <div className="panel-header">
-                        <div>
-                            <h3>Quick Actions</h3>
-                            <p>
-                                Manage your WhatsApp easily
-                            </p>
-                        </div>
-                    </div>
-
-                    <div className="quick-actions-list">
-                        <button
-                            className="quick-action"
-                            onClick={() =>
-                                nav.push(ROUTES.contacts)
-                            }
-                        >
-                            <div className="quick-action-icon green">
-                                <i className="bi bi-person-plus"></i>
-                            </div>
-
+                <div className="dashboard-bottom">
+                    <div className="dashboard-panel recent-activity-panel">
+                        <div className="panel-header">
                             <div>
-                                <h4>Contacts</h4>
-                                <p>
-                                    {num(contacts)} saved contacts
-                                </p>
+                                <h3>Recent Activity</h3>
+                                <p>Latest campaigns</p>
                             </div>
 
-                            <i className="bi bi-arrow-up-right action-arrow"></i>
-                        </button>
-
-                        <button
-                            className="quick-action"
-                            onClick={() =>
-                                nav.push(ROUTES.campaigns)
-                            }
-                        >
-                            <div className="quick-action-icon blue">
-                                <i className="bi bi-megaphone"></i>
-                            </div>
-
-                            <div>
-                                <h4>All Campaigns</h4>
-                                <p>
-                                    View counts and recipients
-                                </p>
-                            </div>
-
-                            <i className="bi bi-arrow-up-right action-arrow"></i>
-                        </button>
-
-                        <button
-                            className="quick-action"
-                            onClick={() =>
-                                nav.push(ROUTES.templates)
-                            }
-                        >
-                            <div className="quick-action-icon purple">
-                                <i className="bi bi-file-earmark-text"></i>
-                            </div>
-
-                            <div>
-                                <h4>All Templates</h4>
-                                <p>
-                                    {templates.length} in your account
-                                </p>
-                            </div>
-
-                            <i className="bi bi-arrow-up-right action-arrow"></i>
-                        </button>
-
-                        <button
-                            className="quick-action"
-                            onClick={() =>
-                                nav.push(ROUTES.inbox)
-                            }
-                        >
-                            <div className="quick-action-icon orange">
-                                <i className="bi bi-chat-left-text"></i>
-                            </div>
-
-                            <div>
-                                <h4>Open Inbox</h4>
-                                <p>
-                                    {unread} unread message
-                                    {unread === 1 ? "" : "s"}
-                                </p>
-                            </div>
-
-                            <i className="bi bi-arrow-up-right action-arrow"></i>
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <div className="dashboard-bottom">
-                <div className="dashboard-panel recent-activity-panel">
-                    <div className="panel-header">
-                        <div>
-                            <h3>Recent Activity</h3>
-                            <p>Latest campaigns</p>
+                            <button
+                                className="view-all-btn"
+                                onClick={() =>
+                                    nav.push(ROUTES.campaigns)
+                                }
+                            >
+                                View All{" "}
+                                <i className="bi bi-arrow-right"></i>
+                            </button>
                         </div>
 
-                        <button
-                            className="view-all-btn"
-                            onClick={() =>
-                                nav.push(ROUTES.campaigns)
-                            }
-                        >
-                            View All{" "}
-                            <i className="bi bi-arrow-right"></i>
-                        </button>
-                    </div>
-
-                    <div className="activity-table-wrapper">
-                        <table className="activity-table">
-                            <thead>
-                                <tr>
-                                    <th>NAME</th>
-                                    <th>TEMPLATE</th>
-                                    <th>DATE</th>
-                                    <th>MESSAGES</th>
-                                    <th>STATUS</th>
-                                </tr>
-                            </thead>
-
-                            <tbody>
-                                {!loading && recent.length === 0 && (
+                        <div className="activity-table-wrapper">
+                            <table className="activity-table">
+                                <thead>
                                     <tr>
-                                        <td
-                                            colSpan={5}
-                                            className="activity-empty"
-                                        >
-                                            No campaigns yet. Create
-                                            your first campaign above.
-                                        </td>
+                                        <th>NAME</th>
+                                        <th>TEMPLATE</th>
+                                        <th>DATE</th>
+                                        <th>MESSAGES</th>
+                                        <th>STATUS</th>
                                     </tr>
-                                )}
+                                </thead>
 
-                                {recent.map((item) => (
-                                    <tr
-                                        key={item.id}
-                                        className="activity-row"
-                                        onClick={() =>
-                                            nav.push(ROUTES.campaigns)
-                                        }
-                                    >
-                                        <td>
-                                            <div className="activity-name">
-                                                <div className="activity-icon">
-                                                    <i className="bi bi-whatsapp"></i>
+                                <tbody>
+                                    {!loading && recent.length === 0 && (
+                                        <tr>
+                                            <td
+                                                colSpan={5}
+                                                className="activity-empty"
+                                            >
+                                                No campaigns yet. Create
+                                                your first campaign above.
+                                            </td>
+                                        </tr>
+                                    )}
+
+                                    {recent.map((item) => (
+                                        <tr
+                                            key={item.id}
+                                            className="activity-row"
+                                            onClick={() =>
+                                                nav.push(ROUTES.campaigns)
+                                            }
+                                        >
+                                            <td>
+                                                <div className="activity-name">
+                                                    <div className="activity-icon">
+                                                        <i className="bi bi-whatsapp"></i>
+                                                    </div>
+
+                                                    <strong>
+                                                        {item.name}
+                                                    </strong>
                                                 </div>
+                                            </td>
 
-                                                <strong>
-                                                    {item.name}
-                                                </strong>
-                                            </div>
-                                        </td>
+                                            <td>{item.templateName}</td>
 
-                                        <td>{item.templateName}</td>
+                                            <td>
+                                                {fmtDate(item.createdAt)}
+                                            </td>
 
-                                        <td>
-                                            {fmtDate(item.createdAt)}
-                                        </td>
+                                            <td>
+                                                {num(item.sent)} /{" "}
+                                                {num(item.total)}
+                                            </td>
 
-                                        <td>
-                                            {num(item.sent)} /{" "}
-                                            {num(item.total)}
-                                        </td>
-
-                                        <td>
-                                            <span
-                                                className={`activity-status ${
-                                                    item.status ===
-                                                    "COMPLETED"
+                                            <td>
+                                                <span
+                                                    className={`activity-status ${item.status ===
+                                                        "COMPLETED"
                                                         ? "completed"
                                                         : item.status ===
                                                             "FAILED"
-                                                          ? "failed"
-                                                          : "progress"
-                                                }`}
-                                            >
-                                                {item.status ===
-                                                "COMPLETED"
-                                                    ? "Completed"
-                                                    : item.status ===
-                                                        "FAILED"
-                                                      ? "Failed"
-                                                      : "In Progress"}
-                                            </span>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <div className="dashboard-panel delivery-panel">
-                    <div className="panel-header">
-                        <div>
-                            <h3>Delivery Overview</h3>
-                            <p>
-                                Message delivery performance
-                            </p>
+                                                            ? "failed"
+                                                            : "progress"
+                                                        }`}
+                                                >
+                                                    {item.status ===
+                                                        "COMPLETED"
+                                                        ? "Completed"
+                                                        : item.status ===
+                                                            "FAILED"
+                                                            ? "Failed"
+                                                            : "In Progress"}
+                                                </span>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
                         </div>
                     </div>
 
-                    <div className="delivery-chart">
-                        <div
-                            className="delivery-circle"
-                            style={{
-                                background: `conic-gradient(#25d366 ${
-                                    circlePct * 3.6
-                                }deg, #fde2e2 0deg)`,
-                            }}
-                        >
-                            <div className="delivery-circle-inner">
-                                <h2>{circlePct}%</h2>
-                                <span>Delivered</span>
+                    <div className="dashboard-panel delivery-panel">
+                        <div className="panel-header">
+                            <div>
+                                <h3>Delivery Overview</h3>
+                                <p>
+                                    Message delivery performance
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="delivery-chart">
+                            <div
+                                className="delivery-circle"
+                                style={{
+                                    background: `conic-gradient(#25d366 ${circlePct * 3.6
+                                        }deg, #fde2e2 0deg)`,
+                                }}
+                            >
+                                <div className="delivery-circle-inner">
+                                    <h2>{circlePct}%</h2>
+                                    <span>Delivered</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="delivery-details">
+                            <div>
+                                <span>
+                                    <i className="legend-dot sent-dot"></i>{" "}
+                                    Delivered
+                                </span>
+                                <strong>
+                                    {num(totals.delivered)}
+                                </strong>
+                            </div>
+
+                            <div>
+                                <span>
+                                    <i className="legend-dot failed-dot"></i>{" "}
+                                    Failed ({failedPct}%)
+                                </span>
+                                <strong>
+                                    {num(totals.failed)}
+                                </strong>
                             </div>
                         </div>
                     </div>
+                </div>
+            </section>
+            {showWhatsAppModal && (
+                <div
+                    className="whatsapp-modal-overlay"
+                    onClick={() => {
+                        if (!connectingWhatsApp) {
+                            setShowWhatsAppModal(false);
+                        }
+                    }}
+                >
+                    <div
+                        className="whatsapp-connect-modal"
+                        onClick={(e) => e.stopPropagation()}
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="whatsapp-modal-title"
+                    >
+                        <button
+                            type="button"
+                            className="whatsapp-modal-close"
+                            onClick={() => setShowWhatsAppModal(false)}
+                            disabled={connectingWhatsApp}
+                            aria-label="Close"
+                        >
+                            <i className="bi bi-x-lg"></i>
+                        </button>
 
-                    <div className="delivery-details">
-                        <div>
-                            <span>
-                                <i className="legend-dot sent-dot"></i>{" "}
-                                Delivered
-                            </span>
-                            <strong>
-                                {num(totals.delivered)}
-                            </strong>
+                        <div className="whatsapp-modal-logo">
+                            <i className="bi bi-whatsapp"></i>
                         </div>
 
-                        <div>
-                            <span>
-                                <i className="legend-dot failed-dot"></i>{" "}
-                                Failed ({failedPct}%)
-                            </span>
-                            <strong>
-                                {num(totals.failed)}
-                            </strong>
+                        <h2 id="whatsapp-modal-title">
+                            Connect your WhatsApp
+                        </h2>
+
+                        <p className="whatsapp-modal-description">
+                            Connect your WhatsApp Business Account to send
+                            campaigns, manage conversations and communicate
+                            with your customers directly from WhatsAppPro.
+                        </p>
+
+                        <div className="whatsapp-connect-benefits">
+                            <div>
+                                <i className="bi bi-check-circle-fill"></i>
+                                Connect your WhatsApp Business Account
+                            </div>
+
+                            <div>
+                                <i className="bi bi-check-circle-fill"></i>
+                                Send and manage WhatsApp campaigns
+                            </div>
+
+                            <div>
+                                <i className="bi bi-check-circle-fill"></i>
+                                Manage customer conversations
+                            </div>
                         </div>
+
+                        <button
+                            type="button"
+                            className="whatsapp-facebook-login"
+                            onClick={launchWhatsAppSignup}
+                            disabled={!metaSdkReady || connectingWhatsApp}
+                        >
+                            <i className="bi bi-facebook"></i>
+
+                            {!metaSdkReady
+                                ? "Loading Facebook..."
+                                : "Continue with Facebook"}
+                        </button>
+
+                        {connectingWhatsApp && (
+                            <div className="whatsapp-connecting-status">
+                                <span className="whatsapp-loading-spinner"></span>
+                                Connecting your WhatsApp account...
+                            </div>
+                        )}
+
+                        <p className="whatsapp-modal-footer">
+                            You will be redirected to Meta to authorize your
+                            WhatsApp Business Account.
+                        </p>
                     </div>
                 </div>
-            </div>
-        </section>
+            )}
+        </>
     );
 }
 
