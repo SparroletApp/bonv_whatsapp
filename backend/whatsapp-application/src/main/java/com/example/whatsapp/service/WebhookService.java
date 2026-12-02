@@ -42,7 +42,6 @@ public class WebhookService {
 
     @Transactional
     public void handle(String rawBody, Company company) {
-
         try {
             JsonNode root = mapper.readTree(rawBody);
 
@@ -57,11 +56,8 @@ public class WebhookService {
 
                     JsonNode value = change.path("value");
                     String field = change.path("field").asText();
-
                     log.info("Webhook field: {}", field);
-
                     switch (field) {
-
                         case "messages" -> {
                             handleStatuses(value.path("statuses"));
                             handleInbound(value, company);
@@ -83,7 +79,6 @@ public class WebhookService {
                     }
                 }
             }
-
         } catch (Exception e) {
             log.error("Webhook processing failed", e);
             throw new RuntimeException("Webhook processing failed", e);
@@ -208,9 +203,7 @@ public class WebhookService {
         }
 
         for (JsonNode msg : value.path("messages")) {
-
             String wamid = msg.path("id").asText();
-
             if (wamid.isBlank()) {
                 log.warn("Incoming message has no WhatsApp message ID");
                 continue;
@@ -256,9 +249,7 @@ public class WebhookService {
             if (ts > 0) {
                 m.setSentAt(toLocal(ts));
             }
-
             WhatsappEntity saved = repo.save(m);
-
             log.info(
                     "Incoming WhatsApp message saved. ID={}, company={}, sender={}",
                     saved.getId(),
@@ -266,14 +257,9 @@ public class WebhookService {
                     from
             );
             if ("button".equals(type)) {
-
                 try {
-
                     autoReplyService.onButtonClick(company, msg);
-
                 } catch (Exception e) {
-
-                    // Never let a failed auto-reply break webhook processing
                     log.error(
                             "Auto-reply failed for message {}",
                             wamid,

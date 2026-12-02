@@ -5,13 +5,6 @@ export interface CompanyRequestDto {
     companyName: string;
     mailUsername: string;
     mailPassword: string;
-    whatsappAccessToken: string;
-    whatsappApiVersion: string;
-    whatsappAppId: string;
-    whatsappBusinessAccountId: string;
-    whatsappPhoneNumberId: string;
-    whatsappVerifyToken: string;
-    whatsappAppSecret: string;
 }
 
 export interface CompanyIdDto {
@@ -23,34 +16,21 @@ export interface CompanyUpdateDto {
     companyName: string;
     mailUsername: string;
     mailPassword: string;
-    whatsappAccessToken: string;
-    whatsappApiVersion: string;
-    whatsappAppId: string;
-    whatsappBusinessAccountId: string;
-    whatsappPhoneNumberId: string;
-    whatsappVerifyToken: string;
-    whatsappAppSecret: string;
 }
 
 export interface CompanyResponseDto {
     id: number;
     companyName: string;
     mailUsername: string;
-    mailPassword: string;
-    whatsappAccessToken: string;
-    whatsappApiVersion: string;
-    whatsappAppId: string;
-    whatsappBusinessAccountId: string;
-    whatsappPhoneNumberId: string;
-    whatsappVerifyToken: string;
-    whatsappAppSecret: string;
+
+    // WhatsApp connection status only.
+    whatsappConnected?: boolean;
 
     createdAt: string;
     updatedAt: string;
 }
 
 const companyService = {
-
     createCompany: async (
         dto: CompanyRequestDto
     ): Promise<CompanyResponseDto> => {
