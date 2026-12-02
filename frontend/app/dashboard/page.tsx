@@ -83,20 +83,14 @@ interface WhatsAppSignupInfo {
 
 function Dashboard() {
     const nav = useRouter();
-
-    // Dashboard data
     const [campaigns, setCampaigns] = useState<CampaignResponse[]>([]);
     const [templates, setTemplates] = useState<TemplateResponse[]>([]);
     const [conversations, setConversations] = useState<Conversation[]>([]);
     const [categories, setCategories] = useState<CategorySummary[]>([]);
-
-    // Dashboard states
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [error, setError] = useState("");
     const [days, setDays] = useState(30);
-
-    // WhatsApp states
     const [showWhatsAppModal, setShowWhatsAppModal] = useState(false);
     const [metaSdkReady, setMetaSdkReady] = useState(false);
     const [connectingWhatsApp, setConnectingWhatsApp] = useState(false);
@@ -110,17 +104,9 @@ function Dashboard() {
 
     const [currentTime, setCurrentTime] = useState<number | null>(null);
 
-    // --------------------------------------------------
-    // CURRENT TIME
-    // --------------------------------------------------
-
     useEffect(() => {
         setCurrentTime(Date.now());
     }, []);
-
-    // --------------------------------------------------
-    // FACEBOOK SDK INITIALIZATION
-    // --------------------------------------------------
 
     useEffect(() => {
         const appId = process.env.NEXT_PUBLIC_META_APP_ID;
@@ -188,9 +174,6 @@ function Dashboard() {
         }
     }, []);
 
-    // --------------------------------------------------
-    // META EMBEDDED SIGNUP MESSAGE LISTENER
-    // --------------------------------------------------
 
     useEffect(() => {
         const handleMetaMessage = (event: MessageEvent) => {
@@ -202,7 +185,6 @@ function Dashboard() {
                 return;
             }
 
-            // Accept only Facebook-origin messages.
             if (
                 hostname !== "facebook.com" &&
                 !hostname.endsWith(".facebook.com")
@@ -212,7 +194,6 @@ function Dashboard() {
 
             let messageData: any = event.data;
 
-            // Some SDK messages may arrive as JSON strings.
             if (typeof messageData === "string") {
                 try {
                     messageData = JSON.parse(messageData);
@@ -234,10 +215,6 @@ function Dashboard() {
             );
 
             const eventType = messageData.event;
-
-            // ------------------------------------------
-            // SIGNUP FINISHED
-            // ------------------------------------------
 
             if (eventType === "FINISH") {
                 const eventDetails = messageData.data || {};
@@ -281,10 +258,6 @@ function Dashboard() {
                 });
             }
 
-            // ------------------------------------------
-            // SIGNUP CANCELLED
-            // ------------------------------------------
-
             else if (eventType === "CANCEL") {
                 console.warn(
                     "WhatsApp signup cancelled:",
@@ -303,10 +276,6 @@ function Dashboard() {
                     "info"
                 );
             }
-
-            // ------------------------------------------
-            // SIGNUP ERROR
-            // ------------------------------------------
 
             else if (eventType === "ERROR") {
                 console.error(
@@ -343,10 +312,6 @@ function Dashboard() {
         };
     }, []);
 
-    // --------------------------------------------------
-    // LAUNCH WHATSAPP EMBEDDED SIGNUP
-    // --------------------------------------------------
-
     const launchWhatsAppSignup = () => {
         const configId =
             process.env.NEXT_PUBLIC_META_CONFIG_ID;
@@ -370,8 +335,6 @@ function Dashboard() {
 
             return;
         }
-
-        // Reset previous signup information.
         setSignupCode("");
         setSignupInfo(null);
 
@@ -430,10 +393,6 @@ function Dashboard() {
         );
     };
 
-    // --------------------------------------------------
-    // CONNECT WHATSAPP TO BACKEND
-    // --------------------------------------------------
-
     useEffect(() => {
         if (
             !signupCode ||
@@ -491,7 +450,6 @@ function Dashboard() {
                 return;
             }
 
-            // Prevent duplicate API calls.
             signupRequestStartedRef.current = true;
 
             try {
@@ -528,8 +486,6 @@ function Dashboard() {
                         }),
                     }
                 );
-
-                // Handle JSON and text responses.
                 const responseText =
                     await response.text();
 
@@ -577,8 +533,6 @@ function Dashboard() {
                         "Your WhatsApp Business Account has been connected successfully.",
                     "success"
                 );
-
-                // Refresh dashboard information.
                 await load();
 
             } catch (error: any) {
@@ -608,10 +562,6 @@ function Dashboard() {
         connectWhatsApp();
 
     }, [signupCode, signupInfo]);
-
-    // --------------------------------------------------
-    // LOAD DASHBOARD DATA
-    // --------------------------------------------------
 
     const load = useCallback(async () => {
         setRefreshing(true);
@@ -706,11 +656,6 @@ function Dashboard() {
             setRefreshing(false);
         }
     }, []);
-
-    // --------------------------------------------------
-    // DASHBOARD REFRESH
-    // --------------------------------------------------
-
     useEffect(() => {
         load();
 
@@ -720,11 +665,6 @@ function Dashboard() {
 
         return () => clearInterval(timer);
     }, [load]);
-
-    // --------------------------------------------------
-    // FILTER CAMPAIGNS BY DATE
-    // --------------------------------------------------
-
     const inRange = useMemo(() => {
         if (!days || currentTime === null) {
             return campaigns;
@@ -739,11 +679,6 @@ function Dashboard() {
                 new Date(c.createdAt).getTime() >= since
         );
     }, [campaigns, days, currentTime]);
-
-    // --------------------------------------------------
-    // CAMPAIGN TOTALS
-    // --------------------------------------------------
-
     const totals = useMemo(() => {
         const sum = (
             f: (c: CampaignResponse) => number
@@ -773,11 +708,6 @@ function Dashboard() {
                 : 0,
         };
     }, [inRange]);
-
-    // --------------------------------------------------
-    // CONTACT TOTALS
-    // --------------------------------------------------
-
     const contacts = useMemo(
         () =>
             categories.reduce(
@@ -787,10 +717,6 @@ function Dashboard() {
             ),
         [categories]
     );
-
-    // --------------------------------------------------
-    // UNREAD MESSAGES
-    // --------------------------------------------------
 
     const unread = useMemo(
         () =>
@@ -806,10 +732,6 @@ function Dashboard() {
         (c) => c.unreadCount > 0
     ).length;
 
-    // --------------------------------------------------
-    // TEMPLATE COUNTS
-    // --------------------------------------------------
-
     const approved = templates.filter(
         (t) => t.status === "APPROVED"
     ).length;
@@ -818,10 +740,6 @@ function Dashboard() {
         (t) => t.status === "PENDING"
     ).length;
 
-    // --------------------------------------------------
-    // RECENT CAMPAIGNS
-    // --------------------------------------------------
-
     const recent = useMemo(
         () =>
             [...campaigns]
@@ -829,10 +747,6 @@ function Dashboard() {
                 .slice(0, 5),
         [campaigns]
     );
-
-    // --------------------------------------------------
-    // DASHBOARD STATS
-    // --------------------------------------------------
 
     const stats = [
         {
@@ -875,10 +789,6 @@ function Dashboard() {
         },
     ];
 
-    // --------------------------------------------------
-    // DELIVERY CHART
-    // --------------------------------------------------
-
     const failedPct =
         totals.sent + totals.failed
             ? Math.round(
@@ -897,16 +807,9 @@ function Dashboard() {
               )
             : 0;
 
-    // --------------------------------------------------
-    // DASHBOARD UI
-    // --------------------------------------------------
-
     return (
         <>
             <section className="dashboard">
-
-                {/* HEADER */}
-
                 <div className="dashboard-header">
                     <div>
                         <span className="dashboard-subtitle">
@@ -969,15 +872,11 @@ function Dashboard() {
                     </div>
                 </div>
 
-                {/* ERROR */}
-
                 {error && (
                     <div className="dashboard-error">
                         {error}
                     </div>
                 )}
-
-                {/* STATS */}
 
                 <div className="dashboard-stats">
                     {stats.map((item) => (
@@ -1012,11 +911,7 @@ function Dashboard() {
                     ))}
                 </div>
 
-                {/* MIDDLE SECTION */}
-
                 <div className="dashboard-middle">
-
-                    {/* GET STARTED */}
 
                     <div className="dashboard-panel analytics-panel">
                         <div className="panel-header">
@@ -1095,8 +990,6 @@ function Dashboard() {
 
                         </div>
                     </div>
-
-                    {/* QUICK ACTIONS */}
 
                     <div className="dashboard-panel quick-actions-panel">
                         <div className="panel-header">
@@ -1199,13 +1092,7 @@ function Dashboard() {
                         </div>
                     </div>
                 </div>
-
-                {/* BOTTOM SECTION */}
-
                 <div className="dashboard-bottom">
-
-                    {/* RECENT ACTIVITY */}
-
                     <div className="dashboard-panel recent-activity-panel">
                         <div className="panel-header">
                             <div>
@@ -1313,8 +1200,6 @@ function Dashboard() {
                         </div>
                     </div>
 
-                    {/* DELIVERY OVERVIEW */}
-
                     <div className="dashboard-panel delivery-panel">
                         <div className="panel-header">
                             <div>
@@ -1369,9 +1254,6 @@ function Dashboard() {
 
                 </div>
             </section>
-
-            {/* WHATSAPP CONNECT MODAL */}
-
             {showWhatsAppModal && (
                 <div
                     className="whatsapp-modal-overlay"
