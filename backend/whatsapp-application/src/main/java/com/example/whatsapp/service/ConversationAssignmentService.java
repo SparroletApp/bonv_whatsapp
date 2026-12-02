@@ -281,10 +281,6 @@ public class ConversationAssignmentService {
         }
     }
 
-    /**
-     * MANAGER and STAFF can unassign any conversation
-     * belonging to their company.
-     */
     public void unassign(
             UserEntity actor,
             Long companyId,

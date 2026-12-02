@@ -1,3 +1,4 @@
+
 package com.example.whatsapp.config;
 
 import lombok.Getter;
@@ -11,19 +12,13 @@ import org.springframework.context.annotation.Configuration;
 @Setter
 public class WhatsappConfig {
 
-    private String accessToken;
-
-    private String phoneNumberId;
-
-    private String businessAccountId;
-
     private String appId;
-
     private String appSecret;
-
-    private String verifyToken;
-
+    private String embeddedSignupConfigId;
     private String apiVersion;
-
     private String baseUrl;
+    private String accessToken;
+    private String phoneNumberId;
+    private String businessAccountId;
+    private String verifyToken;
 }
