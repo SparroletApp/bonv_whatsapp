@@ -661,6 +661,44 @@ public class WhatsappClient {
         );
     }
 
+    public String exchangeEmbeddedSignupCode(String code) {
+        String url = root()
+                + "/oauth/access_token"
+                + "?client_id=" + URLEncoder.encode(required(config.getAppId(), "Meta App ID"), StandardCharsets.UTF_8)
+                + "&client_secret=" + URLEncoder.encode(required(config.getAppSecret(), "Meta App Secret"), StandardCharsets.UTF_8)
+                + "&code=" + URLEncoder.encode(required(code, "Authorization code"), StandardCharsets.UTF_8);
+        try {
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(url))
+                    .timeout(Duration.ofSeconds(30))
+                    .GET()
+                    .build();
+            JsonNode json = handle(http.send(request, HttpResponse.BodyHandlers.ofString()));
+            String token = json.path("access_token").asText(null);
+            if (token == null || token.isBlank()) {
+                throw new IllegalStateException("Meta did not return an access token.");
+            }
+            return token;
+        } catch (IOException e) {
+            throw new IllegalStateException("Code exchange failed: " + e.getMessage(), e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Code exchange interrupted.", e);
+        }
+    }
+
+    public void subscribeApp(Company company) {
+        post(root(company) + "/" + businessAccountId(company) + "/subscribed_apps",
+                mapper.createObjectNode(), token(company));
+    }
+
+    public void registerPhoneNumber(Company company, String pin) {
+        ObjectNode payload = mapper.createObjectNode();
+        payload.put("messaging_product", "whatsapp");
+        payload.put("pin", pin);
+        post(root(company) + "/" + phoneNumberId(company) + "/register",
+                payload, token(company));
+    }
 
     private JsonNode handle(HttpResponse<String> response)
             throws IOException {
