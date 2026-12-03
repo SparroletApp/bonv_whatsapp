@@ -1,9 +1,7 @@
 package com.example.whatsapp.controller;
 
-
 import com.example.whatsapp.entity.Wallet;
 import com.example.whatsapp.repository.MessageUsageRepository;
-import com.example.whatsapp.service.CompanyAccess;
 import com.example.whatsapp.service.WalletService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
@@ -21,7 +19,6 @@ public class BillingController {
 
     private final WalletService wallets;
     private final MessageUsageRepository usages;
-    private final CompanyAccess access;
 
     public record WalletDto(BigDecimal balance, String currency,
                             BigDecimal creditLimit, BigDecimal lowBalanceThreshold) {}
@@ -35,7 +32,6 @@ public class BillingController {
 
     @GetMapping("/wallet")
     public WalletDto wallet(@RequestParam Long companyId) {
-        access.assertMember(companyId);
         Wallet w = wallets.find(companyId).orElse(null);
         if (w == null) {
             return new WalletDto(BigDecimal.ZERO, "INR", BigDecimal.ZERO, BigDecimal.ZERO);
@@ -47,7 +43,6 @@ public class BillingController {
     public List<TxnDto> transactions(@RequestParam Long companyId,
                                      @RequestParam(defaultValue = "0") int page,
                                      @RequestParam(defaultValue = "20") int size) {
-        access.assertMember(companyId);
         return wallets.history(companyId, PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100)))
                 .map(t -> new TxnDto(t.getId(), t.getType().name(), t.getAmount(), t.getBalanceAfter(),
                         t.getReference(), t.getDescription(), t.getCreatedAt()))
@@ -56,7 +51,6 @@ public class BillingController {
 
     @GetMapping("/usage")
     public UsageDto usage(@RequestParam Long companyId, @RequestParam(defaultValue = "30") int days) {
-        access.assertMember(companyId);
         Instant to = Instant.now().plus(1, ChronoUnit.DAYS);
         Instant from = days > 0 ? Instant.now().minus(days, ChronoUnit.DAYS) : Instant.EPOCH;
 

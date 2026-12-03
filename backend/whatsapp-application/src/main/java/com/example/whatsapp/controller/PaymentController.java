@@ -2,8 +2,6 @@ package com.example.whatsapp.controller;
 
 import com.example.whatsapp.entity.PaymentOrder;
 import com.example.whatsapp.repository.PaymentOrderRepository;
-
-import com.example.whatsapp.service.CompanyAccess;
 import com.example.whatsapp.service.PaymentService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -21,7 +19,6 @@ public class PaymentController {
 
     private final PaymentService payments;
     private final PaymentOrderRepository orders;
-    private final CompanyAccess access;
 
     public record CreateOrderRequest(Long companyId, BigDecimal amount) {}
     public record VerifyRequest(Long companyId, String razorpayOrderId,
@@ -36,7 +33,6 @@ public class PaymentController {
         if (request == null || request.companyId() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Company ID is required");
         }
-        access.assertMember(request.companyId());
         return payments.createOrder(request.companyId(), request.amount());
     }
 
@@ -45,7 +41,6 @@ public class PaymentController {
         if (request == null || request.companyId() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Company ID is required");
         }
-        access.assertMember(request.companyId());
         return map(payments.verify(request.companyId(), request.razorpayOrderId(),
                 request.razorpayPaymentId(), request.razorpaySignature()));
     }
@@ -55,11 +50,9 @@ public class PaymentController {
         if (companyId == null || companyId <= 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid company ID");
         }
-        access.assertMember(companyId);
         return orders.findByCompanyIdOrderByCreatedAtDesc(companyId).stream().map(this::map).toList();
     }
 
-    /** Called by Razorpay. Must be permitAll + CSRF-exempt in SecurityConfig. Auth is the HMAC signature. */
     @PostMapping("/webhook")
     public String webhook(@RequestBody String rawBody,
                           @RequestHeader(value = "X-Razorpay-Signature", required = false) String signature) {
