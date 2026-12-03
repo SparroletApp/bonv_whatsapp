@@ -1,0 +1,2 @@
+ALTER TABLE categories
+DROP CONSTRAINT categories_category_name_key;

@@ -1,14 +1,10 @@
-
 package com.example.whatsapp.service.impl;
 
 import com.example.whatsapp.dto.categorydto.*;
-
 import com.example.whatsapp.entity.CategoryEntity;
 import com.example.whatsapp.entity.Company;
-
 import com.example.whatsapp.repository.CategoryRepository;
 import com.example.whatsapp.repository.CompanyRepository;
-
 import com.example.whatsapp.service.CategoryService;
 
 import lombok.RequiredArgsConstructor;
@@ -38,15 +34,6 @@ public class CategoryServiceImpl implements CategoryService {
                         HttpStatus.NOT_FOUND,
                         "Company not found"
                 ));
-
-        if (categoryRepository.existsByCategoryNameAndCompany_Id(
-                categoryName, dto.getCompanyId())) {
-
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "Category already exists for this company"
-            );
-        }
 
         CategoryEntity category = new CategoryEntity();
 
@@ -98,16 +85,6 @@ public class CategoryServiceImpl implements CategoryService {
                         "Company not found"
                 ));
 
-        categoryRepository.findByCategoryNameAndCompany_Id(
-                        categoryName, dto.getCompanyId())
-                .filter(existing -> !existing.getId().equals(dto.getId()))
-                .ifPresent(existing -> {
-                    throw new ResponseStatusException(
-                            HttpStatus.CONFLICT,
-                            "Category name already exists for this company"
-                    );
-                });
-
         category.setCategoryName(categoryName);
         category.setCompany(company);
 
@@ -130,7 +107,8 @@ public class CategoryServiceImpl implements CategoryService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<CategoryResponseDto> getCategoriesByCompanyId(CategoryCompanyIdDto dto) {
+    public List<CategoryResponseDto> getCategoriesByCompanyId(
+            CategoryCompanyIdDto dto) {
 
         if (dto.getCompanyId() == null || dto.getCompanyId() <= 0) {
             throw new ResponseStatusException(
