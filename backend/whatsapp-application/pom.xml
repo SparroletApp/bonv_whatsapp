@@ -40,6 +40,10 @@
 			<artifactId>libphonenumber</artifactId>
 			<version>8.13.50</version>
 		</dependency>
+		<dependency>
+			<groupId>com.fasterxml.jackson.core</groupId>
+			<artifactId>jackson-databind</artifactId>
+		</dependency>
 
 		<dependency>
 			<groupId>software.amazon.awssdk</groupId>
