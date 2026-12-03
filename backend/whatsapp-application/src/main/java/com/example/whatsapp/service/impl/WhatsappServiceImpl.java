@@ -172,7 +172,6 @@ public class WhatsappServiceImpl implements WhatsappService {
         payload.put("messaging_product", "whatsapp");
         payload.put("recipient_type", "individual");
 
-        // WhatsApp expects the country code without a leading +
         payload.put(
                 "to",
                 request.getRecipientPhone().replaceAll("[^0-9]", "")

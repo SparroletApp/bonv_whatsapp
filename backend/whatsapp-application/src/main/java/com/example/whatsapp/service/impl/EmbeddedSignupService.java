@@ -37,7 +37,6 @@ public class EmbeddedSignupService {
                             "This phone number is already connected to another company.");
                 });
 
-        // Code is valid only ~30 seconds, so exchange immediately.
         String accessToken = whatsappClient.exchangeEmbeddedSignupCode(dto.getCode());
 
         company.setWhatsappAccessToken(accessToken);

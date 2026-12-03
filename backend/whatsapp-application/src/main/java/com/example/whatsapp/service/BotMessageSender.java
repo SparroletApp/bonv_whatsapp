@@ -147,7 +147,6 @@ public class BotMessageSender {
                     JsonNode json = mapper.readTree(response.body());
                     message = json.path("error").path("message").asText(response.body());
                 } catch (Exception ignored) {
-                    // keep raw body
                 }
 
                 throw new IllegalStateException("WhatsApp send failed: " + message);

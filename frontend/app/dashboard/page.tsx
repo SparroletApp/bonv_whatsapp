@@ -84,46 +84,26 @@ interface WhatsAppSignupInfo {
 
 function Dashboard() {
     const nav = useRouter();
-
-    // Dashboard data
     const [campaigns, setCampaigns] = useState<CampaignResponse[]>([]);
     const [templates, setTemplates] = useState<TemplateResponse[]>([]);
     const [conversations, setConversations] = useState<Conversation[]>([]);
     const [categories, setCategories] = useState<CategorySummary[]>([]);
-
-    // Dashboard states
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [error, setError] = useState("");
     const [days, setDays] = useState(30);
-
-    // WhatsApp states
     const [showWhatsAppModal, setShowWhatsAppModal] = useState(false);
     const [metaSdkReady, setMetaSdkReady] = useState(false);
     const [connectingWhatsApp, setConnectingWhatsApp] = useState(false);
-
     const [signupCode, setSignupCode] = useState("");
     const [signupInfo, setSignupInfo] =
         useState<WhatsAppSignupInfo | null>(null);
-
     const signupStartedRef = useRef(false);
     const signupRequestStartedRef = useRef(false);
-
     const [currentTime, setCurrentTime] = useState<number | null>(null);
-
-    // --------------------------------------------------
-    // CURRENT TIME
-    // --------------------------------------------------
-
     useEffect(() => {
         setCurrentTime(Date.now());
     }, []);
-
-    // --------------------------------------------------
-    // LOAD DASHBOARD DATA
-    // (declared before the effects that use it)
-    // --------------------------------------------------
-
     const load = useCallback(async () => {
         setRefreshing(true);
 
@@ -189,10 +169,6 @@ function Dashboard() {
         }
     }, []);
 
-    // --------------------------------------------------
-    // FACEBOOK SDK INITIALIZATION
-    // --------------------------------------------------
-
     useEffect(() => {
         const appId = process.env.NEXT_PUBLIC_META_APP_ID;
 
@@ -254,10 +230,6 @@ function Dashboard() {
         }
     }, []);
 
-    // --------------------------------------------------
-    // META EMBEDDED SIGNUP MESSAGE LISTENER
-    // --------------------------------------------------
-
     useEffect(() => {
         const handleMetaMessage = (event: MessageEvent) => {
             let hostname = "";
@@ -268,7 +240,6 @@ function Dashboard() {
                 return;
             }
 
-            // Accept only Facebook-origin messages.
             if (
                 hostname !== "facebook.com" &&
                 !hostname.endsWith(".facebook.com")
@@ -278,8 +249,8 @@ function Dashboard() {
 
             let messageData: any = event.data;
 
-            // Some SDK messages arrive as JSON strings.
             if (typeof messageData === "string") {
+
                 try {
                     messageData = JSON.parse(messageData);
                 } catch {
@@ -295,9 +266,6 @@ function Dashboard() {
 
             const eventType = messageData.event;
 
-            // Meta sends FINISH for new numbers and
-            // FINISH_ONLY_WABA / FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING
-            // for other flows. Standard signup uses FINISH.
             if (eventType === "FINISH") {
                 const eventDetails = messageData.data || {};
 
@@ -341,7 +309,7 @@ function Dashboard() {
 
                 setSignupCode("");
                 setSignupInfo(null);
-
+                
                 Swal.fire(
                     "Signup Cancelled",
                     "You cancelled WhatsApp signup.",
@@ -373,10 +341,6 @@ function Dashboard() {
         };
     }, []);
 
-    // --------------------------------------------------
-    // LAUNCH WHATSAPP EMBEDDED SIGNUP
-    // --------------------------------------------------
-
     const launchWhatsAppSignup = () => {
         const configId = process.env.NEXT_PUBLIC_META_CONFIG_ID;
 
@@ -399,8 +363,6 @@ function Dashboard() {
 
             return;
         }
-
-        // Reset previous signup information.
         setSignupCode("");
         setSignupInfo(null);
 
@@ -421,8 +383,6 @@ function Dashboard() {
                 } else {
                     console.warn("Meta authorization code was not returned.");
 
-                    // If the CANCEL / ERROR message already reset the flow,
-                    // don't show a second popup.
                     if (!signupStartedRef.current) {
                         return;
                     }
@@ -447,10 +407,6 @@ function Dashboard() {
             }
         );
     };
-
-    // --------------------------------------------------
-    // CONNECT WHATSAPP TO BACKEND
-    // --------------------------------------------------
 
     useEffect(() => {
         if (
@@ -488,8 +444,6 @@ function Dashboard() {
 
                 return;
             }
-
-            // Prevent duplicate API calls (the code is single-use).
             signupRequestStartedRef.current = true;
 
             try {
@@ -524,7 +478,6 @@ function Dashboard() {
                     "success"
                 );
 
-                // Refresh dashboard information.
                 await load();
             } catch (err: any) {
                 console.error("WhatsApp connection error:", err);
@@ -554,10 +507,6 @@ function Dashboard() {
         connectWhatsApp();
     }, [signupCode, signupInfo, load]);
 
-    // --------------------------------------------------
-    // DASHBOARD REFRESH
-    // --------------------------------------------------
-
     useEffect(() => {
         load();
 
@@ -567,10 +516,6 @@ function Dashboard() {
 
         return () => clearInterval(timer);
     }, [load]);
-
-    // --------------------------------------------------
-    // FILTER CAMPAIGNS BY DATE
-    // --------------------------------------------------
 
     const inRange = useMemo(() => {
         if (!days || currentTime === null) {
@@ -584,9 +529,6 @@ function Dashboard() {
         );
     }, [campaigns, days, currentTime]);
 
-    // --------------------------------------------------
-    // CAMPAIGN TOTALS
-    // --------------------------------------------------
 
     const totals = useMemo(() => {
         const sum = (f: (c: CampaignResponse) => number) =>
@@ -682,15 +624,9 @@ function Dashboard() {
               )
             : 0;
 
-    // --------------------------------------------------
-    // DASHBOARD UI
-    // --------------------------------------------------
-
     return (
         <>
             <section className="dashboard">
-                {/* HEADER */}
-
                 <div className="dashboard-header">
                     <div>
                         <span className="dashboard-subtitle">OVERVIEW</span>
@@ -740,11 +676,7 @@ function Dashboard() {
                     </div>
                 </div>
 
-                {/* ERROR */}
-
                 {error && <div className="dashboard-error">{error}</div>}
-
-                {/* STATS */}
 
                 <div className="dashboard-stats">
                     {stats.map((item) => (
@@ -769,12 +701,7 @@ function Dashboard() {
                         </div>
                     ))}
                 </div>
-
-                {/* MIDDLE SECTION */}
-
                 <div className="dashboard-middle">
-                    {/* GET STARTED */}
-
                     <div className="dashboard-panel analytics-panel">
                         <div className="panel-header">
                             <div>
@@ -838,9 +765,6 @@ function Dashboard() {
                             </button>
                         </div>
                     </div>
-
-                    {/* QUICK ACTIONS */}
-
                     <div className="dashboard-panel quick-actions-panel">
                         <div className="panel-header">
                             <div>
@@ -925,10 +849,7 @@ function Dashboard() {
                     </div>
                 </div>
 
-                {/* BOTTOM SECTION */}
-
                 <div className="dashboard-bottom">
-                    {/* RECENT ACTIVITY */}
 
                     <div className="dashboard-panel recent-activity-panel">
                         <div className="panel-header">
@@ -1024,8 +945,6 @@ function Dashboard() {
                         </div>
                     </div>
 
-                    {/* DELIVERY OVERVIEW */}
-
                     <div className="dashboard-panel delivery-panel">
                         <div className="panel-header">
                             <div>
@@ -1073,8 +992,6 @@ function Dashboard() {
                     </div>
                 </div>
             </section>
-
-            {/* WHATSAPP CONNECT MODAL */}
 
             {showWhatsAppModal && (
                 <div

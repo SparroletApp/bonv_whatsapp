@@ -1,4 +1,3 @@
-
 spring:
   application:
     name: bonv
@@ -9,11 +8,14 @@ spring:
     password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
 
-
   jpa:
     hibernate:
       ddl-auto: validate
-    show-sql: true
+    show-sql: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
 
   liquibase:
     enabled: true
@@ -23,6 +25,7 @@ spring:
     multipart:
       max-file-size: 100MB
       max-request-size: 110MB
+
   mail:
     host: smtp.gmail.com
     port: 587
@@ -39,10 +42,8 @@ spring:
           timeout: 5000
           writetimeout: 5000
 
-
 jwt:
   secret: ${JWT_SECRET}
-
 
 garage:
   endpoint: ${GARAGE_ENDPOINT}
@@ -52,7 +53,6 @@ garage:
   region: garage
   public-base-url: ${GARAGE_PUBLIC_BASE_URL}
 
-
 whatsapp:
   cloud:
     app-id: ${WHATSAPP_APP_ID}
@@ -61,7 +61,21 @@ whatsapp:
     api-version: ${WHATSAPP_API_VERSION:v24.0}
     base-url: https://graph.facebook.com
 
+    # Platform (shared-number) WABA, used by ReconciliationService.
+    # Reconciliation is skipped while these are empty.
+#    business-account-id: ${PLATFORM_WABA_ID:}
+#    access-token: ${PLATFORM_WA_TOKEN:}
+
+billing:
+  wallet-currency: INR
+  enforce-balance: true
+  retry-delay-ms: 300000
+  cost-tolerance: 0.50
+
+razorpay:
+  key-id: ${RAZORPAY_KEY_ID:}
+  key-secret: ${RAZORPAY_KEY_SECRET:}
+  webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:}
 
 app:
   base-url: ${APP_BASE_URL}
-

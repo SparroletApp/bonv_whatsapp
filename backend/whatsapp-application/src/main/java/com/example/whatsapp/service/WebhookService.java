@@ -35,6 +35,7 @@ public class WebhookService {
     );
 
     private final WhatsappRepository repo;
+    private final BillingFacade billing;
     private final TemplateService templateService;
     private final AutoReplyService autoReplyService;
     private final ObjectMapper mapper;
@@ -100,6 +101,16 @@ public class WebhookService {
 
             log.info("WhatsApp status received: {} -> {}",
                     wamid, status);
+            JsonNode pricing = s.path("pricing");
+            Boolean billable = pricing.has("billable")
+                    ? pricing.path("billable").asBoolean()
+                    : null;
+            String pricingCategory = pricing.path("category").asText(null);
+            Instant statusTime = ts > 0
+                    ? Instant.ofEpochSecond(ts)
+                    : Instant.now();
+
+            billing.onStatus(wamid, status, billable, pricingCategory, statusTime);
 
             repo.findByWhatsappMessageId(wamid).ifPresentOrElse(m -> {
 
@@ -128,7 +139,6 @@ public class WebhookService {
                     case "failed" -> {
                         m.setStatus("FAILED");
 
-                        // Full payload so the exact Meta error is visible in the logs
                         log.error(
                                 "WhatsApp delivery failed for {}: {}",
                                 wamid,

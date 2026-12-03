@@ -90,10 +90,6 @@ public class ConversationAssignmentService {
         return map;
     }
 
-    /**
-     * MANAGER and STAFF can view conversations belonging to their company.
-     * Assignment ownership does not restrict viewing.
-     */
     @Transactional(readOnly = true)
     public void assertCanView(
             UserEntity user,
@@ -102,14 +98,8 @@ public class ConversationAssignmentService {
     ) {
         assertSameCompany(user, companyId);
         assertValidPhone(phone);
-
-        // All authorized company users can view company conversations.
     }
 
-    /**
-     * MANAGER can reply to any conversation.
-     * STAFF can reply only to conversations assigned to them.
-     */
     @Transactional(readOnly = true)
     public void assertCanReply(
             UserEntity user,
@@ -138,11 +128,6 @@ public class ConversationAssignmentService {
             );
         }
     }
-
-    /**
-     * MANAGER and STAFF can assign or reassign any conversation
-     * belonging to their company.
-     */
     public ConversationAssignment assign(
             UserEntity actor,
             Long companyId,
@@ -177,8 +162,6 @@ public class ConversationAssignmentService {
             );
         }
 
-        // No assignment ownership restriction:
-        // STAFF and MANAGER can both reassign any conversation.
         ConversationAssignment assignment =
                 repo.findByCompany_IdAndPhone(companyId, phone)
                         .orElseGet(() -> {
@@ -241,9 +224,6 @@ public class ConversationAssignmentService {
                 .toList();
     }
 
-    /**
-     * A user can claim an unassigned conversation.
-     */
     public ConversationAssignment claim(
             UserEntity actor,
             Long companyId,

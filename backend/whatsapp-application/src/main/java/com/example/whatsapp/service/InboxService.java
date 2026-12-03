@@ -65,7 +65,6 @@ public class InboxService {
             UserEntity viewer
     ) {
 
-        // 1. Validate authenticated user
         if (viewer == null || viewer.getId() == null) {
             throw new ResponseStatusException(
                     HttpStatus.UNAUTHORIZED,
@@ -73,10 +72,8 @@ public class InboxService {
             );
         }
 
-        // 2. Validate company and WhatsApp configuration
         Company company = getWhatsappCompany(companyId);
 
-        // 3. Validate user belongs to the requested company
         if (viewer.getCompany() == null
                 || viewer.getCompany().getId() == null
                 || !viewer.getCompany().getId().equals(company.getId())) {
@@ -87,14 +84,11 @@ public class InboxService {
             );
         }
 
-        // 4. Identify manager
         boolean manager = Roles.isManager(viewer);
 
-        // 5. Get conversation assignments
         Map<String, ConversationAssignment> assigned =
                 assignments.mapForCompany(companyId);
 
-        // 6. Get unread message counts
         Map<String, Long> unread = new HashMap<>();
 
         for (Object[] r : repo.unreadCounts(companyId)) {
@@ -105,7 +99,6 @@ public class InboxService {
             );
         }
 
-        // 7. Get latest inbound message times
         Map<String, LocalDateTime> lastInbound = new HashMap<>();
 
         for (Object[] r : repo.lastInboundTimes(companyId)) {
@@ -116,24 +109,18 @@ public class InboxService {
             );
         }
 
-        // 8. Get latest conversation per phone number
         return repo.findLatestPerPhone(companyId)
                 .stream()
 
-                // 9. Apply MANAGER / STAFF visibility
                 .filter(m -> {
 
                     if (manager) {
-                        // MANAGER can see every company conversation
                         return true;
                     }
 
                     ConversationAssignment assignment =
                             assigned.get(m.getRecipientPhone());
 
-                    // STAFF can see:
-                    // 1. Unassigned conversations
-                    // 2. Conversations assigned to themselves
                     return assignment == null
                             || (assignment.getAssignedTo() != null
                             && assignment.getAssignedTo().getId() != null
@@ -141,7 +128,6 @@ public class InboxService {
                             .equals(viewer.getId()));
                 })
 
-                // 10. Convert to ConversationDto
                 .map(m -> {
 
                     String phone = m.getRecipientPhone();
@@ -183,7 +169,6 @@ public class InboxService {
                     );
                 })
 
-                // 11. Sort latest conversations first
                 .sorted(
                         Comparator.comparing(
                                 ConversationDto::lastMessageAt,
@@ -721,7 +706,6 @@ public class InboxService {
             out.setStatus("FAILED");
             out.setErrorMessage(errorMessage(ex));
         }
-
         return toDto(repo.save(out));
     }
 
