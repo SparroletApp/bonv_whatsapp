@@ -152,8 +152,6 @@ const inboxService = {
             }
         ),
 
-    // ---- assignment ----
-
     staff: () =>
         api.get<StaffOption[]>(
             "/inbox/staff",
@@ -163,8 +161,6 @@ const inboxService = {
                 },
             }
         ),
-
-    // Claim conversation
     claim: (phone: string) =>
         api.post<void>(
             `/inbox/conversations/${encodeURIComponent(phone)}/claim`,
@@ -177,7 +173,6 @@ const inboxService = {
             }
         ),
 
-    // Assign conversation to staff
     assign: (phone: string, staffId: number) =>
         api.post<void>(
             `/inbox/conversations/${encodeURIComponent(phone)}/assign`,
@@ -192,7 +187,6 @@ const inboxService = {
             }
         ),
 
-    // Release conversation assignment
     unassign: (phone: string) =>
         api.post<void>(
             `/inbox/conversations/${encodeURIComponent(phone)}/unassign`,

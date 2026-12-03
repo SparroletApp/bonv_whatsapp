@@ -21,6 +21,9 @@ public class Company extends BaseEntity {
     @Column(name = "mail_password", length = 500)
     private String mailPassword;
 
+    @Column(name = "whatsapp_number_mode", nullable = false, length = 10)
+    private String whatsappNumberMode = "SHARED";
+
     @Column(name = "whatsapp_access_token", columnDefinition = "TEXT")
     private String whatsappAccessToken;
 

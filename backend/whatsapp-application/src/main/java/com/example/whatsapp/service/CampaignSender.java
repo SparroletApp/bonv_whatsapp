@@ -27,6 +27,7 @@ public class CampaignSender {
     private final CompanyRepository companyRepo;
     private final WhatsappClient client;
     private final ObjectMapper mapper;
+    private final BillingFacade billing;
 
     @Async("campaignExecutor")
     public void sendAsync(Long campaignId) {
@@ -64,6 +65,36 @@ public class CampaignSender {
 
         log.info("Campaign {} has {} pending messages", campaignId, pending.size());
 
+        String templateCategory = null;
+
+        if (!pending.isEmpty()) {
+            WhatsappEntity first = pending.get(0);
+
+            templateCategory = billing.templateCategory(
+                    company, first.getTemplateName(), first.getLanguageCode());
+
+            List<String> phones = pending.stream()
+                    .map(WhatsappEntity::getRecipientPhone)
+                    .toList();
+
+            if (!billing.hasFundsFor(company, templateCategory, phones)) {
+
+                log.warn("Campaign {} blocked: insufficient wallet balance (companyId={})",
+                        campaignId, companyId);
+
+                for (WhatsappEntity m : pending) {
+                    m.setStatus("FAILED");
+                    m.setErrorMessage("Insufficient wallet balance. Recharge and resend.");
+                }
+                messageRepo.saveAll(pending);
+
+                campaign.setStatus("FAILED");
+                campaign.setCompletedAt(AppTime.now());
+                campaignRepo.save(campaign);
+                return;
+            }
+        }
+
         for (WhatsappEntity m : pending) {
             try {
                 m.setStatus("PROCESSING");
@@ -87,6 +118,10 @@ public class CampaignSender {
                 m.setStatus("SENT");
                 m.setSentAt(AppTime.now());
                 m.setErrorMessage(null);
+
+                billing.recordTemplateSend(
+                        company, wamid, campaignId,
+                        m.getTemplateName(), m.getRecipientPhone(), templateCategory);
 
                 log.info("Campaign {} – sent to {} (wamid={})",
                         campaignId, m.getRecipientPhone(), wamid);

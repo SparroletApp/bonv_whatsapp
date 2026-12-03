@@ -69,7 +69,6 @@ public class TemplateService {
     private static final Set<String> IMAGE_MIME_TYPES =
             Set.of("image/jpeg", "image/png");
 
-    // Meta only accepts MP4 and 3GPP for template header videos
     private static final Set<String> VIDEO_MIME_TYPES =
             Set.of("video/mp4", "video/3gpp");
 
@@ -153,7 +152,6 @@ public class TemplateService {
 
             validatePublicMediaUrl(publicUrl);
 
-            // Use the selected company's WhatsApp credentials
             handle = client.uploadTemplateSample(
                     company,
                     file.getBytes(),
@@ -516,7 +514,6 @@ public class TemplateService {
 
         } else if (MEDIA_TYPES.contains(headerType)) {
 
-            // IMAGE or VIDEO
             ObjectNode header = components.addObject();
 
             header.put("type", "HEADER");
@@ -817,7 +814,6 @@ public class TemplateService {
                                 entity.setHeaderText(null);
                             }
 
-                            // IMAGE or VIDEO: keep the media we already stored
                             if (MEDIA_TYPES.contains(format)) {
                                 entity.setHeaderMediaHandle(keepHandle);
                                 entity.setHeaderMediaUrl(keepUrl);
@@ -917,7 +913,6 @@ public class TemplateService {
 
             if (!stale.isEmpty()) {
 
-                // Remove reply-bot rules first, otherwise the foreign key blocks the delete
                 ruleRepo.deleteByAnyTemplateIn(stale);
 
                 repo.deleteAll(stale);
@@ -1119,10 +1114,6 @@ public class TemplateService {
                 : value.trim();
     }
 
-
-    // =========================================================
-    // MAP ENTITY TO RESPONSE
-    // =========================================================
 
     private TemplateResponse map(TemplateEntity entity) {
 

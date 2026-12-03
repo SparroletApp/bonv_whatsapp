@@ -208,7 +208,6 @@ public class BotFlowService {
 
             switch (type) {
 
-                // Main WhatsApp template node
                 case "template" -> {
                     need(data, "templateName", 255, "Template name");
 

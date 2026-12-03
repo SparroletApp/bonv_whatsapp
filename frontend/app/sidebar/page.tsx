@@ -40,6 +40,11 @@ function Sidebar() {
             name: "Companies",
             icon: "bi-buildings",
             path: "/super-admin/companies"
+        },
+        {
+            name: "Usage & Wallets",
+            icon: "bi-cash-coin",
+            path: "/super-admin/usage"
         }
     ];
 
@@ -69,7 +74,7 @@ function Sidebar() {
             icon: "bi-file-earmark-text",
             path: "/templates"
         },
-         {
+        {
             name: "Custom Message",
             icon: "bi-basket",
             path: "/custom-message"
@@ -78,6 +83,11 @@ function Sidebar() {
             name: "Inbox",
             icon: "bi-inbox",
             path: "/inbox"
+        },
+        {
+            name: "Wallet",
+            icon: "bi-wallet2",
+            path: "/wallet"
         }
     ];
 
@@ -182,9 +192,8 @@ function Sidebar() {
                         <Link
                             href={item.path}
                             key={item.path}
-                            className={`sidebar-link ${
-                                isActive(item.path) ? "active" : ""
-                            }`}
+                            className={`sidebar-link ${isActive(item.path) ? "active" : ""
+                                }`}
                             title={collapsed ? item.name : undefined}
                         >
                             <i className={`bi ${item.icon}`} />

@@ -310,6 +310,22 @@ databaseChangeLog:
             path: sql/alter_categories_table.sql
             relativeToChangelogFile: true
 
+  - changeSet:
+      id: create_meta_pricing
+      author: amrutha
+      changes:
+        - sqlFile:
+            path: sql/create_meta_pricing.sql
+            relativeToChangelogFile: true
+
+
+  - changeSet:
+      id: alter_billing_details
+      author: amrutha
+      changes:
+        - sqlFile:
+            path: sql/alter_billing_details.sql
+            relativeToChangelogFile: true
 
 
 

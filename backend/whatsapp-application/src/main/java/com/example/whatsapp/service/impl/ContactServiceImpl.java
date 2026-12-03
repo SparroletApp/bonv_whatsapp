@@ -295,7 +295,6 @@ public class ContactServiceImpl implements ContactService {
 
         response.setCategoryIds(categoryIds);
 
-        // Return company ID
         response.setCompanyId(
                 contact.getCompany() != null
                         ? contact.getCompany().getId()

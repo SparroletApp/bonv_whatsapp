@@ -373,8 +373,6 @@ export default function InboxPage() {
     const [loadingTemplates, setLoadingTemplates] = useState(false);
     const [sendingTemplate, setSendingTemplate] = useState(false);
     const [templateError, setTemplateError] = useState("");
-
-    // assignment state (role comes from sessionStorage, "mine" comes from the backend)
     const [isManager, setIsManager] = useState(false);
     const [staffList, setStaffList] = useState<StaffOption[]>([]);
     const [assigning, setAssigning] = useState(false);
@@ -569,8 +567,6 @@ export default function InboxPage() {
             });
             return;
         }
-
-        // Check again before creating to avoid duplicate contacts.
         await loadCategoriesAndContacts();
 
         const existingContact = findActiveContact();
@@ -872,9 +868,6 @@ const canRelease = isAssigned;
 
             await action();
             await loadConvs();
-
-            // Staff handing a conversation to another staff member
-            // should no longer keep that conversation open.
             if (leaveChatAfter) {
                 activePhoneRef.current = null;
                 setActive(null);
@@ -890,8 +883,6 @@ const canRelease = isAssigned;
         }
     };
 
-
-    // CLAIM CONVERSATION - ASSIGN TO YOURSELF
     const claimActive = async () => {
         if (!active || assigning) return;
 

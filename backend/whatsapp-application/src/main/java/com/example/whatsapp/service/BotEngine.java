@@ -303,15 +303,6 @@ public class BotEngine {
         );
     }
 
-    // =========================================================
-    // SEND + SAVE TO INBOX
-    // =========================================================
-
-    /**
-     * Sends a text message directly through WhatsappClient so the
-     * WhatsApp message ID is returned, then saves it to the inbox.
-     * The ID lets delivered / read status webhooks update the row.
-     */
     private void sendText(Company company, String to, String text) {
         String waId = client.sendText(company, to, text);
         record(company, to, "TEXT", text, null, null, null, waId);
@@ -647,7 +638,6 @@ public class BotEngine {
             );
         }
 
-        // Fallback path.
         if (next == null) {
             next = nextEdge(
                     graph,
