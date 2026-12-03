@@ -4,8 +4,8 @@ package com.example.whatsapp.service;
 import com.example.whatsapp.entity.BillingEnums;
 import com.example.whatsapp.entity.PaymentOrder;
 import com.example.whatsapp.repository.PaymentOrderRepository;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -43,7 +43,7 @@ public class PaymentService {
 
     private final PaymentOrderRepository orders;
     private final WalletService wallets;
-    private final ObjectMapper mapper;
+    private final JsonMapper mapper;
 
     private final RestClient http =
             RestClient.create("https://api.razorpay.com");
