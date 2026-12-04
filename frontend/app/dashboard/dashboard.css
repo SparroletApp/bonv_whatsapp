@@ -859,6 +859,163 @@
     font-weight: 600;
 }
 
+/* Place next to dashboard.css */
+
+.billing-strip {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 16px 20px;
+    margin-bottom: 20px;
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-left: 4px solid #25d366;
+    border-radius: 14px;
+    flex-wrap: wrap;
+}
+
+.billing-strip.warn {
+    border-left-color: #f59e0b;
+    background: #fffbeb;
+}
+
+.billing-strip.danger {
+    border-left-color: #ef4444;
+    background: #fef2f2;
+}
+
+.billing-strip-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #e8f9ef;
+    color: #128c4a;
+    font-size: 20px;
+    flex-shrink: 0;
+}
+
+.billing-strip.warn .billing-strip-icon {
+    background: #fef3c7;
+    color: #b45309;
+}
+
+.billing-strip.danger .billing-strip-icon {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.billing-strip-main {
+    flex: 1 1 260px;
+    min-width: 220px;
+}
+
+.billing-strip-top {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.billing-strip-top h3 {
+    margin: 0;
+    font-size: 16px;
+}
+
+.billing-strip-main p {
+    margin: 4px 0 0;
+    font-size: 13px;
+    color: #6b7280;
+    line-height: 1.45;
+}
+
+.billing-badge {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: 999px;
+}
+
+.billing-badge.credit {
+    background: #e8f9ef;
+    color: #128c4a;
+}
+
+.billing-badge.direct {
+    background: #e0e7ff;
+    color: #3730a3;
+}
+
+.billing-strip-figures {
+    display: flex;
+    gap: 24px;
+    flex-wrap: wrap;
+}
+
+.billing-strip-figures div {
+    display: flex;
+    flex-direction: column;
+}
+
+.billing-strip-figures span {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #6b7280;
+}
+
+.billing-strip-figures strong {
+    font-size: 20px;
+}
+
+.billing-strip-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.billing-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 9px 16px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #111827;
+    background: #ffffff;
+    border: 1px solid #d1d5db;
+    border-radius: 10px;
+    cursor: pointer;
+    text-decoration: none;
+}
+
+.billing-btn.primary {
+    color: #ffffff;
+    background: #25d366;
+    border-color: #25d366;
+}
+
+.billing-btn:hover {
+    filter: brightness(0.96);
+}
+
+@media (max-width: 640px) {
+    .billing-strip {
+        padding: 14px;
+    }
+
+    .billing-strip-actions {
+        width: 100%;
+    }
+
+    .billing-btn {
+        flex: 1;
+        justify-content: center;
+    }
+} 
+
 .whatsapp-loading-spinner {
     width: 16px;
     height: 16px;

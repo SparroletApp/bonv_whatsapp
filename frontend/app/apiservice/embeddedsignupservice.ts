@@ -1,15 +1,18 @@
 import api from "./apiservice";
 
+export type BillingCurrency = "INR" | "USD" | "AUD" | "EUR" | "GBP" | "IDR";
+
 export interface EmbeddedSignupRequest {
     code: string;
     wabaId: string;
     phoneNumberId: string;
+    billingCurrency: BillingCurrency;
 }
 
 export interface EmbeddedSignupResponse {
     message: string;
+    billingMode?: "WALLET" | "META_DIRECT";
 }
-
 const embeddedSignupService = {
     connect: async (
         payload: EmbeddedSignupRequest

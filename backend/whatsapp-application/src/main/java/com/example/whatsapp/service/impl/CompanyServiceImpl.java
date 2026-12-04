@@ -1,4 +1,3 @@
-
 package com.example.whatsapp.service.impl;
 
 import com.example.whatsapp.dto.companydto.CompanyIdDto;
@@ -17,11 +16,15 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
 @Transactional
 public class CompanyServiceImpl implements CompanyService {
+
+    private static final Set<String> SUPPORTED_CURRENCIES =
+            Set.of("AUD", "EUR", "GBP", "IDR", "INR", "USD");
 
     private final CompanyRepository companyRepository;
 
@@ -43,13 +46,13 @@ public class CompanyServiceImpl implements CompanyService {
         company.setWhatsappPhoneNumberId(dto.getWhatsappPhoneNumberId());
         company.setWhatsappVerifyToken(dto.getWhatsappVerifyToken());
         company.setWhatsappAppSecret(dto.getWhatsappAppSecret());
+        company.setBillingCurrency(normalizeCurrency(dto.getBillingCurrency()));
         return mapToResponse(companyRepository.save(company));
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<CompanyResponseDto> getAllCompanies() {
-
         return companyRepository.findAll()
                 .stream()
                 .map(this::mapToResponse)
@@ -85,6 +88,10 @@ public class CompanyServiceImpl implements CompanyService {
         company.setWhatsappPhoneNumberId(dto.getWhatsappPhoneNumberId());
         company.setWhatsappVerifyToken(dto.getWhatsappVerifyToken());
         company.setWhatsappAppSecret(dto.getWhatsappAppSecret());
+        // only overwrite when provided, so an update can't accidentally wipe it
+        if (dto.getBillingCurrency() != null) {
+            company.setBillingCurrency(normalizeCurrency(dto.getBillingCurrency()));
+        }
         return mapToResponse(companyRepository.save(company));
     }
 
@@ -95,6 +102,16 @@ public class CompanyServiceImpl implements CompanyService {
                         HttpStatus.NOT_FOUND, "Company not found"));
         companyRepository.delete(company);
         return "Company deleted successfully";
+    }
+
+    private String normalizeCurrency(String currency) {
+        if (currency == null || currency.isBlank()) return null;
+        String v = currency.trim().toUpperCase();
+        if (!SUPPORTED_CURRENCIES.contains(v)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Unsupported billing currency. Use one of: " + SUPPORTED_CURRENCIES);
+        }
+        return v;
     }
 
     private CompanyResponseDto mapToResponse(Company company) {
@@ -110,9 +127,9 @@ public class CompanyServiceImpl implements CompanyService {
         dto.setWhatsappPhoneNumberId(company.getWhatsappPhoneNumberId());
         dto.setWhatsappVerifyToken(company.getWhatsappVerifyToken());
         dto.setWhatsappAppSecret(company.getWhatsappAppSecret());
+        dto.setBillingCurrency(company.getBillingCurrency());
         dto.setCreatedAt(company.getCreatedAt());
         dto.setUpdatedAt(company.getUpdatedAt());
-
         return dto;
     }
 }

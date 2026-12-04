@@ -1,9 +1,11 @@
 package com.example.whatsapp.controller;
 
+import com.example.whatsapp.entity.BillingMode;
 import com.example.whatsapp.entity.Wallet;
 import com.example.whatsapp.repository.MessageUsageRepository;
 import com.example.whatsapp.service.WalletService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.web.bind.annotation.*;
 
@@ -20,8 +22,13 @@ public class BillingController {
     private final WalletService wallets;
     private final MessageUsageRepository usages;
 
+    // Empty until Meta approves you as a Solution Partner and gives you a credit line.
+    @Value("${meta.credit-line-id:}")
+    private String creditLineId;
+
     public record WalletDto(BigDecimal balance, String currency,
-                            BigDecimal creditLimit, BigDecimal lowBalanceThreshold) {}
+                            BigDecimal creditLimit, BigDecimal lowBalanceThreshold,
+                            String billingMode) {}
 
     public record TxnDto(Long id, String type, BigDecimal amount, BigDecimal balanceAfter,
                          String reference, String description, Instant createdAt) {}
@@ -34,9 +41,16 @@ public class BillingController {
     public WalletDto wallet(@RequestParam Long companyId) {
         Wallet w = wallets.find(companyId).orElse(null);
         if (w == null) {
-            return new WalletDto(BigDecimal.ZERO, "INR", BigDecimal.ZERO, BigDecimal.ZERO);
+            // No wallet yet: wallet mode only makes sense if we actually have a credit line.
+            BillingMode fallback = creditLineId == null || creditLineId.isBlank()
+                    ? BillingMode.META_DIRECT
+                    : BillingMode.WALLET;
+            return new WalletDto(BigDecimal.ZERO, "INR", BigDecimal.ZERO, BigDecimal.ZERO,
+                    fallback.name());
         }
-        return new WalletDto(w.getBalance(), w.getCurrency(), w.getCreditLimit(), w.getLowBalanceThreshold());
+        BillingMode mode = w.getBillingMode() == null ? BillingMode.WALLET : w.getBillingMode();
+        return new WalletDto(w.getBalance(), w.getCurrency(), w.getCreditLimit(),
+                w.getLowBalanceThreshold(), mode.name());
     }
 
     @GetMapping("/transactions")

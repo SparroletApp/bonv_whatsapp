@@ -1,6 +1,7 @@
 package com.example.whatsapp.service;
 
 import com.example.whatsapp.entity.BillingEnums;
+import com.example.whatsapp.entity.BillingMode;
 import com.example.whatsapp.entity.Wallet;
 import com.example.whatsapp.entity.WalletTransaction;
 import com.example.whatsapp.repository.WalletRepository;
@@ -37,11 +38,28 @@ public class WalletService {
         return wallets.findByCompanyId(companyId).isPresent();
     }
 
+    /**
+     * Pre-send check.
+     * META_DIRECT: Meta charges the customer's own card, so the wallet must not block sending.
+     * WALLET: balance plus credit limit must cover the estimated cost.
+     */
     @Transactional(readOnly = true)
     public boolean canSend(Long companyId, BigDecimal estimatedCost) {
         return wallets.findByCompanyId(companyId)
-                .map(w -> w.getBalance().add(w.getCreditLimit()).compareTo(estimatedCost) >= 0)
+                .map(w -> {
+                    if (w.getBillingMode() == BillingMode.META_DIRECT) return true;
+                    return w.getBalance().add(w.getCreditLimit()).compareTo(estimatedCost) >= 0;
+                })
                 .orElse(false);
+    }
+
+    /** Called from the Embedded Signup connect flow: WALLET if the credit line was attached, else META_DIRECT. */
+    @Transactional
+    public Wallet setBillingMode(Long companyId, BillingMode mode, String currency) {
+        Wallet w = wallets.lockByCompanyId(companyId).orElseGet(() -> createWallet(companyId, currency));
+        w.setBillingMode(mode);
+        w.setUpdatedAt(Instant.now());
+        return wallets.save(w);
     }
 
     @Transactional

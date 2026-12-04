@@ -44,5 +44,7 @@ public class Company extends BaseEntity {
 
     @Column(name = "whatsapp_app_secret", length = 500)
     private String whatsappAppSecret;
+    @Column(name = "billing_currency", length = 3)
+    private String billingCurrency;
 
 }
