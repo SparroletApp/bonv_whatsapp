@@ -310,18 +310,14 @@ export default function InboxPage() {
     const [contactSearch, setContactSearch] = useState("");
     const [loadingContacts, setLoadingContacts] = useState(false);
     const [categories, setCategories] = useState<CategoryResponseDto[]>([]);
-
     const [contactCategoryMap, setContactCategoryMap] =
         useState<Record<string, number[]>>({});
-
     const [activeFilter, setActiveFilter] = useState<
         "ALL" | "UNREAD" | "CLOSED" | "UNASSIGNED"
     >("ALL");
-
     const [selectedCategoryId, setSelectedCategoryId] =
         useState<number | null>(null);
     const categoryRowRef = useRef<HTMLDivElement>(null);
-
     const handleCategoryWheel = (e: React.WheelEvent<HTMLDivElement>) => {
         if (!categoryRowRef.current) return;
         if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
@@ -331,9 +327,7 @@ export default function InboxPage() {
 
     const findActiveContact = () => {
         if (!active?.phone) return null;
-
         const activePhoneKeys = getPhoneKeys(active.phone);
-
         return allContacts.find((contact) => {
             const contactPhoneKeys = getPhoneKeys(
                 contact.phone ??
@@ -347,11 +341,8 @@ export default function InboxPage() {
             );
         }) || null;
     };
-
     const activeContact = findActiveContact();
-
     const [loadingFilters, setLoadingFilters] = useState(false);
-
     const [text, setText] = useState("");
     const [error, setError] = useState("");
     const [search, setSearch] = useState("");
@@ -376,7 +367,6 @@ export default function InboxPage() {
     const [isManager, setIsManager] = useState(false);
     const [staffList, setStaffList] = useState<StaffOption[]>([]);
     const [assigning, setAssigning] = useState(false);
-
     const fileInput = useRef<HTMLInputElement>(null);
     const recRef = useRef<MediaRecorder | null>(null);
     const chunksRef = useRef<Blob[]>([]);
@@ -384,8 +374,6 @@ export default function InboxPage() {
     const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
     const bottom = useRef<HTMLDivElement>(null);
     const activePhoneRef = useRef<string | null>(null);
-
-
     const loadCategoriesAndContacts = async () => {
         try {
             setLoadingFilters(true);
@@ -476,11 +464,7 @@ export default function InboxPage() {
                     });
                 });
             }
-
             setContactCategoryMap(categoryMap);
-
-
-
         } catch (error) {
             console.error(
                 "Unable to load company categories and contacts:",
@@ -490,22 +474,14 @@ export default function InboxPage() {
             setLoadingFilters(false);
         }
     };
-
-
-
     const openEditContact = async () => {
         if (!active) return;
-
         try {
             setError("");
-
             const response = await contactService.getAllContacts();
             const contacts = unwrapResponse<any[]>(response);
-
-
             const activePhone = normalizePhone(active.phone);
             const activeLast10 = activePhone.slice(-10);
-
             const contact = Array.isArray(contacts)
                 ? contacts.find((item) => {
                     const contactPhone = normalizePhone(
@@ -514,7 +490,6 @@ export default function InboxPage() {
                         item.mobile ??
                         item.phoneNumber
                     );
-
                     return (
                         contactPhone === activePhone ||
                         (
@@ -525,29 +500,22 @@ export default function InboxPage() {
                     );
                 })
                 : null;
-
             if (!contact) {
                 setError("Contact details not found. Check the browser console for the contact API response.");
                 return;
             }
-
-
             setEditingContactId(Number(contact.id));
             setShowEditContact(true);
-
         } catch (error) {
             console.error("Edit contact error:", error);
             setError(apiError(error));
         }
     };
-
     const addActiveContact = async () => {
         if (!active) return;
-
         const companyId = Number(
             sessionStorage.getItem("companyId")
         );
-
         if (!companyId || !Number.isInteger(companyId) || companyId <= 0) {
             Swal.fire({
                 icon: "error",
@@ -557,7 +525,6 @@ export default function InboxPage() {
             });
             return;
         }
-
         if (categories.length === 0) {
             Swal.fire({
                 icon: "warning",
@@ -568,9 +535,7 @@ export default function InboxPage() {
             return;
         }
         await loadCategoriesAndContacts();
-
         const existingContact = findActiveContact();
-
         if (existingContact) {
             Swal.fire({
                 icon: "info",
@@ -696,7 +661,6 @@ export default function InboxPage() {
                 allowEscapeKey: false,
                 didOpen: () => Swal.showLoading(),
             });
-
             await contactService.createContact({
                 name: result.value.name,
                 phone: normalizePhone(active.phone),
