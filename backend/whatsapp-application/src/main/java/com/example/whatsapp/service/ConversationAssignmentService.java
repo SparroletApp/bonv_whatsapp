@@ -3,7 +3,6 @@ package com.example.whatsapp.service;
 
 import com.example.whatsapp.dto.inbox.StaffOptionDto;
 import com.example.whatsapp.entity.ConversationAssignment;
-import com.example.whatsapp.entity.Company;
 import com.example.whatsapp.entity.Roles;
 import com.example.whatsapp.entity.UserEntity;
 import com.example.whatsapp.repository.CompanyRepository;

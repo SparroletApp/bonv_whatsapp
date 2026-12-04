@@ -1,3 +1,4 @@
+
 package com.example.whatsapp.service;
 
 import com.example.whatsapp.entity.Company;
@@ -35,7 +36,6 @@ public class WebhookService {
     );
 
     private final WhatsappRepository repo;
-    private final BillingFacade billing;
     private final TemplateService templateService;
     private final AutoReplyService autoReplyService;
     private final ObjectMapper mapper;
@@ -57,8 +57,11 @@ public class WebhookService {
 
                     JsonNode value = change.path("value");
                     String field = change.path("field").asText();
+
                     log.info("Webhook field: {}", field);
+
                     switch (field) {
+
                         case "messages" -> {
                             handleStatuses(value.path("statuses"));
                             handleInbound(value, company);
@@ -80,6 +83,7 @@ public class WebhookService {
                     }
                 }
             }
+
         } catch (Exception e) {
             log.error("Webhook processing failed", e);
             throw new RuntimeException("Webhook processing failed", e);
@@ -101,16 +105,6 @@ public class WebhookService {
 
             log.info("WhatsApp status received: {} -> {}",
                     wamid, status);
-            JsonNode pricing = s.path("pricing");
-            Boolean billable = pricing.has("billable")
-                    ? pricing.path("billable").asBoolean()
-                    : null;
-            String pricingCategory = pricing.path("category").asText(null);
-            Instant statusTime = ts > 0
-                    ? Instant.ofEpochSecond(ts)
-                    : Instant.now();
-
-            billing.onStatus(wamid, status, billable, pricingCategory, statusTime);
 
             repo.findByWhatsappMessageId(wamid).ifPresentOrElse(m -> {
 
@@ -174,7 +168,8 @@ public class WebhookService {
                 err.path("message").asText("Delivery failed")
         );
 
-        String details = err.path("error_data").path("details").asText("");
+        String details = err.path("error_data")
+                .path("details").asText("");
 
         StringBuilder sb = new StringBuilder();
 
@@ -213,7 +208,9 @@ public class WebhookService {
         }
 
         for (JsonNode msg : value.path("messages")) {
+
             String wamid = msg.path("id").asText();
+
             if (wamid.isBlank()) {
                 log.warn("Incoming message has no WhatsApp message ID");
                 continue;
@@ -223,20 +220,26 @@ public class WebhookService {
                 log.info("Duplicate webhook message ignored: {}", wamid);
                 continue;
             }
+
             String from = msg.path("from").asText();
             String type = msg.path("type").asText("unknown");
+
             if (from.isBlank()) {
                 log.warn("Incoming message has no sender number");
                 continue;
             }
+
             WhatsappEntity m = new WhatsappEntity();
+
             m.setCompany(company);
             m.setDirection("INBOUND");
             m.setStatus("RECEIVED");
             m.setAgentRead(false);
             m.setWhatsappMessageId(wamid);
             m.setRecipientPhone(from);
+
             String profile = names.get(from);
+
             m.setRecipientName(
                     profile == null || profile.isBlank()
                             ? from
@@ -246,6 +249,7 @@ public class WebhookService {
             m.setMessageType(type.toUpperCase());
 
             m.setMessage(extractText(msg, type));
+
             if (MEDIA_TYPES.contains(type)) {
 
                 JsonNode media = msg.path(type);
@@ -259,16 +263,20 @@ public class WebhookService {
             if (ts > 0) {
                 m.setSentAt(toLocal(ts));
             }
+
             WhatsappEntity saved = repo.save(m);
+
             log.info(
                     "Incoming WhatsApp message saved. ID={}, company={}, sender={}",
                     saved.getId(),
                     company.getCompanyName(),
                     from
             );
+
             if ("button".equals(type)) {
                 try {
                     autoReplyService.onButtonClick(company, msg);
+
                 } catch (Exception e) {
                     log.error(
                             "Auto-reply failed for message {}",
