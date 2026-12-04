@@ -225,7 +225,7 @@ function Category() {
                             ) : currentCategories.length === 0 ? (
                                 <tr>
                                     <td colSpan={5} className="category-message">
-                                        No broadcast found.
+                                        No tags found.
                                     </td>
                                 </tr>
                             ) : (
