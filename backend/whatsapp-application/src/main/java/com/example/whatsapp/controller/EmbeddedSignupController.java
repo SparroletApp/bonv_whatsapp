@@ -33,4 +33,6 @@ public class EmbeddedSignupController {
                     .body(Map.of("message", e.getMessage()));
         }
     }
+
+
 }

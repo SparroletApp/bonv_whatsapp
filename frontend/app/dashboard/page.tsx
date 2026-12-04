@@ -212,6 +212,7 @@ function Dashboard() {
         }
     }, []);
 
+
     const handleDisconnectWhatsApp = async () => {
         const result = await Swal.fire({
             title: "Disconnect WhatsApp?",
@@ -241,7 +242,8 @@ function Dashboard() {
         try {
             setDisconnectingWhatsApp(true);
 
-            const response = await embeddedSignupService.disconnect(companyId);
+            // Call CompanyService instead of EmbeddedSignupService
+            const response = await companyService.disconnectWhatsApp(companyId);
 
             setWhatsappConnected(false);
 
@@ -271,6 +273,7 @@ function Dashboard() {
             setDisconnectingWhatsApp(false);
         }
     };
+
 
     useEffect(() => {
         const appId = process.env.NEXT_PUBLIC_META_APP_ID;

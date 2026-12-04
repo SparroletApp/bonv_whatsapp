@@ -45,20 +45,15 @@ public class CompanyController {
 
         return ResponseEntity.ok(companyService.getCompanyById(dto));
     }
-
     @DeleteMapping("/disconnect")
     public ResponseEntity<Map<String, String>> disconnect(
             @RequestHeader("X-Company-Id") Long companyId) {
 
-        try {
-            return ResponseEntity.ok(
-                    Map.of("message", companyService.disconnectWhatsApp(companyId))
-            );
+        String message = companyService.disconnectWhatsApp(companyId);
 
-        } catch (ResponseStatusException e) {
-            return ResponseEntity.status(e.getStatusCode())
-                    .body(Map.of("message", String.valueOf(e.getReason())));
-        }
+        return ResponseEntity.ok(
+                Map.of("message", message)
+        );
     }
 
     @PostMapping("/update")

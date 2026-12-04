@@ -92,6 +92,20 @@ const companyService = {
             dto
         );
     },
+
+    // Disconnect WhatsApp from the company
+    disconnectWhatsApp: async (
+        companyId: number
+    ): Promise<{ message: string }> => {
+        return api.delete<{ message: string }>(
+            "/companies/disconnect",
+            {
+                headers: {
+                    "X-Company-Id": String(companyId),
+                },
+            }
+        );
+    },
 };
 
 export default companyService;
