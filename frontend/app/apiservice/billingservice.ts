@@ -6,6 +6,7 @@ export const unwrap = <T,>(r: any): T =>
 
 export interface WalletInfo {
     balance: number; currency: string; creditLimit: number; lowBalanceThreshold: number;
+    billingMode?: "WALLET" | "META_DIRECT";
 }
 export interface WalletTxn {
     id: number; type: string; amount: number; balanceAfter: number;

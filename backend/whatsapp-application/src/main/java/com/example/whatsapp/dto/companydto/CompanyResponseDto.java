@@ -21,7 +21,7 @@ public class CompanyResponseDto {
     private String whatsappPhoneNumberId;
     private String whatsappVerifyToken;
     private String whatsappAppSecret;
-
+    private String billingCurrency;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

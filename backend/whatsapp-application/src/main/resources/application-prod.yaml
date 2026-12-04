@@ -60,11 +60,10 @@ whatsapp:
     embedded-signup-config-id: ${META_EMBEDDED_SIGNUP_CONFIG_ID}
     api-version: ${WHATSAPP_API_VERSION:v24.0}
     base-url: https://graph.facebook.com
+  partner:
+    credit-line-id: ${META_CREDIT_LINE_ID}
+    system-token: ${META_SYSTEM_TOKEN}
 
-    # Platform (shared-number) WABA, used by ReconciliationService.
-    # Reconciliation is skipped while these are empty.
-#    business-account-id: ${PLATFORM_WABA_ID:}
-#    access-token: ${PLATFORM_WA_TOKEN:}
 
 billing:
   wallet-currency: INR

@@ -18,5 +18,6 @@ public class CompanyUpdateDto {
     private String whatsappBusinessAccountId;
     private String whatsappPhoneNumberId;
     private String whatsappVerifyToken;
+    private String billingCurrency;
     private String whatsappAppSecret;
 }

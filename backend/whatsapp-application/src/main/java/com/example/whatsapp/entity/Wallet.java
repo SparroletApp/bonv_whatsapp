@@ -38,5 +38,9 @@ public class Wallet {
 
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt = Instant.now();
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "billing_mode", nullable = false, length = 20)
+    private BillingMode billingMode = BillingMode.WALLET;
 }
 

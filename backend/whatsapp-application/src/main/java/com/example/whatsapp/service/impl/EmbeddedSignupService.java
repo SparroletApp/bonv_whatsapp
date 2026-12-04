@@ -22,6 +22,7 @@ public class EmbeddedSignupService {
     private final CompanyRepository companyRepository;
     private final WhatsappClient whatsappClient;
     private final WhatsappConfig config;
+    private final CreditLineService creditLineService;
 
     @Transactional
     public String connect(Long companyId, EmbeddedSignupRequestDto dto) {
@@ -59,6 +60,29 @@ public class EmbeddedSignupService {
         }
 
         companyRepository.save(company);
-        return "WhatsApp Business Account connected successfully.";
+
+        String creditNote = shareCreditLineSafely(company);
+
+        return "WhatsApp Business Account connected successfully. " + creditNote;
+    }
+
+    private String shareCreditLineSafely(Company company) {
+        String currency = company.getBillingCurrency() == null
+                ? null : company.getBillingCurrency().trim().toUpperCase();
+
+        if (currency == null || currency.isEmpty()) {
+            log.warn("Company {} has no billing currency; credit line not shared",
+                    company.getId());
+            return "Credit line not shared: set a billing currency (INR/USD) for this company, then retry.";
+        }
+
+        try {
+            creditLineService.share(company.getWhatsappBusinessAccountId(), currency);
+            return "Credit line shared (" + currency + ").";
+        } catch (Exception e) {
+            log.warn("Credit line share failed for company {}: {}",
+                    company.getId(), e.getMessage());
+            return "Credit line sharing failed; retry from the credit line endpoint.";
+        }
     }
 }

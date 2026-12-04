@@ -17,5 +17,6 @@ public class CompanyRequestDto {
     private String whatsappPhoneNumberId;
     private String whatsappVerifyToken;
     private String whatsappAppSecret;
+    private String billingCurrency;
 }
 
