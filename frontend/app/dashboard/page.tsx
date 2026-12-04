@@ -1,3 +1,4 @@
+
 "use client";
 
 import "./dashboard.css";
@@ -29,10 +30,6 @@ import categoryInsightService, {
 
 import embeddedSignupService from "@/app/apiservice/embeddedsignupservice";
 
-import billingService, {
-    WalletInfo,
-} from "@/app/apiservice/billingservice";
-
 import Swal from "sweetalert2";
 import companyService from "../apiservice/companyservice";
 
@@ -42,10 +39,7 @@ const ROUTES = {
     templates: "/templates",
     inbox: "/inbox",
     contacts: "/contacts",
-    billing: "/billing",
 };
-
-const META_BILLING_URL = "https://business.facebook.com/billing_hub/accounts";
 
 const RANGES = [
     { label: "Last 7 Days", days: 7 },
@@ -55,18 +49,6 @@ const RANGES = [
 ];
 
 const num = (n: number) => n.toLocaleString("en-IN");
-
-const money = (n: number, currency = "INR") => {
-    try {
-        return new Intl.NumberFormat("en-IN", {
-            style: "currency",
-            currency: currency || "INR",
-            maximumFractionDigits: 2,
-        }).format(n);
-    } catch {
-        return `${currency} ${n.toFixed(2)}`;
-    }
-};
 
 const fmtDate = (d: string | null) =>
     d
@@ -105,115 +87,122 @@ interface WhatsAppSignupInfo {
 
 function Dashboard() {
     const nav = useRouter();
+
     const [campaigns, setCampaigns] = useState<CampaignResponse[]>([]);
     const [templates, setTemplates] = useState<TemplateResponse[]>([]);
     const [conversations, setConversations] = useState<Conversation[]>([]);
     const [categories, setCategories] = useState<CategorySummary[]>([]);
-    const [wallet, setWallet] = useState<WalletInfo | null>(null);
+
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [error, setError] = useState("");
+
     const [days, setDays] = useState(30);
+
     const [showWhatsAppModal, setShowWhatsAppModal] = useState(false);
     const [metaSdkReady, setMetaSdkReady] = useState(false);
     const [connectingWhatsApp, setConnectingWhatsApp] = useState(false);
+
     const [signupCode, setSignupCode] = useState("");
     const [signupInfo, setSignupInfo] =
         useState<WhatsAppSignupInfo | null>(null);
+
     const signupStartedRef = useRef(false);
     const signupRequestStartedRef = useRef(false);
+
     const [currentTime, setCurrentTime] = useState<number | null>(null);
+
     const [whatsappConnected, setWhatsappConnected] = useState(false);
     const [disconnectingWhatsApp, setDisconnectingWhatsApp] = useState(false);
+
     useEffect(() => {
         setCurrentTime(Date.now());
     }, []);
 
+    // Load dashboard data without any wallet or credit-line dependency.
     const load = useCallback(async () => {
         setRefreshing(true);
+        setError("");
 
         try {
-            const companyId = Number(
-                sessionStorage.getItem("companyId")
-            );
+            const companyId = Number(sessionStorage.getItem("companyId"));
 
-            if (!companyId || Number.isNaN(companyId)) {
+            if (!companyId || !Number.isFinite(companyId) || companyId <= 0) {
                 setError("Company ID not found. Please login again.");
-                setLoading(false);
-                setRefreshing(false);
                 return;
             }
 
-            const [c, t, i, k, w, company] = await Promise.allSettled([
+            const [c, t, i, k, company] = await Promise.allSettled([
                 campaignService.getByCompanyId(companyId),
                 templateService.list(),
                 inboxService.conversations(),
                 categoryInsightService.list(),
-                billingService.wallet(companyId),
                 companyService.getCompanyById({ id: companyId }),
             ]);
 
             if (c.status === "fulfilled") {
-                setCampaigns(c.value);
+                setCampaigns(c.value || []);
             } else {
                 console.error("Campaign loading error:", c.reason);
                 setCampaigns([]);
             }
 
             if (t.status === "fulfilled") {
-                setTemplates(t.value);
+                setTemplates(t.value || []);
             } else {
                 console.error("Template loading error:", t.reason);
+                setTemplates([]);
             }
 
             if (i.status === "fulfilled") {
-                setConversations(i.value);
+                setConversations(i.value || []);
             } else {
                 console.error("Inbox loading error:", i.reason);
+                setConversations([]);
             }
 
             if (k.status === "fulfilled") {
-                setCategories(k.value);
+                setCategories(k.value || []);
             } else {
                 console.error("Category loading error:", k.reason);
-            }
-
-            if (w.status === "fulfilled") {
-                setWallet(w.value);
-            } else {
-                console.error("Wallet loading error:", w.reason);
+                setCategories([]);
             }
 
             if (company.status === "fulfilled") {
                 const connected =
-                    Boolean(company.value.whatsappBusinessAccountId) &&
-                    Boolean(company.value.whatsappPhoneNumberId);
+                    Boolean(company.value?.whatsappBusinessAccountId) &&
+                    Boolean(company.value?.whatsappPhoneNumberId);
 
                 setWhatsappConnected(connected);
             } else {
                 console.error("Company loading error:", company.reason);
             }
 
-            const failed = [c, t, i, k, w, company].filter(
-                (r) => r.status === "rejected"
+            const failed = [c, t, i, k, company].filter(
+                (result) => result.status === "rejected"
             ).length;
 
             setError(
                 failed
-                    ? `${failed} of 6 data sources could not be loaded.`
+                    ? `${failed} of 5 dashboard data sources could not be loaded.`
                     : ""
             );
-        } catch (err) {
+        } catch (err: any) {
             console.error("Dashboard loading error:", err);
-            setError("Unable to load dashboard data.");
+
+            setError(
+                err?.response?.data?.message ||
+                err?.response?.data?.error ||
+                err?.message ||
+                "Unable to load dashboard data."
+            );
         } finally {
             setLoading(false);
             setRefreshing(false);
         }
     }, []);
 
-
-
+    // Disconnect WhatsApp.
     const handleDisconnectWhatsApp = async () => {
         const result = await Swal.fire({
             title: "Disconnect WhatsApp?",
@@ -231,7 +220,11 @@ function Dashboard() {
 
         const companyId = sessionStorage.getItem("companyId");
 
-        if (!companyId || !Number.isFinite(Number(companyId)) || Number(companyId) <= 0) {
+        if (
+            !companyId ||
+            !Number.isFinite(Number(companyId)) ||
+            Number(companyId) <= 0
+        ) {
             await Swal.fire(
                 "Error",
                 "Company ID not found. Please login again.",
@@ -243,7 +236,6 @@ function Dashboard() {
         try {
             setDisconnectingWhatsApp(true);
 
-            // CompanyService reads companyId from sessionStorage
             const response = await companyService.disconnectWhatsApp();
 
             setWhatsappConnected(false);
@@ -255,7 +247,6 @@ function Dashboard() {
             );
 
             await load();
-
         } catch (err: any) {
             console.error("WhatsApp disconnect error:", err);
 
@@ -275,11 +266,9 @@ function Dashboard() {
         }
     };
 
-
-
+    // Initialize Facebook SDK.
     useEffect(() => {
         const appId = process.env.NEXT_PUBLIC_META_APP_ID;
-
         const version =
             process.env.NEXT_PUBLIC_META_GRAPH_VERSION || "v24.0";
 
@@ -336,6 +325,7 @@ function Dashboard() {
         }
     }, []);
 
+    // Handle Meta Embedded Signup events.
     useEffect(() => {
         const handleMetaMessage = (event: MessageEvent) => {
             let hostname = "";
@@ -372,7 +362,8 @@ function Dashboard() {
             if (eventType === "FINISH") {
                 const eventDetails = messageData.data || {};
 
-                const wabaId = eventDetails.waba_id || eventDetails.wabaId;
+                const wabaId =
+                    eventDetails.waba_id || eventDetails.wabaId;
 
                 const phoneNumberId =
                     eventDetails.phone_number_id ||
@@ -437,6 +428,7 @@ function Dashboard() {
         };
     }, []);
 
+    // Start Meta Embedded Signup.
     const launchWhatsAppSignup = () => {
         const configId = process.env.NEXT_PUBLIC_META_CONFIG_ID;
 
@@ -498,6 +490,7 @@ function Dashboard() {
         );
     };
 
+    // Connect WhatsApp using only the authorization code and WhatsApp IDs.
     useEffect(() => {
         if (
             !signupCode ||
@@ -511,10 +504,10 @@ function Dashboard() {
         const connectWhatsApp = async () => {
             const companyId = Number(sessionStorage.getItem("companyId"));
 
-            if (!companyId || Number.isNaN(companyId)) {
+            if (!companyId || !Number.isFinite(companyId) || companyId <= 0) {
                 signupStartedRef.current = false;
 
-                Swal.fire(
+                await Swal.fire(
                     "Company Missing",
                     "Company ID was not found. Please login again.",
                     "error"
@@ -526,7 +519,7 @@ function Dashboard() {
             if (!sessionStorage.getItem("access_token")) {
                 signupStartedRef.current = false;
 
-                Swal.fire(
+                await Swal.fire(
                     "Login Required",
                     "Your login session has expired. Please login again.",
                     "error"
@@ -544,7 +537,6 @@ function Dashboard() {
                     code: signupCode,
                     wabaId: signupInfo.wabaId,
                     phoneNumberId: signupInfo.phoneNumberId,
-                    billingCurrency: "INR",
                 });
 
                 signupStartedRef.current = false;
@@ -554,22 +546,10 @@ function Dashboard() {
                 setSignupInfo(null);
                 setShowWhatsAppModal(false);
 
-                const creditLineAttached = result?.creditLineAttached === true;
-                const direct = result?.billingMode === "META_DIRECT";
-
-                const billingMessage = creditLineAttached
-                    ? "Your WhatsApp account is connected to Wadesk's shared Meta credit line. You do not need to add a separate payment method on Meta."
-                    : direct
-                        ? "Your WhatsApp account is connected, but it is not using Wadesk's credit line. Meta may require a separate payment method."
-                        : "Your WhatsApp account is connected, but credit-line attachment has not been confirmed. Please contact support before sending campaigns.";
-
                 await Swal.fire(
                     "WhatsApp Connected!",
-                    (result?.message ||
-                        "Your WhatsApp Business Account has been connected successfully.") +
-                    (direct
-                        ? " Add a payment method in your Meta Billing Hub to send template messages."
-                        : ""),
+                    result?.message ||
+                    "Your WhatsApp Business Account has been connected successfully.",
                     "success"
                 );
 
@@ -602,6 +582,7 @@ function Dashboard() {
         connectWhatsApp();
     }, [signupCode, signupInfo, load]);
 
+    // Initial load and automatic refresh.
     useEffect(() => {
         load();
 
@@ -612,6 +593,7 @@ function Dashboard() {
         return () => clearInterval(timer);
     }, [load]);
 
+    // Campaign date range.
     const inRange = useMemo(() => {
         if (!days || currentTime === null) {
             return campaigns;
@@ -620,73 +602,74 @@ function Dashboard() {
         const since = currentTime - days * 24 * 60 * 60 * 1000;
 
         return campaigns.filter(
-            (c) => new Date(c.createdAt).getTime() >= since
+            (campaign) =>
+                new Date(campaign.createdAt).getTime() >= since
         );
     }, [campaigns, days, currentTime]);
 
+    // Campaign totals.
     const totals = useMemo(() => {
-        const sum = (f: (c: CampaignResponse) => number) =>
-            inRange.reduce((s, c) => s + (f(c) || 0), 0);
+        const sum = (field: (campaign: CampaignResponse) => number) =>
+            inRange.reduce(
+                (total, campaign) => total + (field(campaign) || 0),
+                0
+            );
 
-        const sent = sum((c) => c.sent);
-        const delivered = sum((c) => c.delivered);
-        const failed = sum((c) => c.failed);
+        const sent = sum((campaign) => campaign.sent);
+        const delivered = sum((campaign) => campaign.delivered);
+        const failed = sum((campaign) => campaign.failed);
 
         return {
             sent,
             delivered,
             failed,
-            read: sum((c) => c.read),
-            pending: sum((c) => c.pending),
-            deliveryPct: sent ? Math.round((delivered / sent) * 100) : 0,
+            read: sum((campaign) => campaign.read),
+            pending: sum((campaign) => campaign.pending),
+            deliveryPct: sent
+                ? Math.round((delivered / sent) * 100)
+                : 0,
         };
     }, [inRange]);
 
     const contacts = useMemo(
-        () => categories.reduce((s, c) => s + (c.contactCount || 0), 0),
+        () =>
+            categories.reduce(
+                (total, category) =>
+                    total + (category.contactCount || 0),
+                0
+            ),
         [categories]
     );
 
     const unread = useMemo(
-        () => conversations.reduce((s, c) => s + (c.unreadCount || 0), 0),
+        () =>
+            conversations.reduce(
+                (total, conversation) =>
+                    total + (conversation.unreadCount || 0),
+                0
+            ),
         [conversations]
     );
 
     const unreadChats = conversations.filter(
-        (c) => c.unreadCount > 0
+        (conversation) => conversation.unreadCount > 0
     ).length;
 
-    const approved = templates.filter((t) => t.status === "APPROVED").length;
+    const approved = templates.filter(
+        (template) => template.status === "APPROVED"
+    ).length;
 
-    const pendingTpl = templates.filter((t) => t.status === "PENDING").length;
+    const pendingTpl = templates.filter(
+        (template) => template.status === "PENDING"
+    ).length;
 
     const recent = useMemo(
-        () => [...campaigns].sort((a, b) => b.id - a.id).slice(0, 5),
+        () =>
+            [...campaigns]
+                .sort((a, b) => b.id - a.id)
+                .slice(0, 5),
         [campaigns]
     );
-
-    // Billing state derived from the wallet.
-    // WALLET      -> customer pays us; we pay Meta through the shared credit line.
-    // META_DIRECT -> customer pays Meta with their own card.
-    const billing = useMemo(() => {
-        if (!wallet) return null;
-
-        const balance = Number(wallet.balance) || 0;
-        const creditLimit = Number(wallet.creditLimit) || 0;
-        const threshold = Number(wallet.lowBalanceThreshold) || 0;
-        const direct = wallet.billingMode === "META_DIRECT";
-        const available = balance + creditLimit;
-
-        return {
-            balance,
-            creditLimit,
-            available,
-            direct,
-            low: !direct && balance <= threshold,
-            paused: !direct && available <= 0,
-            currency: wallet.currency || "INR",
-        };
-    }, [wallet]);
 
     const stats = [
         {
@@ -721,7 +704,8 @@ function Dashboard() {
             icon: "bi-chat-dots",
             type: "orange",
             description: "Awaiting your response",
-            badge: `${unreadChats} chat${unreadChats === 1 ? "" : "s"}`,
+            badge: `${unreadChats} chat${unreadChats === 1 ? "" : "s"
+                }`,
         },
     ];
 
@@ -735,11 +719,11 @@ function Dashboard() {
     const circlePct =
         totals.sent + totals.failed
             ? Math.round(
-                (totals.delivered / (totals.sent + totals.failed)) * 100
+                (totals.delivered /
+                    (totals.sent + totals.failed)) *
+                100
             )
             : 0;
-
-
 
     return (
         <>
@@ -783,11 +767,16 @@ function Dashboard() {
                         <select
                             className="dashboard-date-btn dashboard-range"
                             value={days}
-                            onChange={(e) => setDays(Number(e.target.value))}
+                            onChange={(event) =>
+                                setDays(Number(event.target.value))
+                            }
                         >
-                            {RANGES.map((r) => (
-                                <option key={r.days} value={r.days}>
-                                    {r.label}
+                            {RANGES.map((range) => (
+                                <option
+                                    key={range.days}
+                                    value={range.days}
+                                >
+                                    {range.label}
                                 </option>
                             ))}
                         </select>
@@ -806,129 +795,8 @@ function Dashboard() {
                     </div>
                 </div>
 
-                {error && <div className="dashboard-error">{error}</div>}
-
-                {billing && (
-                    <div
-                        className={`billing-strip ${billing.paused
-                            ? "danger"
-                            : billing.low
-                                ? "warn"
-                                : ""
-                            }`}
-                    >
-                        <div className="billing-strip-icon">
-                            <i
-                                className={`bi ${billing.direct
-                                    ? "bi-credit-card-2-front"
-                                    : "bi-wallet2"
-                                    }`}
-                            ></i>
-                        </div>
-
-                        <div className="billing-strip-main">
-                            <div className="billing-strip-top">
-                                <h3>
-                                    {billing.direct
-                                        ? "Billing: Meta (your card)"
-                                        : "Wallet"}
-                                </h3>
-
-                                <span
-                                    className={`billing-badge ${billing.direct ? "direct" : "credit"
-                                        }`}
-                                >
-                                    {billing.direct
-                                        ? "Billed directly by Meta"
-                                        : "Billed via WhatsAppPro credit line"}
-                                </span>
-                            </div>
-
-                            {billing.direct ? (
-                                <p>
-                                    Template messages are charged to the payment
-                                    method on your Meta account. Your wallet
-                                    balance ({money(billing.balance, billing.currency)})
-                                    covers WhatsAppPro platform fees only.
-                                </p>
-                            ) : billing.paused ? (
-                                <p>
-                                    Sending is paused because your wallet is
-                                    empty. Recharge to continue sending
-                                    campaigns.
-                                </p>
-                            ) : billing.low ? (
-                                <p>
-                                    Your wallet balance is running low.
-                                    Recharge soon to avoid interruptions.
-                                </p>
-                            ) : (
-                                <p>
-                                    Message charges are deducted from your
-                                    wallet. You do not need to add a payment
-                                    method on Meta.
-                                </p>
-                            )}
-                        </div>
-
-                        <div className="billing-strip-figures">
-                            <div>
-                                <span>Balance</span>
-                                <strong>
-                                    {loading
-                                        ? "…"
-                                        : money(billing.balance, billing.currency)}
-                                </strong>
-                            </div>
-
-                            {billing.creditLimit > 0 && (
-                                <div>
-                                    <span>Credit limit</span>
-                                    <strong>
-                                        {money(
-                                            billing.creditLimit,
-                                            billing.currency
-                                        )}
-                                    </strong>
-                                </div>
-                            )}
-
-                            {!billing.direct && billing.creditLimit > 0 && (
-                                <div>
-                                    <span>Available</span>
-                                    <strong>
-                                        {money(
-                                            billing.available,
-                                            billing.currency
-                                        )}
-                                    </strong>
-                                </div>
-                            )}
-                        </div>
-
-                        <div className="billing-strip-actions">
-                            <button
-                                type="button"
-                                className="billing-btn primary"
-                                onClick={() => nav.push(ROUTES.billing)}
-                            >
-                                <i className="bi bi-plus-circle"></i>
-                                Recharge
-                            </button>
-
-                            {billing.direct && (
-                                <a
-                                    className="billing-btn"
-                                    href={META_BILLING_URL}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                >
-                                    Meta Billing
-                                    <i className="bi bi-box-arrow-up-right"></i>
-                                </a>
-                            )}
-                        </div>
-                    </div>
+                {error && (
+                    <div className="dashboard-error">{error}</div>
                 )}
 
                 <div className="dashboard-stats">
@@ -960,7 +828,6 @@ function Dashboard() {
                         <div className="panel-header">
                             <div>
                                 <h3>Get Started</h3>
-
                                 <p>Create something new for your customers</p>
                             </div>
                         </div>
@@ -968,7 +835,9 @@ function Dashboard() {
                         <div className="create-actions">
                             <button
                                 className="create-card campaign"
-                                onClick={() => nav.push(ROUTES.createCampaign)}
+                                onClick={() =>
+                                    nav.push(ROUTES.createCampaign)
+                                }
                             >
                                 <div className="create-card-icon">
                                     <i className="bi bi-megaphone"></i>
@@ -1024,7 +893,6 @@ function Dashboard() {
                         <div className="panel-header">
                             <div>
                                 <h3>Quick Actions</h3>
-
                                 <p>Manage your WhatsApp easily</p>
                             </div>
                         </div>
@@ -1040,7 +908,6 @@ function Dashboard() {
 
                                 <div>
                                     <h4>Contacts</h4>
-
                                     <p>{num(contacts)} saved contacts</p>
                                 </div>
 
@@ -1057,7 +924,6 @@ function Dashboard() {
 
                                 <div>
                                     <h4>All Campaigns</h4>
-
                                     <p>View counts and recipients</p>
                                 </div>
 
@@ -1074,7 +940,6 @@ function Dashboard() {
 
                                 <div>
                                     <h4>All Templates</h4>
-
                                     <p>{templates.length} in your account</p>
                                 </div>
 
@@ -1116,7 +981,8 @@ function Dashboard() {
                                 className="view-all-btn"
                                 onClick={() => nav.push(ROUTES.campaigns)}
                             >
-                                View All <i className="bi bi-arrow-right"></i>
+                                View All{" "}
+                                <i className="bi bi-arrow-right"></i>
                             </button>
                         </div>
 
@@ -1175,15 +1041,16 @@ function Dashboard() {
                                             <td>
                                                 <span
                                                     className={`activity-status ${item.status ===
-                                                        "COMPLETED"
-                                                        ? "completed"
-                                                        : item.status ===
-                                                            "FAILED"
-                                                            ? "failed"
-                                                            : "progress"
+                                                            "COMPLETED"
+                                                            ? "completed"
+                                                            : item.status ===
+                                                                "FAILED"
+                                                                ? "failed"
+                                                                : "progress"
                                                         }`}
                                                 >
-                                                    {item.status === "COMPLETED"
+                                                    {item.status ===
+                                                        "COMPLETED"
                                                         ? "Completed"
                                                         : item.status ===
                                                             "FAILED"
@@ -1202,7 +1069,6 @@ function Dashboard() {
                         <div className="panel-header">
                             <div>
                                 <h3>Delivery Overview</h3>
-
                                 <p>Message delivery performance</p>
                             </div>
                         </div>
@@ -1256,7 +1122,7 @@ function Dashboard() {
                 >
                     <div
                         className="whatsapp-connect-modal"
-                        onClick={(e) => e.stopPropagation()}
+                        onClick={(event) => event.stopPropagation()}
                         role="dialog"
                         aria-modal="true"
                         aria-labelledby="whatsapp-modal-title"
@@ -1275,7 +1141,9 @@ function Dashboard() {
                             <i className="bi bi-whatsapp"></i>
                         </div>
 
-                        <h2 id="whatsapp-modal-title">Connect your WhatsApp</h2>
+                        <h2 id="whatsapp-modal-title">
+                            Connect your WhatsApp
+                        </h2>
 
                         <p className="whatsapp-modal-description">
                             Connect your WhatsApp Business Account to send
@@ -1301,8 +1169,7 @@ function Dashboard() {
 
                             <div>
                                 <i className="bi bi-check-circle-fill"></i>
-                                Pay through your WhatsAppPro wallet, with no
-                                card needed on Meta
+                                Manage your WhatsApp Business Account directly
                             </div>
                         </div>
 
@@ -1322,7 +1189,6 @@ function Dashboard() {
                         {connectingWhatsApp && (
                             <div className="whatsapp-connecting-status">
                                 <span className="whatsapp-loading-spinner"></span>
-
                                 Connecting your WhatsApp account...
                             </div>
                         )}

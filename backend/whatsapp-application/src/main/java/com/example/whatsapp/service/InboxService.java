@@ -2,12 +2,7 @@ package com.example.whatsapp.service;
 
 import com.example.whatsapp.client.WhatsappClient;
 import com.example.whatsapp.dto.inbox.*;
-import com.example.whatsapp.entity.Company;
-import com.example.whatsapp.entity.ConversationAssignment;
-import com.example.whatsapp.entity.Roles;
-import com.example.whatsapp.entity.TemplateEntity;
-import com.example.whatsapp.entity.UserEntity;
-import com.example.whatsapp.entity.WhatsappEntity;
+import com.example.whatsapp.entity.*;
 import com.example.whatsapp.repository.CompanyRepository;
 import com.example.whatsapp.repository.TemplateRepository;
 import com.example.whatsapp.repository.WhatsappRepository;

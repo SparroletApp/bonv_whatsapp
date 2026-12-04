@@ -41,11 +41,7 @@ function Sidebar() {
             icon: "bi-buildings",
             path: "/super-admin/companies"
         },
-        {
-            name: "Usage & Wallets",
-            icon: "bi-cash-coin",
-            path: "/super-admin/usage"
-        }
+       
     ];
 
     const userMenuItems = [
@@ -84,11 +80,6 @@ function Sidebar() {
             icon: "bi-inbox",
             path: "/inbox"
         },
-        {
-            name: "Wallet",
-            icon: "bi-wallet2",
-            path: "/wallet"
-        }
     ];
 
     const menuItems =

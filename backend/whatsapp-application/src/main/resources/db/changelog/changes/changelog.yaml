@@ -344,5 +344,13 @@ databaseChangeLog:
             path: sql/alter_wallet.sql
             relativeToChangelogFile: true
 
+  - changeSet:
+      id: drop_unwanted_table
+      author: amrutha
+      changes:
+        - sqlFile:
+            path: sql/drop_unwanted_table.sql
+            relativeToChangelogFile: true
+
 
 

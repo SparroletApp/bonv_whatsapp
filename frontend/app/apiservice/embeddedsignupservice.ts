@@ -1,30 +1,30 @@
-import api from "./apiservice";
 
-export type BillingCurrency = "INR" | "USD" | "AUD" | "EUR" | "GBP" | "IDR";
+import api from "./apiservice";
 
 export interface EmbeddedSignupRequest {
     code: string;
     wabaId: string;
     phoneNumberId: string;
-    billingCurrency: BillingCurrency;
 }
+
 export interface EmbeddedSignupResponse {
     message: string;
-    billingMode: "WALLET" | "META_DIRECT";
-    creditLineAttached: boolean;
-    allocationConfigId?: string;
 }
+
 const embeddedSignupService = {
     connect: async (
         payload: EmbeddedSignupRequest
     ): Promise<EmbeddedSignupResponse> => {
+
         const companyId =
             typeof window !== "undefined"
                 ? sessionStorage.getItem("companyId")
                 : null;
 
         if (!companyId) {
-            throw new Error("Company ID not found. Please login again.");
+            throw new Error(
+                "Company ID not found. Please login again."
+            );
         }
 
         return api.post<EmbeddedSignupResponse>(
@@ -37,8 +37,6 @@ const embeddedSignupService = {
             }
         );
     },
-
-
 };
 
 export default embeddedSignupService;
