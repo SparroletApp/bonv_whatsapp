@@ -554,7 +554,14 @@ function Dashboard() {
                 setSignupInfo(null);
                 setShowWhatsAppModal(false);
 
+                const creditLineAttached = result?.creditLineAttached === true;
                 const direct = result?.billingMode === "META_DIRECT";
+
+                const billingMessage = creditLineAttached
+                    ? "Your WhatsApp account is connected to Wadesk's shared Meta credit line. You do not need to add a separate payment method on Meta."
+                    : direct
+                        ? "Your WhatsApp account is connected, but it is not using Wadesk's credit line. Meta may require a separate payment method."
+                        : "Your WhatsApp account is connected, but credit-line attachment has not been confirmed. Please contact support before sending campaigns.";
 
                 await Swal.fire(
                     "WhatsApp Connected!",
