@@ -213,6 +213,7 @@ function Dashboard() {
     }, []);
 
 
+
     const handleDisconnectWhatsApp = async () => {
         const result = await Swal.fire({
             title: "Disconnect WhatsApp?",
@@ -228,9 +229,9 @@ function Dashboard() {
 
         if (!result.isConfirmed) return;
 
-        const companyId = Number(sessionStorage.getItem("companyId"));
+        const companyId = sessionStorage.getItem("companyId");
 
-        if (!companyId || Number.isNaN(companyId)) {
+        if (!companyId || !Number.isFinite(Number(companyId)) || Number(companyId) <= 0) {
             await Swal.fire(
                 "Error",
                 "Company ID not found. Please login again.",
@@ -242,8 +243,8 @@ function Dashboard() {
         try {
             setDisconnectingWhatsApp(true);
 
-            // Call CompanyService instead of EmbeddedSignupService
-            const response = await companyService.disconnectWhatsApp(companyId);
+            // CompanyService reads companyId from sessionStorage
+            const response = await companyService.disconnectWhatsApp();
 
             setWhatsappConnected(false);
 
@@ -273,6 +274,7 @@ function Dashboard() {
             setDisconnectingWhatsApp(false);
         }
     };
+
 
 
     useEffect(() => {

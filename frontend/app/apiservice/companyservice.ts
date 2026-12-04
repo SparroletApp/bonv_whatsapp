@@ -93,15 +93,19 @@ const companyService = {
         );
     },
 
-    // Disconnect WhatsApp from the company
-    disconnectWhatsApp: async (
-        companyId: number
-    ): Promise<{ message: string }> => {
+    disconnectWhatsApp: async (): Promise<{ message: string }> => {
+        const companyId = sessionStorage.getItem("companyId");
+
+        if (!companyId) {
+            throw new Error("Company ID not found. Please login again.");
+        }
+
         return api.delete<{ message: string }>(
             "/companies/disconnect",
+            undefined,
             {
                 headers: {
-                    "X-Company-Id": String(companyId),
+                    "X-Company-Id": companyId,
                 },
             }
         );
