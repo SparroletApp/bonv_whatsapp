@@ -13,4 +13,5 @@ public interface CompanyService {
     CompanyResponseDto getCompanyById(CompanyIdDto dto);
     CompanyResponseDto updateCompany(CompanyUpdateDto dto);
     String deleteCompany(CompanyIdDto dto);
+    String disconnectWhatsApp(Long companyId);
 }

@@ -36,6 +36,17 @@ const embeddedSignupService = {
             }
         );
     },
+
+    disconnect: async (companyId: number): Promise<{ message: string }> => {
+    return api.delete<{ message: string }>(
+        "/whatsapp/embedded-signup/disconnect",
+        {
+            headers: {
+                "X-Company-Id": String(companyId),
+            },
+        }
+    );
+},
 };
 
 export default embeddedSignupService;

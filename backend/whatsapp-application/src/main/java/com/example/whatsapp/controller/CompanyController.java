@@ -12,8 +12,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/companies")
@@ -42,6 +44,21 @@ public class CompanyController {
             @RequestBody CompanyIdDto dto) {
 
         return ResponseEntity.ok(companyService.getCompanyById(dto));
+    }
+
+    @DeleteMapping("/disconnect")
+    public ResponseEntity<Map<String, String>> disconnect(
+            @RequestHeader("X-Company-Id") Long companyId) {
+
+        try {
+            return ResponseEntity.ok(
+                    Map.of("message", companyService.disconnectWhatsApp(companyId))
+            );
+
+        } catch (ResponseStatusException e) {
+            return ResponseEntity.status(e.getStatusCode())
+                    .body(Map.of("message", String.valueOf(e.getReason())));
+        }
     }
 
     @PostMapping("/update")

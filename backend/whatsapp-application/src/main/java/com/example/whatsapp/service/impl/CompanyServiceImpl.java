@@ -60,6 +60,26 @@ public class CompanyServiceImpl implements CompanyService {
     }
 
     @Override
+    public String disconnectWhatsApp(Long companyId) {
+
+        Company company = companyRepository.findById(companyId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Company not found"));
+
+        company.setWhatsappAccessToken(null);
+        company.setWhatsappApiVersion(null);
+        company.setWhatsappAppId(null);
+        company.setWhatsappBusinessAccountId(null);
+        company.setWhatsappPhoneNumberId(null);
+        company.setWhatsappVerifyToken(null);
+        company.setWhatsappAppSecret(null);
+
+        companyRepository.save(company);
+
+        return "WhatsApp disconnected successfully";
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public CompanyResponseDto getCompanyById(CompanyIdDto dto) {
         Company company = companyRepository.findById(dto.getId())
