@@ -17,6 +17,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import "./create-campaign.css";
+import categoryService, { CategoryResponseDto } from "@/app/apiservice/categoryservice";
 
 const CAMPAIGNS_PAGE = "/campaign";
 
@@ -39,7 +40,12 @@ export default function CampaignCreatePage() {
     const nav = useRouter();
 
     const [name, setName] = useState("");
-    const [categories, setCategories] = useState<CategorySummary[]>([]);
+    const [categories, setCategories] = useState<
+        (CategoryResponseDto & {
+            name: string;
+            contactCount: number;
+        })[]
+    >([]);
     const [selected, setSelected] = useState<number[]>([]);
 
     const [templates, setTemplates] = useState<TemplateResponse[]>([]);
@@ -120,6 +126,38 @@ export default function CampaignCreatePage() {
         setTemplates(data);
     };
 
+    const loadCategories = async () => {
+        try {
+            const storedCompanyId = sessionStorage.getItem("companyId");
+            const companyId = Number(storedCompanyId);
+
+            if (
+                !storedCompanyId ||
+                !Number.isInteger(companyId) ||
+                companyId <= 0
+            ) {
+                setError("Company ID not found. Please login again.");
+                setCategories([]);
+                return;
+            }
+
+            const response = await categoryService.getCategoriesByCompanyId({
+                companyId,
+            });
+
+            setCategories(
+                response.map((category) => ({
+                    ...category,
+                    name: category.categoryName,
+                    contactCount: 0,
+                }))
+            );
+        } catch (error) {
+            setCategories([]);
+            setError(apiError(error));
+        }
+    };
+
     const refreshFromMeta = async (silent = false) => {
         setSyncing(true);
 
@@ -145,14 +183,10 @@ export default function CampaignCreatePage() {
     };
 
     useEffect(() => {
-        categoryInsightService
-            .list()
-            .then(setCategories)
-            .catch((e) => setError(apiError(e)));
-
+        loadCategories();
         refreshFromMeta(true);
     }, []);
-
+    
     useEffect(() => {
         if (
             templateId !== "" &&
