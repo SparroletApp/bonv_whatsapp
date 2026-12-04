@@ -315,7 +315,7 @@ export default function InboxPage() {
         useState<Record<string, number[]>>({});
 
     const [activeFilter, setActiveFilter] = useState<
-        "ALL" | "UNREAD" | "CLOSED" | "MYSELF" | "UNASSIGNED"
+        "ALL" | "UNREAD" | "CLOSED" | "UNASSIGNED"
     >("ALL");
 
     const [selectedCategoryId, setSelectedCategoryId] =
@@ -1486,12 +1486,7 @@ const releaseActive = async () => {
         ) {
             return false;
         }
-        if (
-            activeFilter === "MYSELF" &&
-            conversation.assignedToMe !== true
-        ) {
-            return false;
-        }
+
         if (
             activeFilter === "UNASSIGNED" &&
             conversation.assignedToId != null
@@ -1786,7 +1781,7 @@ const releaseActive = async () => {
 
                                     {[
                                         { label: "All", value: "ALL", color: "#064e45" },
-                                        { label: "Myself", value: "MYSELF", color: "#1d7cf2" },
+                        
                                         { label: "Unassigned", value: "UNASSIGNED", color: "#8e44ad" },
                                         { label: "Unread", value: "UNREAD", color: "#e5a000" },
                                         { label: "Closed", value: "CLOSED", color: "#89949a" },
