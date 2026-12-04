@@ -34,6 +34,7 @@ import billingService, {
 } from "@/app/apiservice/billingservice";
 
 import Swal from "sweetalert2";
+import companyService from "../apiservice/companyservice";
 
 const ROUTES = {
     campaigns: "/campaign",
@@ -122,7 +123,8 @@ function Dashboard() {
     const signupStartedRef = useRef(false);
     const signupRequestStartedRef = useRef(false);
     const [currentTime, setCurrentTime] = useState<number | null>(null);
-
+    const [whatsappConnected, setWhatsappConnected] = useState(false);
+    const [disconnectingWhatsApp, setDisconnectingWhatsApp] = useState(false);
     useEffect(() => {
         setCurrentTime(Date.now());
     }, []);
@@ -142,12 +144,13 @@ function Dashboard() {
                 return;
             }
 
-            const [c, t, i, k, w] = await Promise.allSettled([
+            const [c, t, i, k, w, company] = await Promise.allSettled([
                 campaignService.getByCompanyId(companyId),
                 templateService.list(),
                 inboxService.conversations(),
                 categoryInsightService.list(),
                 billingService.wallet(companyId),
+                companyService.getCompanyById({ id: companyId }),
             ]);
 
             if (c.status === "fulfilled") {
@@ -181,13 +184,23 @@ function Dashboard() {
                 console.error("Wallet loading error:", w.reason);
             }
 
-            const failed = [c, t, i, k, w].filter(
+            if (company.status === "fulfilled") {
+                const connected =
+                    Boolean(company.value.whatsappBusinessAccountId) &&
+                    Boolean(company.value.whatsappPhoneNumberId);
+
+                setWhatsappConnected(connected);
+            } else {
+                console.error("Company loading error:", company.reason);
+            }
+
+            const failed = [c, t, i, k, w, company].filter(
                 (r) => r.status === "rejected"
             ).length;
 
             setError(
                 failed
-                    ? `${failed} of 5 data sources could not be loaded.`
+                    ? `${failed} of 6 data sources could not be loaded.`
                     : ""
             );
         } catch (err) {
@@ -198,6 +211,66 @@ function Dashboard() {
             setRefreshing(false);
         }
     }, []);
+
+    const handleDisconnectWhatsApp = async () => {
+        const result = await Swal.fire({
+            title: "Disconnect WhatsApp?",
+            text: "Are you sure you want to disconnect WhatsApp from your company? Your WhatsApp connection details will be removed.",
+            icon: "warning",
+            showCancelButton: true,
+            confirmButtonText: "Yes, Disconnect",
+            cancelButtonText: "No, Keep Connected",
+            confirmButtonColor: "#dc3545",
+            cancelButtonColor: "#6c757d",
+            reverseButtons: true,
+        });
+
+        if (!result.isConfirmed) return;
+
+        const companyId = Number(sessionStorage.getItem("companyId"));
+
+        if (!companyId || Number.isNaN(companyId)) {
+            await Swal.fire(
+                "Error",
+                "Company ID not found. Please login again.",
+                "error"
+            );
+            return;
+        }
+
+        try {
+            setDisconnectingWhatsApp(true);
+
+            const response = await embeddedSignupService.disconnect(companyId);
+
+            setWhatsappConnected(false);
+
+            await Swal.fire(
+                "Disconnected!",
+                response?.message || "WhatsApp disconnected successfully.",
+                "success"
+            );
+
+            await load();
+
+        } catch (err: any) {
+            console.error("WhatsApp disconnect error:", err);
+
+            const data = err?.response?.data;
+
+            await Swal.fire(
+                "Disconnect Failed",
+                data?.message ||
+                data?.error ||
+                data?.detail ||
+                err?.message ||
+                "Unable to disconnect WhatsApp. Please try again.",
+                "error"
+            );
+        } finally {
+            setDisconnectingWhatsApp(false);
+        }
+    };
 
     useEffect(() => {
         const appId = process.env.NEXT_PUBLIC_META_APP_ID;
@@ -654,6 +727,8 @@ function Dashboard() {
             )
             : 0;
 
+
+
     return (
         <>
             <section className="dashboard">
@@ -670,14 +745,28 @@ function Dashboard() {
                     </div>
 
                     <div className="dashboard-header-actions">
-                        <button
-                            type="button"
-                            className="dashboard-connect-whatsapp"
-                            onClick={() => setShowWhatsAppModal(true)}
-                        >
-                            <i className="bi bi-whatsapp"></i>
-                            Connect WhatsApp
-                        </button>
+                        {whatsappConnected ? (
+                            <button
+                                type="button"
+                                className="dashboard-connect-whatsapp disconnect-whatsapp-btn"
+                                onClick={handleDisconnectWhatsApp}
+                                disabled={disconnectingWhatsApp}
+                            >
+                                <i className="bi bi-whatsapp"></i>
+                                {disconnectingWhatsApp
+                                    ? "Disconnecting..."
+                                    : "Disconnect WhatsApp"}
+                            </button>
+                        ) : (
+                            <button
+                                type="button"
+                                className="dashboard-connect-whatsapp"
+                                onClick={() => setShowWhatsAppModal(true)}
+                            >
+                                <i className="bi bi-whatsapp"></i>
+                                Connect WhatsApp
+                            </button>
+                        )}
 
                         <select
                             className="dashboard-date-btn dashboard-range"
@@ -710,17 +799,17 @@ function Dashboard() {
                 {billing && (
                     <div
                         className={`billing-strip ${billing.paused
-                                ? "danger"
-                                : billing.low
-                                    ? "warn"
-                                    : ""
+                            ? "danger"
+                            : billing.low
+                                ? "warn"
+                                : ""
                             }`}
                     >
                         <div className="billing-strip-icon">
                             <i
                                 className={`bi ${billing.direct
-                                        ? "bi-credit-card-2-front"
-                                        : "bi-wallet2"
+                                    ? "bi-credit-card-2-front"
+                                    : "bi-wallet2"
                                     }`}
                             ></i>
                         </div>
@@ -1074,12 +1163,12 @@ function Dashboard() {
                                             <td>
                                                 <span
                                                     className={`activity-status ${item.status ===
-                                                            "COMPLETED"
-                                                            ? "completed"
-                                                            : item.status ===
-                                                                "FAILED"
-                                                                ? "failed"
-                                                                : "progress"
+                                                        "COMPLETED"
+                                                        ? "completed"
+                                                        : item.status ===
+                                                            "FAILED"
+                                                            ? "failed"
+                                                            : "progress"
                                                         }`}
                                                 >
                                                     {item.status === "COMPLETED"
