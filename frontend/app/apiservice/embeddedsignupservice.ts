@@ -8,10 +8,11 @@ export interface EmbeddedSignupRequest {
     phoneNumberId: string;
     billingCurrency: BillingCurrency;
 }
-
 export interface EmbeddedSignupResponse {
     message: string;
-    billingMode?: "WALLET" | "META_DIRECT";
+    billingMode: "WALLET" | "META_DIRECT";
+    creditLineAttached: boolean;
+    allocationConfigId?: string;
 }
 const embeddedSignupService = {
     connect: async (
@@ -37,7 +38,7 @@ const embeddedSignupService = {
         );
     },
 
-   
+
 };
 
 export default embeddedSignupService;
