@@ -431,7 +431,6 @@ export default function Template() {
                 </div>
             )}
 
-            {/* Template details drawer */}
             {selected && (
                 <>
                     <div
@@ -488,7 +487,6 @@ export default function Template() {
                 </>
             )}
 
-            {/* Create template modal */}
             {showForm && (
                 <Modal
                     title="Create template"

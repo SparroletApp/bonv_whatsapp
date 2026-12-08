@@ -655,9 +655,6 @@
     cursor: not-allowed;
 }
 
-
-/* WhatsApp connection screen */
-
 .cmp-whatsapp-connect {
     width: 100%;
     max-width: 570px;
@@ -762,7 +759,6 @@
     font-size: 12px;
 }
 
-/* Loading */
 
 .cmp-whatsapp-loading {
     min-height: 65vh;

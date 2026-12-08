@@ -1,4 +1,3 @@
-
 "use client";
 
 import "./dashboard.css";
@@ -114,6 +113,10 @@ function Dashboard() {
     const [currentTime, setCurrentTime] = useState<number | null>(null);
 
     const [whatsappConnected, setWhatsappConnected] = useState(false);
+
+    const [whatsappConnectionChecked, setWhatsappConnectionChecked] =
+        useState(false);
+
     const [disconnectingWhatsApp, setDisconnectingWhatsApp] = useState(false);
     const [userRole, setUserRole] = useState("");
 
@@ -121,6 +124,7 @@ function Dashboard() {
         const role = sessionStorage.getItem("role");
         setUserRole(role?.trim().toUpperCase() || "");
     }, []);
+
     useEffect(() => {
         setCurrentTime(Date.now());
     }, []);
@@ -179,19 +183,24 @@ function Dashboard() {
                     Boolean(company.value?.whatsappPhoneNumberId);
 
                 setWhatsappConnected(connected);
+                setWhatsappConnectionChecked(true);
             } else {
                 console.error("Company loading error:", company.reason);
+
+                setError(
+                    "Unable to verify WhatsApp connection. Please refresh and try again."
+                );
             }
 
             const failed = [c, t, i, k, company].filter(
                 (result) => result.status === "rejected"
             ).length;
 
-            setError(
-                failed
-                    ? `${failed} of 5 dashboard data sources could not be loaded.`
-                    : ""
-            );
+            if (failed && company.status === "fulfilled") {
+                setError(
+                    `${failed} of 5 dashboard data sources could not be loaded.`
+                );
+            }
         } catch (err: any) {
             console.error("Dashboard loading error:", err);
 
@@ -430,6 +439,7 @@ function Dashboard() {
         };
     }, []);
 
+    // LAUNCH META WHATSAPP SIGNUP
     const launchWhatsAppSignup = () => {
         const configId = process.env.NEXT_PUBLIC_META_CONFIG_ID;
 
@@ -491,6 +501,7 @@ function Dashboard() {
         );
     };
 
+    // CONNECT WHATSAPP AFTER META RETURNS CODE AND ACCOUNT DETAILS
     useEffect(() => {
         if (
             !signupCode ||
@@ -582,6 +593,7 @@ function Dashboard() {
         connectWhatsApp();
     }, [signupCode, signupInfo, load]);
 
+    // INITIAL LOAD AND AUTOMATIC REFRESH
     useEffect(() => {
         load();
 
@@ -592,6 +604,7 @@ function Dashboard() {
         return () => clearInterval(timer);
     }, [load]);
 
+    // CAMPAIGN DATE FILTER
     const inRange = useMemo(() => {
         if (!days || currentTime === null) {
             return campaigns;
@@ -605,6 +618,7 @@ function Dashboard() {
         );
     }, [campaigns, days, currentTime]);
 
+    // CAMPAIGN TOTALS
     const totals = useMemo(() => {
         const sum = (field: (campaign: CampaignResponse) => number) =>
             inRange.reduce(
@@ -628,6 +642,7 @@ function Dashboard() {
         };
     }, [inRange]);
 
+    // CONTACT TOTAL
     const contacts = useMemo(
         () =>
             categories.reduce(
@@ -638,6 +653,7 @@ function Dashboard() {
         [categories]
     );
 
+    // UNREAD MESSAGES
     const unread = useMemo(
         () =>
             conversations.reduce(
@@ -652,6 +668,7 @@ function Dashboard() {
         (conversation) => conversation.unreadCount > 0
     ).length;
 
+    // TEMPLATE COUNTS
     const approved = templates.filter(
         (template) => template.status === "APPROVED"
     ).length;
@@ -660,6 +677,7 @@ function Dashboard() {
         (template) => template.status === "PENDING"
     ).length;
 
+    // RECENT CAMPAIGNS
     const recent = useMemo(
         () =>
             [...campaigns]
@@ -668,6 +686,7 @@ function Dashboard() {
         [campaigns]
     );
 
+    // DASHBOARD STATISTICS
     const stats = [
         {
             title: "Total Contacts",
@@ -724,34 +743,72 @@ function Dashboard() {
 
     return (
         <>
-            <section className="dashboard">
-                <div className="dashboard-header">
-                    <div>
-                        <span className="dashboard-subtitle">OVERVIEW</span>
+            {loading && (
+                <section className="whatsapp-dashboard-loading">
+                    <div className="whatsapp-loading-spinner"></div>
 
-                        <h1>Dashboard</h1>
+                    <p>Checking your WhatsApp connection...</p>
+                </section>
+            )}
+
+            {!loading && !whatsappConnectionChecked && (
+                <section className="whatsapp-connect-required">
+                    <div className="whatsapp-connect-card">
+                        <div className="whatsapp-connect-icon">
+                            <i className="bi bi-exclamation-circle"></i>
+                        </div>
+
+                        <h1>Unable to Check Connection</h1>
 
                         <p>
-                            Welcome back! Here's what's happening with your
-                            WhatsApp account.
+                            We couldn't verify your company's WhatsApp
+                            connection. Please check your internet connection
+                            and try again.
                         </p>
-                    </div>
 
-                    <div className="dashboard-header-actions">
-                        {userRole === "MANAGER" && (
-                            whatsappConnected ? (
-                                <button
-                                    type="button"
-                                    className="dashboard-connect-whatsapp disconnect-whatsapp-btn"
-                                    onClick={handleDisconnectWhatsApp}
-                                    disabled={disconnectingWhatsApp}
-                                >
-                                    <i className="bi bi-whatsapp"></i>
-                                    {disconnectingWhatsApp
-                                        ? "Disconnecting..."
-                                        : "Disconnect WhatsApp"}
-                                </button>
-                            ) : (
+                        {error && (
+                            <p className="whatsapp-manager-message">
+                                {error}
+                            </p>
+                        )}
+
+                        <button
+                            type="button"
+                            className="dashboard-connect-whatsapp"
+                            onClick={load}
+                            disabled={refreshing}
+                        >
+                            <i className="bi bi-arrow-clockwise"></i>
+                            {refreshing ? "Checking..." : "Try Again"}
+                        </button>
+                    </div>
+                </section>
+            )}
+
+            {!loading &&
+                whatsappConnectionChecked &&
+                !whatsappConnected && (
+                    <section className="whatsapp-connect-required">
+                        <div className="whatsapp-connect-card">
+
+                            <div className="whatsapp-connect-icon">
+                                <i className="bi bi-whatsapp"></i>
+                            </div>
+
+                            <span className="whatsapp-connect-label">
+                                WHATSAPP BUSINESS
+                            </span>
+
+                            <h1>Connect Your WhatsApp Account</h1>
+
+                            <p>
+                                Connect your WhatsApp Business account to
+                                start managing conversations, creating
+                                campaigns, sending templates, and
+                                communicating with your customers.
+                            </p>
+
+                            {userRole === "MANAGER" ? (
                                 <button
                                     type="button"
                                     className="dashboard-connect-whatsapp"
@@ -760,355 +817,468 @@ function Dashboard() {
                                     <i className="bi bi-whatsapp"></i>
                                     Connect WhatsApp
                                 </button>
-                            )
-                        )}
+                            ) : (
+                                <p className="whatsapp-manager-message">
+                                    Please contact your manager to connect
+                                    the company's WhatsApp Business account.
+                                </p>
+                            )}
 
-                        <select
-                            className="dashboard-date-btn dashboard-range"
-                            value={days}
-                            onChange={(event) =>
-                                setDays(Number(event.target.value))
-                            }
-                        >
-                            {RANGES.map((range) => (
-                                <option
-                                    key={range.days}
-                                    value={range.days}
-                                >
-                                    {range.label}
-                                </option>
-                            ))}
-                        </select>
+                            <div className="whatsapp-connect-features">
 
-                        <button
-                            className="dashboard-refresh-btn"
-                            aria-label="Refresh"
-                            onClick={load}
-                            disabled={refreshing}
-                        >
-                            <i
-                                className={`bi bi-arrow-clockwise ${refreshing ? "spin" : ""
-                                    }`}
-                            ></i>
-                        </button>
-                    </div>
-                </div>
+                                <div>
+                                    <i className="bi bi-chat-dots"></i>
+                                    <span>Manage Conversations</span>
+                                </div>
 
-                {error && (
-                    <div className="dashboard-error">{error}</div>
+                                <div>
+                                    <i className="bi bi-megaphone"></i>
+                                    <span>Send Campaigns</span>
+                                </div>
+
+                                <div>
+                                    <i className="bi bi-file-earmark-text"></i>
+                                    <span>Manage Templates</span>
+                                </div>
+
+                            </div>
+                        </div>
+                    </section>
                 )}
 
-                <div className="dashboard-stats">
-                    {stats.map((item) => (
-                        <div className="stat-card" key={item.title}>
-                            <div className="stat-card-top">
-                                <div className={`stat-icon ${item.type}`}>
-                                    <i className={`bi ${item.icon}`}></i>
-                                </div>
+            {!loading &&
+                whatsappConnectionChecked &&
+                whatsappConnected && (
+                    <section className="dashboard">
 
-                                <span className="stat-change">
-                                    {item.badge}
-                                </span>
-                            </div>
-
-                            <div className="stat-info">
-                                <p>{item.title}</p>
-
-                                <h2>{loading ? "…" : item.value}</h2>
-
-                                <span>{item.description}</span>
-                            </div>
-                        </div>
-                    ))}
-                </div>
-
-                <div className="dashboard-middle">
-                    <div className="dashboard-panel analytics-panel">
-                        <div className="panel-header">
+                        <div className="dashboard-header">
                             <div>
-                                <h3>Get Started</h3>
-                                <p>Create something new for your customers</p>
-                            </div>
-                        </div>
+                                <span className="dashboard-subtitle">
+                                    OVERVIEW
+                                </span>
 
-                        <div className="create-actions">
-                            <button
-                                className="create-card campaign"
-                                onClick={() =>
-                                    nav.push(ROUTES.createCampaign)
-                                }
-                            >
-                                <div className="create-card-icon">
-                                    <i className="bi bi-megaphone"></i>
-                                </div>
-
-                                <h4>Create Campaign</h4>
+                                <h1>Dashboard</h1>
 
                                 <p>
-                                    Send an approved template to a group of
-                                    contacts.
+                                    Welcome back! Here's what's happening
+                                    with your WhatsApp account.
                                 </p>
-
-                                <span className="create-card-meta">
-                                    {campaigns.length} campaign
-                                    {campaigns.length === 1 ? "" : "s"} so far
-                                </span>
-
-                                <span className="create-card-cta">
-                                    + New campaign{" "}
-                                    <i className="bi bi-arrow-right"></i>
-                                </span>
-                            </button>
-
-                            <button
-                                className="create-card template"
-                                onClick={() => nav.push(ROUTES.templates)}
-                            >
-                                <div className="create-card-icon">
-                                    <i className="bi bi-file-earmark-plus"></i>
-                                </div>
-
-                                <h4>Create Template</h4>
-
-                                <p>
-                                    Design a message and submit it to Meta for
-                                    approval.
-                                </p>
-
-                                <span className="create-card-meta">
-                                    {templates.length} total · {approved}{" "}
-                                    approved · {pendingTpl} pending
-                                </span>
-
-                                <span className="create-card-cta">
-                                    + New template{" "}
-                                    <i className="bi bi-arrow-right"></i>
-                                </span>
-                            </button>
-                        </div>
-                    </div>
-
-                    <div className="dashboard-panel quick-actions-panel">
-                        <div className="panel-header">
-                            <div>
-                                <h3>Quick Actions</h3>
-                                <p>Manage your WhatsApp easily</p>
-                            </div>
-                        </div>
-
-                        <div className="quick-actions-list">
-                            <button
-                                className="quick-action"
-                                onClick={() => nav.push(ROUTES.contacts)}
-                            >
-                                <div className="quick-action-icon green">
-                                    <i className="bi bi-person-plus"></i>
-                                </div>
-
-                                <div>
-                                    <h4>Contacts</h4>
-                                    <p>{num(contacts)} saved contacts</p>
-                                </div>
-
-                                <i className="bi bi-arrow-up-right action-arrow"></i>
-                            </button>
-
-                            <button
-                                className="quick-action"
-                                onClick={() => nav.push(ROUTES.campaigns)}
-                            >
-                                <div className="quick-action-icon blue">
-                                    <i className="bi bi-megaphone"></i>
-                                </div>
-
-                                <div>
-                                    <h4>All Campaigns</h4>
-                                    <p>View counts and recipients</p>
-                                </div>
-
-                                <i className="bi bi-arrow-up-right action-arrow"></i>
-                            </button>
-
-                            <button
-                                className="quick-action"
-                                onClick={() => nav.push(ROUTES.templates)}
-                            >
-                                <div className="quick-action-icon purple">
-                                    <i className="bi bi-file-earmark-text"></i>
-                                </div>
-
-                                <div>
-                                    <h4>All Templates</h4>
-                                    <p>{templates.length} in your account</p>
-                                </div>
-
-                                <i className="bi bi-arrow-up-right action-arrow"></i>
-                            </button>
-
-                            <button
-                                className="quick-action"
-                                onClick={() => nav.push(ROUTES.inbox)}
-                            >
-                                <div className="quick-action-icon orange">
-                                    <i className="bi bi-chat-left-text"></i>
-                                </div>
-
-                                <div>
-                                    <h4>Open Inbox</h4>
-
-                                    <p>
-                                        {unread} unread message
-                                        {unread === 1 ? "" : "s"}
-                                    </p>
-                                </div>
-
-                                <i className="bi bi-arrow-up-right action-arrow"></i>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <div className="dashboard-bottom">
-                    <div className="dashboard-panel recent-activity-panel">
-                        <div className="panel-header">
-                            <div>
-                                <h3>Recent Activity</h3>
-                                <p>Latest campaigns</p>
                             </div>
 
-                            <button
-                                className="view-all-btn"
-                                onClick={() => nav.push(ROUTES.campaigns)}
-                            >
-                                View All{" "}
-                                <i className="bi bi-arrow-right"></i>
-                            </button>
-                        </div>
+                            <div className="dashboard-header-actions">
 
-                        <div className="activity-table-wrapper">
-                            <table className="activity-table">
-                                <thead>
-                                    <tr>
-                                        <th>NAME</th>
-                                        <th>TEMPLATE</th>
-                                        <th>DATE</th>
-                                        <th>MESSAGES</th>
-                                        <th>STATUS</th>
-                                    </tr>
-                                </thead>
+                                {userRole === "MANAGER" && (
+                                    <button
+                                        type="button"
+                                        className="dashboard-connect-whatsapp disconnect-whatsapp-btn"
+                                        onClick={handleDisconnectWhatsApp}
+                                        disabled={disconnectingWhatsApp}
+                                    >
+                                        <i className="bi bi-whatsapp"></i>
 
-                                <tbody>
-                                    {!loading && recent.length === 0 && (
-                                        <tr>
-                                            <td
-                                                colSpan={5}
-                                                className="activity-empty"
-                                            >
-                                                No campaigns yet. Create your
-                                                first campaign above.
-                                            </td>
-                                        </tr>
-                                    )}
+                                        {disconnectingWhatsApp
+                                            ? "Disconnecting..."
+                                            : "Disconnect WhatsApp"}
+                                    </button>
+                                )}
 
-                                    {recent.map((item) => (
-                                        <tr
-                                            key={item.id}
-                                            className="activity-row"
-                                            onClick={() =>
-                                                nav.push(ROUTES.campaigns)
-                                            }
+                                <select
+                                    className="dashboard-date-btn dashboard-range"
+                                    value={days}
+                                    onChange={(event) =>
+                                        setDays(Number(event.target.value))
+                                    }
+                                >
+                                    {RANGES.map((range) => (
+                                        <option
+                                            key={range.days}
+                                            value={range.days}
                                         >
-                                            <td>
-                                                <div className="activity-name">
-                                                    <div className="activity-icon">
-                                                        <i className="bi bi-whatsapp"></i>
-                                                    </div>
-
-                                                    <strong>{item.name}</strong>
-                                                </div>
-                                            </td>
-
-                                            <td>{item.templateName}</td>
-
-                                            <td>{fmtDate(item.createdAt)}</td>
-
-                                            <td>
-                                                {num(item.sent)} /{" "}
-                                                {num(item.total)}
-                                            </td>
-
-                                            <td>
-                                                <span
-                                                    className={`activity-status ${item.status ===
-                                                        "COMPLETED"
-                                                        ? "completed"
-                                                        : item.status ===
-                                                            "FAILED"
-                                                            ? "failed"
-                                                            : "progress"
-                                                        }`}
-                                                >
-                                                    {item.status ===
-                                                        "COMPLETED"
-                                                        ? "Completed"
-                                                        : item.status ===
-                                                            "FAILED"
-                                                            ? "Failed"
-                                                            : "In Progress"}
-                                                </span>
-                                            </td>
-                                        </tr>
+                                            {range.label}
+                                        </option>
                                     ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
+                                </select>
 
-                    <div className="dashboard-panel delivery-panel">
-                        <div className="panel-header">
-                            <div>
-                                <h3>Delivery Overview</h3>
-                                <p>Message delivery performance</p>
+                                <button
+                                    className="dashboard-refresh-btn"
+                                    aria-label="Refresh"
+                                    onClick={load}
+                                    disabled={refreshing}
+                                >
+                                    <i
+                                        className={`bi bi-arrow-clockwise ${refreshing ? "spin" : ""
+                                            }`}
+                                    ></i>
+                                </button>
+
                             </div>
                         </div>
 
-                        <div className="delivery-chart">
-                            <div
-                                className="delivery-circle"
-                                style={{
-                                    background: `conic-gradient(#25d366 ${circlePct * 3.6
-                                        }deg, #fde2e2 0deg)`,
-                                }}
-                            >
-                                <div className="delivery-circle-inner">
-                                    <h2>{circlePct}%</h2>
-                                    <span>Delivered</span>
+                        {error && (
+                            <div className="dashboard-error">
+                                {error}
+                            </div>
+                        )}
+
+                        <div className="dashboard-stats">
+                            {stats.map((item) => (
+                                <div
+                                    className="stat-card"
+                                    key={item.title}
+                                >
+                                    <div className="stat-card-top">
+
+                                        <div className={`stat-icon ${item.type}`}>
+                                            <i className={`bi ${item.icon}`}></i>
+                                        </div>
+
+                                        <span className="stat-change">
+                                            {item.badge}
+                                        </span>
+
+                                    </div>
+
+                                    <div className="stat-info">
+                                        <p>{item.title}</p>
+
+                                        <h2>
+                                            {loading ? "…" : item.value}
+                                        </h2>
+
+                                        <span>{item.description}</span>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+
+                        <div className="dashboard-middle">
+
+                            <div className="dashboard-panel analytics-panel">
+
+                                <div className="panel-header">
+                                    <div>
+                                        <h3>Get Started</h3>
+                                        <p>
+                                            Create something new for your customers
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div className="create-actions">
+
+                                    <button
+                                        className="create-card campaign"
+                                        onClick={() =>
+                                            nav.push(ROUTES.createCampaign)
+                                        }
+                                    >
+                                        <div className="create-card-icon">
+                                            <i className="bi bi-megaphone"></i>
+                                        </div>
+
+                                        <h4>Create Campaign</h4>
+
+                                        <p>
+                                            Send an approved template to a group
+                                            of contacts.
+                                        </p>
+
+                                        <span className="create-card-meta">
+                                            {campaigns.length} campaign
+                                            {campaigns.length === 1 ? "" : "s"} so far
+                                        </span>
+
+                                        <span className="create-card-cta">
+                                            + New campaign{" "}
+                                            <i className="bi bi-arrow-right"></i>
+                                        </span>
+                                    </button>
+
+                                    <button
+                                        className="create-card template"
+                                        onClick={() =>
+                                            nav.push(ROUTES.templates)
+                                        }
+                                    >
+                                        <div className="create-card-icon">
+                                            <i className="bi bi-file-earmark-plus"></i>
+                                        </div>
+
+                                        <h4>Create Template</h4>
+
+                                        <p>
+                                            Design a message and submit it to Meta
+                                            for approval.
+                                        </p>
+
+                                        <span className="create-card-meta">
+                                            {templates.length} total · {approved}{" "}
+                                            approved · {pendingTpl} pending
+                                        </span>
+
+                                        <span className="create-card-cta">
+                                            + New template{" "}
+                                            <i className="bi bi-arrow-right"></i>
+                                        </span>
+                                    </button>
+
+                                </div>
+                            </div>
+
+                            <div className="dashboard-panel quick-actions-panel">
+
+                                <div className="panel-header">
+                                    <div>
+                                        <h3>Quick Actions</h3>
+                                        <p>Manage your WhatsApp easily</p>
+                                    </div>
+                                </div>
+
+                                <div className="quick-actions-list">
+
+                                    <button
+                                        className="quick-action"
+                                        onClick={() =>
+                                            nav.push(ROUTES.contacts)
+                                        }
+                                    >
+                                        <div className="quick-action-icon green">
+                                            <i className="bi bi-person-plus"></i>
+                                        </div>
+
+                                        <div>
+                                            <h4>Contacts</h4>
+                                            <p>{num(contacts)} saved contacts</p>
+                                        </div>
+
+                                        <i className="bi bi-arrow-up-right action-arrow"></i>
+                                    </button>
+
+                                    <button
+                                        className="quick-action"
+                                        onClick={() =>
+                                            nav.push(ROUTES.campaigns)
+                                        }
+                                    >
+                                        <div className="quick-action-icon blue">
+                                            <i className="bi bi-megaphone"></i>
+                                        </div>
+
+                                        <div>
+                                            <h4>All Campaigns</h4>
+                                            <p>View counts and recipients</p>
+                                        </div>
+
+                                        <i className="bi bi-arrow-up-right action-arrow"></i>
+                                    </button>
+
+                                    <button
+                                        className="quick-action"
+                                        onClick={() =>
+                                            nav.push(ROUTES.templates)
+                                        }
+                                    >
+                                        <div className="quick-action-icon purple">
+                                            <i className="bi bi-file-earmark-text"></i>
+                                        </div>
+
+                                        <div>
+                                            <h4>All Templates</h4>
+                                            <p>
+                                                {templates.length} in your account
+                                            </p>
+                                        </div>
+
+                                        <i className="bi bi-arrow-up-right action-arrow"></i>
+                                    </button>
+
+                                    <button
+                                        className="quick-action"
+                                        onClick={() =>
+                                            nav.push(ROUTES.inbox)
+                                        }
+                                    >
+                                        <div className="quick-action-icon orange">
+                                            <i className="bi bi-chat-left-text"></i>
+                                        </div>
+
+                                        <div>
+                                            <h4>Open Inbox</h4>
+
+                                            <p>
+                                                {unread} unread message
+                                                {unread === 1 ? "" : "s"}
+                                            </p>
+                                        </div>
+
+                                        <i className="bi bi-arrow-up-right action-arrow"></i>
+                                    </button>
+
                                 </div>
                             </div>
                         </div>
 
-                        <div className="delivery-details">
-                            <div>
-                                <span>
-                                    <i className="legend-dot sent-dot"></i>{" "}
-                                    Delivered
-                                </span>
+                        <div className="dashboard-bottom">
+                            <div className="dashboard-panel recent-activity-panel">
+                                <div className="panel-header">
+                                    <div>
+                                        <h3>Recent Activity</h3>
+                                        <p>Latest campaigns</p>
+                                    </div>
+                                    <button
+                                        className="view-all-btn"
+                                        onClick={() =>
+                                            nav.push(ROUTES.campaigns)
+                                        }
+                                    >
+                                        View All{" "}
+                                        <i className="bi bi-arrow-right"></i>
+                                    </button>
+                                </div>
 
-                                <strong>{num(totals.delivered)}</strong>
+                                <div className="activity-table-wrapper">
+
+                                    <table className="activity-table">
+
+                                        <thead>
+                                            <tr>
+                                                <th>NAME</th>
+                                                <th>TEMPLATE</th>
+                                                <th>DATE</th>
+                                                <th>MESSAGES</th>
+                                                <th>STATUS</th>
+                                            </tr>
+                                        </thead>
+
+                                        <tbody>
+
+                                            {!loading && recent.length === 0 && (
+                                                <tr>
+                                                    <td
+                                                        colSpan={5}
+                                                        className="activity-empty"
+                                                    >
+                                                        No campaigns yet. Create
+                                                        your first campaign above.
+                                                    </td>
+                                                </tr>
+                                            )}
+
+                                            {recent.map((item) => (
+                                                <tr
+                                                    key={item.id}
+                                                    className="activity-row"
+                                                    onClick={() =>
+                                                        nav.push(ROUTES.campaigns)
+                                                    }
+                                                >
+                                                    <td>
+                                                        <div className="activity-name">
+
+                                                            <div className="activity-icon">
+                                                                <i className="bi bi-whatsapp"></i>
+                                                            </div>
+
+                                                            <strong>
+                                                                {item.name}
+                                                            </strong>
+
+                                                        </div>
+                                                    </td>
+
+                                                    <td>{item.templateName}</td>
+
+                                                    <td>
+                                                        {fmtDate(item.createdAt)}
+                                                    </td>
+
+                                                    <td>
+                                                        {num(item.sent)} /{" "}
+                                                        {num(item.total)}
+                                                    </td>
+
+                                                    <td>
+                                                        <span
+                                                            className={`activity-status ${item.status === "COMPLETED"
+                                                                ? "completed"
+                                                                : item.status === "FAILED"
+                                                                    ? "failed"
+                                                                    : "progress"
+                                                                }`}
+                                                        >
+                                                            {item.status === "COMPLETED"
+                                                                ? "Completed"
+                                                                : item.status === "FAILED"
+                                                                    ? "Failed"
+                                                                    : "In Progress"}
+                                                        </span>
+                                                    </td>
+                                                </tr>
+                                            ))}
+
+                                        </tbody>
+                                    </table>
+
+                                </div>
                             </div>
 
-                            <div>
-                                <span>
-                                    <i className="legend-dot failed-dot"></i>{" "}
-                                    Failed ({failedPct}%)
-                                </span>
+                            <div className="dashboard-panel delivery-panel">
 
-                                <strong>{num(totals.failed)}</strong>
+                                <div className="panel-header">
+                                    <div>
+                                        <h3>Delivery Overview</h3>
+                                        <p>Message delivery performance</p>
+                                    </div>
+                                </div>
+
+                                <div className="delivery-chart">
+
+                                    <div
+                                        className="delivery-circle"
+                                        style={{
+                                            background: `conic-gradient(#25d366 ${circlePct * 3.6
+                                                }deg, #fde2e2 0deg)`,
+                                        }}
+                                    >
+                                        <div className="delivery-circle-inner">
+                                            <h2>{circlePct}%</h2>
+                                            <span>Delivered</span>
+                                        </div>
+                                    </div>
+
+                                </div>
+
+                                <div className="delivery-details">
+
+                                    <div>
+                                        <span>
+                                            <i className="legend-dot sent-dot"></i>{" "}
+                                            Delivered
+                                        </span>
+
+                                        <strong>
+                                            {num(totals.delivered)}
+                                        </strong>
+                                    </div>
+
+                                    <div>
+                                        <span>
+                                            <i className="legend-dot failed-dot"></i>{" "}
+                                            Failed ({failedPct}%)
+                                        </span>
+
+                                        <strong>
+                                            {num(totals.failed)}
+                                        </strong>
+                                    </div>
+
+                                </div>
                             </div>
                         </div>
-                    </div>
-                </div>
-            </section>
+
+                    </section>
+                )}
+
             {userRole === "MANAGER" && showWhatsAppModal && (
                 <WhatsAppModal
                     onClose={() => setShowWhatsAppModal(false)}
