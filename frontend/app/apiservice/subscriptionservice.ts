@@ -18,16 +18,16 @@ export interface SubscriptionResponseDto {
 
 const subscriptionService = {
     getById: (id: number) =>
-        api.get<SubscriptionResponseDto>(`/api/subscriptions/${id}`),
+        api.get<SubscriptionResponseDto>(`/subscriptions/${id}`),
 
     getByCompany: (companyId: number) =>
-        api.get<SubscriptionResponseDto[]>(`/api/subscriptions/company/${companyId}`),
+        api.get<SubscriptionResponseDto[]>(`/subscriptions/company/${companyId}`),
 
     getActive: (companyId: number) =>
-        api.get<SubscriptionResponseDto>(`/api/subscriptions/company/${companyId}/active`),
+        api.get<SubscriptionResponseDto>(`/subscriptions/company/${companyId}/active`),
 
     cancel: (id: number) =>
-        api.post<SubscriptionResponseDto>(`/api/subscriptions/${id}/cancel`),
+        api.post<SubscriptionResponseDto>(`/subscriptions/${id}/cancel`),
 };
 
 export default subscriptionService;

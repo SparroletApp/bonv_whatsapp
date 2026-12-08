@@ -7,7 +7,6 @@ export interface PlanCreateRequestDto {
     features: string[];
 }
 
-// All fields optional: only the ones you send are updated
 export interface PlanUpdateRequestDto {
     planName?: string;
     price?: number;
@@ -27,22 +26,22 @@ export interface PlanResponseDto {
 
 const plansService = {
     getActive: () =>
-        api.get<PlanResponseDto[]>("/api/plans"),
+        api.get<PlanResponseDto[]>("/plans"),
 
     getAll: () =>
-        api.get<PlanResponseDto[]>("/api/plans/all"),
+        api.get<PlanResponseDto[]>("/plans/all"),
 
     getById: (id: number) =>
-        api.get<PlanResponseDto>(`/api/plans/${id}`),
+        api.get<PlanResponseDto>(`/plans/${id}`),
 
     create: (data: PlanCreateRequestDto) =>
-        api.post<PlanResponseDto>("/api/plans", data),
+        api.post<PlanResponseDto>("/plans", data),
 
     update: (id: number, data: PlanUpdateRequestDto) =>
-        api.put<PlanResponseDto>(`/api/plans/${id}`, data),
+        api.put<PlanResponseDto>(`/plans/${id}`, data),
 
     deactivate: (id: number) =>
-        api.delete<void>(`/api/plans/${id}`),
+        api.delete<void>(`/plans/${id}`),
 };
 
 export default plansService;
