@@ -3,6 +3,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
+import Swal from "sweetalert2";
+
 import Sidebar from "../sidebar/page";
 import ProtectedRoute from "../component/ProtectedRoute";
 
@@ -13,6 +15,12 @@ import plansService, {
 import subscriptionService, {
     type SubscriptionResponseDto,
 } from "../apiservice/subscriptionservice";
+
+import paymentService, {
+    loadRazorpayScript,
+    type PaymentOrderDto,
+    type PaymentVerifyRequestDto,
+} from "../apiservice/paymentservice";
 
 import "./subscription-luck.css";
 
@@ -27,15 +35,32 @@ export default function LayoutWrapper({
 
     const [role, setRole] = useState("");
     const [status, setStatus] = useState<CheckStatus>("CHECKING");
+
     const [plans, setPlans] = useState<PlanResponseDto[]>([]);
     const [selectedPlan, setSelectedPlan] = useState<number | null>(null);
+
     const [error, setError] = useState("");
+    const [paymentLoading, setPaymentLoading] = useState(false);
 
     const hideSidebar =
         pathname === "/" ||
         pathname === "/super-admin/login" ||
         pathname === "/forget-password";
 
+    // Load available subscription plans.
+    const loadPlans = useCallback(async () => {
+        try {
+            const activePlans = await plansService.getActive();
+
+            setPlans(activePlans || []);
+            setStatus("LOCKED");
+        } catch {
+            setError("Unable to load subscription plans. Please try again.");
+            setStatus("ERROR");
+        }
+    }, []);
+
+    // Check company's active subscription.
     const checkSubscription = useCallback(async () => {
         const currentRole = (
             sessionStorage.getItem("role") || ""
@@ -43,13 +68,13 @@ export default function LayoutWrapper({
 
         setRole(currentRole);
 
-        // Super Admin does not need a subscription.
+        // Admin does not require a subscription.
         if (currentRole === "ADMIN") {
             setStatus("ACTIVE");
             return;
         }
 
-        // Only company users need subscription validation.
+        // Only company users require subscription validation.
         if (currentRole !== "MANAGER" && currentRole !== "STAFF") {
             setStatus("ACTIVE");
             return;
@@ -57,7 +82,11 @@ export default function LayoutWrapper({
 
         const companyId = sessionStorage.getItem("companyId");
 
-        if (!companyId || !Number.isInteger(Number(companyId)) || Number(companyId) <= 0) {
+        if (
+            !companyId ||
+            !Number.isInteger(Number(companyId)) ||
+            Number(companyId) <= 0
+        ) {
             setError("Company information is missing. Please login again.");
             setStatus("ERROR");
             return;
@@ -70,16 +99,13 @@ export default function LayoutWrapper({
             const subscription: SubscriptionResponseDto =
                 await subscriptionService.getActive(Number(companyId));
 
-            if (
-                subscription &&
-                subscription.status === "ACTIVE"
-            ) {
+            if (subscription?.status === "ACTIVE") {
                 setStatus("ACTIVE");
                 setPlans([]);
+                setSelectedPlan(null);
                 return;
             }
 
-            // No active subscription.
             await loadPlans();
         } catch (err: unknown) {
             const apiError = err as {
@@ -98,31 +124,173 @@ export default function LayoutWrapper({
             setError(
                 "Unable to verify your subscription. Please try again."
             );
+
             setStatus("ERROR");
         }
-    }, []);
-
-    const loadPlans = async () => {
-        try {
-            const activePlans = await plansService.getActive();
-
-            setPlans(activePlans || []);
-            setStatus("LOCKED");
-        } catch {
-            setError("Unable to load subscription plans. Please try again.");
-            setStatus("ERROR");
-        }
-    };
+    }, [loadPlans]);
 
     useEffect(() => {
         checkSubscription();
     }, [checkSubscription]);
 
-    // Don't expose the application before subscription validation.
+    // Verify payment after Razorpay checkout succeeds.
+    const verifyPayment = async (
+        payload: PaymentVerifyRequestDto
+    ) => {
+        try {
+            Swal.fire({
+                title: "Verifying Payment",
+                text: "Please wait while we activate your subscription.",
+                allowOutsideClick: false,
+                allowEscapeKey: false,
+                didOpen: () => {
+                    Swal.showLoading();
+                },
+            });
+
+            const subscription =
+                await paymentService.verify(payload);
+
+            if (subscription?.status === "ACTIVE") {
+                setStatus("ACTIVE");
+                setSelectedPlan(null);
+                setPlans([]);
+
+                Swal.fire({
+                    icon: "success",
+                    title: "Payment Successful!",
+                    text: "Your subscription has been activated successfully.",
+                    confirmButtonColor: "#064e45",
+                });
+            } else {
+                Swal.fire({
+                    icon: "warning",
+                    title: "Payment Received",
+                    text: "Payment verification is complete, but your subscription is not yet active. Please contact support.",
+                    confirmButtonColor: "#064e45",
+                });
+
+                await checkSubscription();
+            }
+        } catch (err: unknown) {
+            const apiError = err as {
+                response?: {
+                    data?: {
+                        message?: string;
+                    };
+                };
+                message?: string;
+            };
+
+            Swal.fire({
+                icon: "error",
+                title: "Payment Verification Failed",
+                text:
+                    apiError?.response?.data?.message ||
+                    apiError?.message ||
+                    "Unable to verify your payment. Please contact support.",
+                confirmButtonColor: "#064e45",
+            });
+        } finally {
+            setPaymentLoading(false);
+        }
+    };
+
+    // Start Razorpay checkout.
+    const handlePayment = async () => {
+        const companyId = Number(
+            sessionStorage.getItem("companyId")
+        );
+
+        if (!companyId || !selectedPlan) {
+            Swal.fire({
+                icon: "warning",
+                title: "Select a Plan",
+                text: "Please select a subscription plan before proceeding.",
+                confirmButtonColor: "#064e45",
+            });
+            return;
+        }
+
+        try {
+            setPaymentLoading(true);
+            setError("");
+
+            // Load Razorpay checkout script.
+            const scriptLoaded = await loadRazorpayScript();
+
+            if (!scriptLoaded) {
+                throw new Error(
+                    "Unable to load Razorpay. Please check your internet connection."
+                );
+            }
+
+            // Create subscription payment order.
+            const order: PaymentOrderDto =
+                await paymentService.createOrder({
+                    companyId,
+                    planId: selectedPlan,
+                });
+
+            if (!order?.razorpayOrderId || !order?.razorpayKeyId) {
+                throw new Error(
+                    "Invalid payment order received from the server."
+                );
+            }
+
+            // Open Razorpay checkout.
+            paymentService.openCheckout(order, {
+                onSuccess: async (payload) => {
+                    await verifyPayment(payload);
+                },
+
+                onDismiss: () => {
+                    setPaymentLoading(false);
+                },
+
+                onFailed: (message) => {
+                    setPaymentLoading(false);
+
+                    Swal.fire({
+                        icon: "error",
+                        title: "Payment Failed",
+                        text: message,
+                        confirmButtonColor: "#064e45",
+                    });
+                },
+            });
+        } catch (err: unknown) {
+            const apiError = err as {
+                response?: {
+                    data?: {
+                        message?: string;
+                    };
+                };
+                message?: string;
+            };
+
+            setPaymentLoading(false);
+
+            Swal.fire({
+                icon: "error",
+                title: "Unable to Start Payment",
+                text:
+                    apiError?.response?.data?.message ||
+                    apiError?.message ||
+                    "Something went wrong while creating your payment order.",
+                confirmButtonColor: "#064e45",
+            });
+        }
+    };
+
     const shouldCheck =
         role === "MANAGER" || role === "STAFF";
 
-    if (shouldCheck && status === "CHECKING") {
+    // Prevent application access during subscription validation.
+    if (
+        (status === "CHECKING" && role !== "ADMIN") ||
+        (!role && status === "CHECKING")
+    ) {
         return (
             <div className="subscription-loading">
                 <div className="subscription-spinner" />
@@ -149,9 +317,7 @@ export default function LayoutWrapper({
                                 <i className="bi bi-gem" />
                             </div>
 
-                            <h1>
-                                Choose Your Subscription
-                            </h1>
+                            <h1>Choose Your Subscription</h1>
 
                             <p className="subscription-lock-description">
                                 Your company doesn't have an active subscription.
@@ -162,6 +328,7 @@ export default function LayoutWrapper({
                                 <div className="subscription-error">
                                     <i className="bi bi-exclamation-circle" />
                                     {error}
+
                                     <button
                                         type="button"
                                         onClick={checkSubscription}
@@ -180,61 +347,117 @@ export default function LayoutWrapper({
                                             your administrator.
                                         </div>
                                     ) : (
-                                        <div className="subscription-plans-grid">
-                                            {plans.map((plan) => (
-                                                <div
-                                                    key={plan.id}
-                                                    className={`subscription-plan-card ${
-                                                        selectedPlan === plan.id
-                                                            ? "selected"
-                                                            : ""
-                                                    }`}
-                                                    onClick={() =>
-                                                        setSelectedPlan(plan.id)
-                                                    }
-                                                >
-                                                    <div className="subscription-plan-header">
-                                                        <h3>{plan.planName}</h3>
+                                        <>
+                                            <div className="subscription-plans-grid">
+                                                {plans.map((plan) => (
+                                                    <div
+                                                        key={plan.id}
+                                                        className={`subscription-plan-card ${
+                                                            selectedPlan === plan.id
+                                                                ? "selected"
+                                                                : ""
+                                                        }`}
+                                                        onClick={() =>
+                                                            !paymentLoading &&
+                                                            setSelectedPlan(plan.id)
+                                                        }
+                                                    >
+                                                        <div className="subscription-plan-header">
+                                                            <h3>{plan.planName}</h3>
 
-                                                        {selectedPlan === plan.id && (
-                                                            <i className="bi bi-check-circle-fill" />
-                                                        )}
+                                                            {selectedPlan === plan.id && (
+                                                                <i className="bi bi-check-circle-fill" />
+                                                            )}
+                                                        </div>
+
+                                                        <div className="subscription-price">
+                                                            ₹
+                                                            {Number(plan.price).toLocaleString(
+                                                                "en-IN"
+                                                            )}
+                                                        </div>
+
+                                                        <p className="subscription-duration">
+                                                            Valid for{" "}
+                                                            {plan.durationInDays} days
+                                                        </p>
+
+                                                        <div className="subscription-features">
+                                                            {plan.features?.map(
+                                                                (feature, index) => (
+                                                                    <div key={index}>
+                                                                        <i className="bi bi-check-circle-fill" />
+                                                                        {feature}
+                                                                    </div>
+                                                                )
+                                                            )}
+                                                        </div>
+
+                                                        <button
+                                                            type="button"
+                                                            className="subscription-select-button"
+                                                            disabled={paymentLoading}
+                                                            onClick={(event) => {
+                                                                event.stopPropagation();
+                                                                setSelectedPlan(plan.id);
+                                                            }}
+                                                        >
+                                                            {selectedPlan === plan.id
+                                                                ? "Selected"
+                                                                : "Select Plan"}
+                                                        </button>
                                                     </div>
+                                                ))}
+                                            </div>
 
-                                                    <div className="subscription-price">
-                                                        ₹{Number(plan.price).toLocaleString("en-IN")}
-                                                    </div>
+                                            {selectedPlan !== null && (
+                                                <div className="subscription-payment-section">
+                                                    <div className="subscription-selected-info">
+                                                        <i className="bi bi-check-circle-fill" />
 
-                                                    <p className="subscription-duration">
-                                                        Valid for {plan.durationInDays} days
-                                                    </p>
-
-                                                    <div className="subscription-features">
-                                                        {plan.features?.map(
-                                                            (feature, index) => (
-                                                                <div key={index}>
-                                                                    <i className="bi bi-check-circle-fill" />
-                                                                    {feature}
-                                                                </div>
-                                                            )
-                                                        )}
+                                                        <span>
+                                                            {
+                                                                plans.find(
+                                                                    (p) =>
+                                                                        p.id === selectedPlan
+                                                                )?.planName
+                                                            }{" "}
+                                                            selected
+                                                        </span>
                                                     </div>
 
                                                     <button
                                                         type="button"
-                                                        className="subscription-select-button"
-                                                        onClick={(event) => {
-                                                            event.stopPropagation();
-                                                            setSelectedPlan(plan.id);
-                                                        }}
+                                                        className="subscription-pay-button"
+                                                        onClick={handlePayment}
+                                                        disabled={paymentLoading}
                                                     >
-                                                        {selectedPlan === plan.id
-                                                            ? "Selected"
-                                                            : "Select Plan"}
+                                                        {paymentLoading ? (
+                                                            <>
+                                                                <span className="payment-spinner" />
+                                                                Processing...
+                                                            </>
+                                                        ) : (
+                                                            <>
+                                                                <i className="bi bi-lock-fill" />
+                                                                Proceed to Payment — ₹
+                                                                {Number(
+                                                                    plans.find(
+                                                                        (p) =>
+                                                                            p.id === selectedPlan
+                                                                    )?.price || 0
+                                                                ).toLocaleString("en-IN")}
+                                                            </>
+                                                        )}
                                                     </button>
+
+                                                    <p className="subscription-secure-text">
+                                                        <i className="bi bi-shield-check" />
+                                                        Secure payment powered by Razorpay
+                                                    </p>
                                                 </div>
-                                            ))}
-                                        </div>
+                                            )}
+                                        </>
                                     )}
                                 </>
                             )}
