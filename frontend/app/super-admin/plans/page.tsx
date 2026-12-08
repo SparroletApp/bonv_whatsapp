@@ -63,7 +63,7 @@ function Plans() {
                     <h1 className="bl-title">Plans</h1>
                     <p className="bl-subtitle">Manage the subscription plans companies can buy.</p>
                 </div>
-                <button className="bl-btn bl-btn-primary" onClick={() => router.push("/plans/create")}>
+                <button className="bl-btn bl-btn-primary" onClick={() => router.push("/super-admin/plans/create")}>
                     + Create plan
                 </button>
             </div>
