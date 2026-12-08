@@ -360,5 +360,12 @@ databaseChangeLog:
             path: sql/alter_contact_remove_phone_unique_constraint.sql
             relativeToChangelogFile: true
 
+  - changeSet:
+      id: create_plans_and_subscription
+      author: amrutha
+      changes:
+        - sqlFile:
+            path: sql/create_plans_and_subscription.sql
+            relativeToChangelogFile: true
 
 
