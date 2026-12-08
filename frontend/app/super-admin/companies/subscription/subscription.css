@@ -366,3 +366,27 @@
         font-size: 22px;
     }
 }
+
+.subscription-edit-btn {
+    height: 32px;
+    width: 34px;
+    border: 1px solid #dce9e5;
+    border-radius: 6px;
+    background: #edf5f2;
+    color: #064e45;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+}
+
+.subscription-edit-btn:hover {
+    background: #064e45;
+    color: #ffffff;
+}
+
+.subscription-edit-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}

@@ -47,9 +47,9 @@ function Sidebar() {
             path: "/super-admin/plans"
         },
         {
-            name: "Subscriptions",
-            icon: "bi-star-fill",
-            path: "/super-admin/subscriptions"
+            name: "Features",
+            icon: "bi-card-list",
+            path: "/super-admin/features"
         },
        
     ];

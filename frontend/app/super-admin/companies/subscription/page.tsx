@@ -19,7 +19,14 @@ function CompanySubcription() {
     const [subscriptions, setSubscriptions] = useState<SubscriptionResponseDto[]>([]);
     const [loading, setLoading] = useState(true);
     const [actionLoading, setActionLoading] = useState<number | null>(null);
+const handleEdit = (subscription: SubscriptionResponseDto) => {
+    localStorage.setItem(
+        "edit_subscription_id",
+        String(subscription.id)
+    );
 
+    router.push("/super-admin/companies/subscription/edit");
+};
     const fetchSubscriptions = useCallback(async (id: number) => {
         try {
             setLoading(true);
@@ -404,38 +411,46 @@ function CompanySubcription() {
                                         <td>
                                             <div className="subscription-action-buttons">
 
+                                                {/* Edit */}
+                                                <button
+                                                    className="subscription-edit-btn"
+                                                    disabled={actionLoading !== null}
+                                                    onClick={() => handleEdit(subscription)}
+                                                    title="Edit Subscription"
+                                                >
+                                                    <i className="bi bi-pencil-square"></i>
+                                                </button>
+
+                                                {/* Activate */}
                                                 {(subscription.status === "PENDING" ||
                                                     subscription.status === "EXPIRED") && (
+                                                        <button
+                                                            className="subscription-activate-btn"
+                                                            disabled={actionLoading !== null}
+                                                            onClick={() => handleActivate(subscription)}
+                                                            title="Activate without payment"
+                                                        >
+                                                            {actionLoading === subscription.id ? (
+                                                                <i className="bi bi-arrow-repeat sub-spin"></i>
+                                                            ) : (
+                                                                <i className="bi bi-check-circle"></i>
+                                                            )}
+                                                            Activate
+                                                        </button>
+                                                    )}
 
-                                                    <button
-                                                        className="subscription-activate-btn"
-                                                        disabled={actionLoading !== null}
-                                                        onClick={() => handleActivate(subscription)}
-                                                        title="Activate without payment"
-                                                    >
-                                                        {actionLoading === subscription.id ? (
-                                                            <i className="bi bi-arrow-repeat sub-spin"></i>
-                                                        ) : (
-                                                            <i className="bi bi-check-circle"></i>
-                                                        )}
-                                                        Activate
-                                                    </button>
-
-                                                )}
-
+                                                {/* Cancel */}
                                                 {(subscription.status === "PENDING" ||
                                                     subscription.status === "ACTIVE") && (
-
-                                                    <button
-                                                        className="subscription-cancel-btn"
-                                                        disabled={actionLoading !== null}
-                                                        onClick={() => handleCancel(subscription)}
-                                                        title="Cancel subscription"
-                                                    >
-                                                        <i className="bi bi-x-circle"></i>
-                                                    </button>
-
-                                                )}
+                                                        <button
+                                                            className="subscription-cancel-btn"
+                                                            disabled={actionLoading !== null}
+                                                            onClick={() => handleCancel(subscription)}
+                                                            title="Cancel subscription"
+                                                        >
+                                                            <i className="bi bi-x-circle"></i>
+                                                        </button>
+                                                    )}
 
                                                 {subscription.status === "CANCELLED" && (
                                                     <span className="subscription-no-action">

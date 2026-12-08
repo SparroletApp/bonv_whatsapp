@@ -1,0 +1,162 @@
+
+.create-features-page {
+    padding: 25px;
+    min-height: 100vh;
+    background: #f7f9f9;
+}
+
+.features-back-btn,
+.edit-features-back {
+    background: #fff;
+    border: 1px solid #dce5e1;
+    color: #064e45;
+    padding: 10px 17px;
+    border-radius: 7px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.create-features-card {
+    background: #fff;
+    padding: 25px;
+    border: 1px solid #e6ece9;
+    border-radius: 12px;
+}
+
+.create-features-card-heading h5 {
+    font-size: 18px;
+    color: #043c35;
+    font-weight: 700;
+    margin-bottom: 5px;
+}
+
+.create-features-card-heading p {
+    color: #85918c;
+    font-size: 13px;
+    margin-bottom: 25px;
+}
+
+.create-features-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px;
+}
+
+.create-feature-field {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.create-feature-field > label:first-child {
+    font-size: 14px;
+    font-weight: 600;
+    color: #344c44;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.create-feature-field > label:first-child i {
+    color: #064e45;
+    font-size: 17px;
+}
+
+.create-feature-field > input {
+    width: 100%;
+    padding: 11px 13px;
+    border: 1px solid #dce5e1;
+    border-radius: 7px;
+    outline: none;
+    color: #263c35;
+    font-size: 14px;
+}
+
+.create-feature-field > input:focus {
+    border-color: #064e45;
+    box-shadow: 0 0 0 3px rgba(6, 78, 69, 0.08);
+}
+
+.create-feature-field > input:disabled {
+    background: #f0f4f2;
+    cursor: not-allowed;
+}
+
+.unlimited-checkbox {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #167343;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.unlimited-checkbox input {
+    accent-color: #064e45;
+    width: 16px;
+    height: 16px;
+}
+
+.create-features-note,
+.edit-features-note {
+    margin-top: 25px;
+    background: #edf6f3;
+    color: #245b4d;
+    border-radius: 8px;
+    padding: 13px 15px;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.create-features-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-top: 30px;
+}
+
+.features-cancel-btn {
+    background: #fff;
+    color: #65736e;
+    border: 1px solid #dce5e1;
+    padding: 11px 20px;
+    border-radius: 7px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.features-save-btn:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+@media (max-width: 650px) {
+    .create-features-page {
+        padding: 15px;
+    }
+
+    .create-features-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .create-features-card {
+        padding: 17px;
+    }
+
+    .create-features-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .create-features-actions {
+        flex-direction: column-reverse;
+    }
+
+    .create-features-actions button {
+        width: 100%;
+    }
+}
