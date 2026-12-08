@@ -109,7 +109,10 @@ function Plans() {
                                         <div className="bl-row-actions">
                                             <button
                                                 className="bl-btn bl-btn-secondary bl-btn-sm"
-                                                onClick={() => router.push(`/plans/edit/${plan.id}`)}
+                                                onClick={() => {
+                                                    localStorage.setItem("plans_edit_id", String(plan.id));
+                                                    router.push("/super-admin/plans/edit");
+                                                }}
                                             >
                                                 Edit
                                             </button>
