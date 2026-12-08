@@ -14,6 +14,8 @@ import TourList, { Tour } from "../component/tourlist";
 import FormSubmissionList from "../component/FormSubmissionList";
 import tourConnectService from "@/app/apiservice/tourconnectservice";
 import Swal from "sweetalert2";
+import companyService from "../apiservice/companyservice";
+import WhatsAppModal from "../WhatsappModal/page";
 
 const STATUSES = ["ALL", "RUNNING", "COMPLETED", "FAILED"];
 const MSG_FILTERS = ["ALL", "PENDING", "SENT", "DELIVERED", "READ", "FAILED"];
@@ -53,6 +55,80 @@ export default function CampaignsPage() {
         const id = Number(storedCompanyId);
         return Number.isInteger(id) && id > 0 ? id : null;
     };
+
+    const [whatsappConnected, setWhatsappConnected] = useState(false);
+    const [checkingWhatsApp, setCheckingWhatsApp] = useState(true);
+    const [showWhatsAppModal, setShowWhatsAppModal] = useState(false);
+
+    const checkWhatsAppConnection = async (): Promise<boolean> => {
+        const companyId = getCompanyId();
+
+        if (!companyId) {
+            setWhatsappConnected(false);
+            setCheckingWhatsApp(false);
+            setError("Company ID not found. Please login again.");
+            return false;
+        }
+
+        setCheckingWhatsApp(true);
+
+        try {
+            const company = await companyService.getCompanyById({
+                id: companyId,
+            });
+
+            const connected = Boolean(
+                company?.whatsappBusinessAccountId &&
+                company?.whatsappPhoneNumberId
+            );
+
+            setWhatsappConnected(connected);
+
+            return connected;
+        } catch (e) {
+            setWhatsappConnected(false);
+            setError(apiError(e));
+            return false;
+        } finally {
+            setCheckingWhatsApp(false);
+        }
+    };
+
+    useEffect(() => {
+        void checkWhatsAppConnection();
+    }, []);
+
+    const handleWhatsAppConnected = async () => {
+        setShowWhatsAppModal(false);
+        setError("");
+
+        try {
+            const company = await companyService.getCompanyById({
+                id: getCompanyId()!,
+            });
+
+            const connected = Boolean(
+                company?.whatsappBusinessAccountId &&
+                company?.whatsappPhoneNumberId
+            );
+
+            setWhatsappConnected(connected);
+
+            if (connected) {
+                await loadList();
+
+                await Swal.fire({
+                    title: "WhatsApp Connected!",
+                    text: "Your WhatsApp account is connected successfully.",
+                    icon: "success",
+                    confirmButtonColor: "#064e45",
+                });
+            }
+        } catch (e) {
+            setError(apiError(e));
+        }
+    };
+
     const checkTmsConnection = async (): Promise<boolean> => {
         const companyId = getCompanyId();
 
@@ -307,9 +383,89 @@ export default function CampaignsPage() {
                 ((c.total - c.pending) / c.total) * 100
             )
             : 0;
+    if (checkingWhatsApp) {
+        return (
+            <div className="cmp-page">
+                <div className="cmp-whatsapp-loading">
+                    <span className="cmp-whatsapp-spinner"></span>
+                    <p>Checking your WhatsApp connection...</p>
+                </div>
+            </div>
+        );
+    }
 
+    if (!whatsappConnected) {
+        return (
+            <div className="cmp-page">
+                <div className="cmp-whatsapp-connect">
+
+                    <div className="cmp-whatsapp-icon">
+                        <i className="bi bi-whatsapp"></i>
+                    </div>
+
+                    <h2>Connect your WhatsApp</h2>
+
+                    <p>
+                        Your WhatsApp Business Account is not connected.
+                        Connect your account to create and manage campaigns,
+                        send messages and communicate with your customers.
+                    </p>
+
+                    <div className="cmp-whatsapp-features">
+                        <div>
+                            <i className="bi bi-check-circle-fill"></i>
+                            Create and manage WhatsApp campaigns
+                        </div>
+
+                        <div>
+                            <i className="bi bi-check-circle-fill"></i>
+                            Send bulk WhatsApp messages
+                        </div>
+
+                        <div>
+                            <i className="bi bi-check-circle-fill"></i>
+                            Track sent, delivered and read messages
+                        </div>
+
+                        <div>
+                            <i className="bi bi-check-circle-fill"></i>
+                            Manage customer responses
+                        </div>
+                    </div>
+
+                    {error && (
+                        <div className="cmp-alert">
+                            {error}
+                        </div>
+                    )}
+
+                    <button
+                        type="button"
+                        className="cmp-whatsapp-connect-btn"
+                        onClick={() => setShowWhatsAppModal(true)}
+                    >
+                        <i className="bi bi-whatsapp"></i>
+                        Connect WhatsApp
+                    </button>
+
+                    <small>
+                        Securely connect your WhatsApp Business Account through Meta.
+                    </small>
+                </div>
+
+                {showWhatsAppModal && (
+                    <WhatsAppModal
+                        onClose={() => setShowWhatsAppModal(false)}
+                        onConnected={handleWhatsAppConnected}
+                    />
+                )}
+            </div>
+        );
+    }
     return (
         <>
+
+
             <div className="cmp-page">
                 <div className="cmp-top">
                     <h1 style={{ margin: 0 }}>Campaigns</h1>

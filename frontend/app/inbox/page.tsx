@@ -32,6 +32,8 @@ import categoryService, {
 } from "../apiservice/categoryservice";
 import CreateCategory from "../tags/create/page";
 import Swal from "sweetalert2";
+import companyService from "../apiservice/companyservice";
+import WhatsAppModal from "../WhatsappModal/page";
 
 
 function unwrapResponse<T>(response: any): T {
@@ -312,6 +314,11 @@ export default function InboxPage() {
     const [categories, setCategories] = useState<CategoryResponseDto[]>([]);
     const [contactCategoryMap, setContactCategoryMap] =
         useState<Record<string, number[]>>({});
+
+    const [whatsappConnected, setWhatsappConnected] = useState(false);
+    const [checkingWhatsApp, setCheckingWhatsApp] = useState(true);
+    const [showWhatsAppModal, setShowWhatsAppModal] = useState(false);
+    const [whatsappCheckError, setWhatsappCheckError] = useState("");
     const [activeFilter, setActiveFilter] = useState<
         "ALL" | "UNREAD" | "CLOSED" | "UNASSIGNED"
     >("ALL");
@@ -322,6 +329,75 @@ export default function InboxPage() {
         if (!categoryRowRef.current) return;
         if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
             categoryRowRef.current.scrollLeft += e.deltaY;
+        }
+    };
+
+    const handleWhatsAppConnected = async () => {
+        const connected = await checkWhatsAppConnection();
+
+        if (!connected) {
+            setWhatsappCheckError(
+                "WhatsApp connection could not be verified. Please try again."
+            );
+            return;
+        }
+
+        setShowWhatsAppModal(false);
+
+        await Promise.all([
+            loadConvs(),
+            loadCategoriesAndContacts(),
+            loadStaff(),
+        ]);
+
+        Swal.fire({
+            icon: "success",
+            title: "WhatsApp Connected!",
+            text: "Your WhatsApp Inbox is ready to use.",
+            confirmButtonColor: "#064e45",
+        });
+    };
+
+    const checkWhatsAppConnection = async (): Promise<boolean> => {
+        try {
+            setCheckingWhatsApp(true);
+            setWhatsappCheckError("");
+
+            const companyId = Number(
+                sessionStorage.getItem("companyId")
+            );
+
+            if (!companyId || !Number.isFinite(companyId)) {
+                setWhatsappConnected(false);
+                setWhatsappCheckError(
+                    "Company ID not found. Please login again."
+                );
+                return false;
+            }
+
+            const response = await companyService.getCompanyById({
+                id: companyId,
+            });
+
+            const company = unwrapResponse<any>(response);
+
+            const connected = Boolean(
+                company?.whatsappBusinessAccountId &&
+                company?.whatsappPhoneNumberId
+            );
+
+            setWhatsappConnected(connected);
+
+            return connected;
+        } catch (error) {
+            console.error("WhatsApp connection check failed:", error);
+
+            setWhatsappConnected(false);
+            setWhatsappCheckError(apiError(error));
+
+            return false;
+        } finally {
+            setCheckingWhatsApp(false);
         }
     };
 
@@ -734,21 +810,46 @@ export default function InboxPage() {
     };
 
     useEffect(() => {
-        const role = (sessionStorage.getItem("role") || "")
-            .trim()
-            .toUpperCase();
+        let cancelled = false;
 
-        setIsManager(role === "MANAGER");
+        let interval: ReturnType<typeof setInterval> | null = null;
 
-        loadConvs();
-        loadCategoriesAndContacts();
-        loadStaff();
+        const initializeInbox = async () => {
+            const role = (sessionStorage.getItem("role") || "")
+                .trim()
+                .toUpperCase();
 
-        const interval = setInterval(() => {
-            loadConvs();
-        }, 5000);
+            setIsManager(role === "MANAGER");
 
-        return () => clearInterval(interval);
+            const connected = await checkWhatsAppConnection();
+
+            if (cancelled || !connected) {
+                return;
+            }
+
+            await Promise.all([
+                loadConvs(),
+                loadCategoriesAndContacts(),
+                loadStaff(),
+            ]);
+
+            if (cancelled) return;
+
+            // Refresh conversations only while WhatsApp is connected.
+            interval = setInterval(() => {
+                loadConvs();
+            }, 5000);
+        };
+
+        initializeInbox();
+
+        return () => {
+            cancelled = true;
+
+            if (interval) {
+                clearInterval(interval);
+            }
+        };
     }, []);
 
     useEffect(() => {
@@ -813,14 +914,14 @@ export default function InboxPage() {
     const remainingMs = remainingFor(activeConv, now);
     const windowOpen = remainingMs > 0;
 
-const isAssigned = activeConv?.assignedToId != null;
-const assignedToMe = activeConv?.assignedToMe === true;
+    const isAssigned = activeConv?.assignedToId != null;
+    const assignedToMe = activeConv?.assignedToMe === true;
 
-const canWrite = isManager || assignedToMe;
-const canReply = windowOpen && canWrite;
+    const canWrite = isManager || assignedToMe;
+    const canReply = windowOpen && canWrite;
 
-const canAssign = true;
-const canRelease = isAssigned;
+    const canAssign = true;
+    const canRelease = isAssigned;
 
     const runAssignment = async (
         action: () => Promise<unknown>,
@@ -880,87 +981,87 @@ const canRelease = isAssigned;
         });
     };
 
-const releaseActive = async () => {
-    if (!active || assigning || !isAssigned) return;
+    const releaseActive = async () => {
+        if (!active || assigning || !isAssigned) return;
 
-    const result = await Swal.fire({
-        title: "Unassign Conversation?",
-        text: "Are you sure you want to remove the current assignment?",
-        icon: "warning",
-        showCancelButton: true,
-        confirmButtonText: "Yes, Unassign",
-        cancelButtonText: "Cancel",
-        confirmButtonColor: "#dc3545",
-        cancelButtonColor: "#6c757d",
-        reverseButtons: true,
-    });
+        const result = await Swal.fire({
+            title: "Unassign Conversation?",
+            text: "Are you sure you want to remove the current assignment?",
+            icon: "warning",
+            showCancelButton: true,
+            confirmButtonText: "Yes, Unassign",
+            cancelButtonText: "Cancel",
+            confirmButtonColor: "#dc3545",
+            cancelButtonColor: "#6c757d",
+            reverseButtons: true,
+        });
 
-    if (!result.isConfirmed) return;
+        if (!result.isConfirmed) return;
 
-    const success = await runAssignment(
-        () => inboxService.unassign(active.phone)
-    );
+        const success = await runAssignment(
+            () => inboxService.unassign(active.phone)
+        );
 
-    if (!success) return;
+        if (!success) return;
 
-    await Swal.fire({
-        title: "Conversation Unassigned!",
-        text: "The conversation is now available for assignment.",
-        icon: "success",
-        confirmButtonColor: "#064e45",
-        timer: 1500,
-        showConfirmButton: false,
-    });
-};
+        await Swal.fire({
+            title: "Conversation Unassigned!",
+            text: "The conversation is now available for assignment.",
+            icon: "success",
+            confirmButtonColor: "#064e45",
+            timer: 1500,
+            showConfirmButton: false,
+        });
+    };
 
     const assignActive = async (staffId: number) => {
-    if (!active || assigning) return;
+        if (!active || assigning) return;
 
-    const target = staffList.find(
-        (staff) => staff.id === staffId
-    );
+        const target = staffList.find(
+            (staff) => staff.id === staffId
+        );
 
-    if (!target) return;
+        if (!target) return;
 
-    const isAssigningToMe = target.me === true;
+        const isAssigningToMe = target.me === true;
 
-    const result = await Swal.fire({
-        title: isAssigningToMe
-            ? "Assign to Yourself?"
-            : "Reassign Conversation?",
-        text: isAssigningToMe
-            ? "Do you want to assign this conversation to yourself?"
-            : `Do you want to assign this conversation to ${target.name}?`,
-        icon: "question",
-        showCancelButton: true,
-        confirmButtonText: isAssigningToMe
-            ? "Yes, Assign to Me"
-            : "Yes, Reassign",
-        cancelButtonText: "Cancel",
-        confirmButtonColor: "#064e45",
-        cancelButtonColor: "#6c757d",
-        reverseButtons: true,
-    });
+        const result = await Swal.fire({
+            title: isAssigningToMe
+                ? "Assign to Yourself?"
+                : "Reassign Conversation?",
+            text: isAssigningToMe
+                ? "Do you want to assign this conversation to yourself?"
+                : `Do you want to assign this conversation to ${target.name}?`,
+            icon: "question",
+            showCancelButton: true,
+            confirmButtonText: isAssigningToMe
+                ? "Yes, Assign to Me"
+                : "Yes, Reassign",
+            cancelButtonText: "Cancel",
+            confirmButtonColor: "#064e45",
+            cancelButtonColor: "#6c757d",
+            reverseButtons: true,
+        });
 
-    if (!result.isConfirmed) return;
+        if (!result.isConfirmed) return;
 
-    const success = await runAssignment(
-        () => inboxService.assign(active.phone, staffId)
-    );
+        const success = await runAssignment(
+            () => inboxService.assign(active.phone, staffId)
+        );
 
-    if (!success) return;
+        if (!success) return;
 
-    await Swal.fire({
-        title: "Assignment Updated!",
-        text: isAssigningToMe
-            ? "This conversation has been assigned to you."
-            : `This conversation has been assigned to ${target.name}.`,
-        icon: "success",
-        confirmButtonColor: "#064e45",
-        timer: 1500,
-        showConfirmButton: false,
-    });
-};
+        await Swal.fire({
+            title: "Assignment Updated!",
+            text: isAssigningToMe
+                ? "This conversation has been assigned to you."
+                : `This conversation has been assigned to ${target.name}.`,
+            icon: "success",
+            confirmButtonColor: "#064e45",
+            timer: 1500,
+            showConfirmButton: false,
+        });
+    };
 
 
     const open = async (c: Conversation) => {
@@ -1572,1107 +1673,1247 @@ const releaseActive = async () => {
 
     return (
         <>
-            <div className="wa-app">
+            {checkingWhatsApp ? (
+                <div
+                    style={{
+                        minHeight: "80vh",
+                        display: "flex",
+                        flexDirection: "column",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: "15px",
+                        background: "#f8faf9",
+                    }}
+                >
+                    <div
+                        className="wa-template-spinner"
+                        style={{
+                            width: "42px",
+                            height: "42px",
+                            border: "4px solid #dce8e5",
+                            borderTopColor: "#064e45",
+                            borderRadius: "50%",
+                            animation: "waInboxSpin 0.8s linear infinite",
+                        }}
+                    />
 
-                <aside className="wa-sidebar">
-
-                    {showContactList ? (
-                        <div className="wa-newchat">
-
-                            <div className="wa-newchat-header">
-                                <button
-                                    type="button"
-                                    title="Back"
-                                    onClick={() => setShowContactList(false)}
-                                >
-                                    <i className="bi bi-arrow-left"></i>
-                                </button>
-
-                                <h3>New chat</h3>
-                            </div>
-
-                            <div className="wa-search-area">
-                                <div className="wa-search-box">
-                                    <i className="bi bi-search"></i>
-
-                                    <input
-                                        type="text"
-                                        placeholder="Search name or number"
-                                        value={contactSearch}
-                                        onChange={(e) =>
-                                            setContactSearch(e.target.value)
-                                        }
-                                        autoFocus
-                                    />
-
-                                    {contactSearch && (
-                                        <button
-                                            type="button"
-                                            onClick={() => setContactSearch("")}
-                                        >
-                                            <i className="bi bi-x-lg"></i>
-                                        </button>
-                                    )}
-                                </div>
-                            </div>
-
-                            <div className="wa-newchat-list">
-
-                                {loadingContacts ? (
-                                    <div className="wa-newchat-empty">
-                                        <div className="wa-contact-spinner"></div>
-                                        Loading contacts...
-                                    </div>
-                                ) : contactGroups.length === 0 ? (
-                                    <div className="wa-newchat-empty">
-                                        <i className="bi bi-people"></i>
-
-                                        <strong>
-                                            {allContacts.length === 0
-                                                ? "No contacts found"
-                                                : "No matching contacts"}
-                                        </strong>
-
-                                        {allContacts.length === 0 && (
-                                            <span>
-                                                Add contacts to your Contacts module first.
-                                            </span>
-                                        )}
-                                    </div>
-                                ) : (
-                                    contactGroups.map(([letter, contacts]) => (
-                                        <div key={letter}>
-
-                                            <div className="wa-newchat-letter">
-                                                {letter}
-                                            </div>
-
-                                            {contacts.map((contact) => (
-                                                <div
-                                                    key={contact.id}
-                                                    className="wa-newchat-item"
-                                                    onClick={() =>
-                                                        openContactChat(contact)
-                                                    }
-                                                >
-                                                    <div className="wa-contact-avatar">
-                                                        {getInitials(
-                                                            contact.name ||
-                                                            contact.contactName ||
-                                                            "?"
-                                                        )}
-                                                    </div>
-
-                                                    <div className="wa-newchat-details">
-                                                        <strong>
-                                                            {contact.name ||
-                                                                contact.contactName ||
-                                                                "Unknown Contact"}
-                                                        </strong>
-
-                                                        <span>
-                                                            +{normalizePhone(contact.phone)}
-                                                        </span>
-                                                    </div>
-                                                </div>
-                                            ))}
-
-                                        </div>
-                                    ))
-                                )}
-
-                            </div>
-
+                    <strong style={{ color: "#064e45" }}>
+                        Checking WhatsApp connection...
+                    </strong>
+                </div>
+            ) : !whatsappConnected ? (
+                <div
+                    style={{
+                        minHeight: "80vh",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        padding: "25px",
+                        background: "#f8faf9",
+                    }}
+                >
+                    <div
+                        style={{
+                            width: "100%",
+                            maxWidth: "480px",
+                            padding: "40px 30px",
+                            background: "#ffffff",
+                            borderRadius: "18px",
+                            textAlign: "center",
+                            boxShadow: "0 8px 35px rgba(0,0,0,0.07)",
+                            border: "1px solid #e8efec",
+                        }}
+                    >
+                        <div
+                            style={{
+                                width: "75px",
+                                height: "75px",
+                                borderRadius: "50%",
+                                background: "#e6f4ef",
+                                color: "#064e45",
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                fontSize: "38px",
+                                margin: "0 auto 22px",
+                            }}
+                        >
+                            <i className="bi bi-whatsapp"></i>
                         </div>
 
-                    ) : (
-                        <>
+                        <h2
+                            style={{
+                                color: "#064e45",
+                                fontSize: "24px",
+                                fontWeight: 700,
+                                marginBottom: "12px",
+                            }}
+                        >
+                            Connect Your WhatsApp
+                        </h2>
 
-                            <div className="wa-sidebar-top">
-                                <div className="wa-profile">
+                        <p
+                            style={{
+                                color: "#64748b",
+                                fontSize: "14px",
+                                lineHeight: 1.7,
+                                marginBottom: "25px",
+                            }}
+                        >
+                            Connect your WhatsApp Business account to access
+                            conversations, reply to customers, send templates,
+                            and manage your Inbox.
+                        </p>
 
-                                    <div className="wa-profile-avatar">
-                                        <i className="bi bi-person-fill"></i>
-                                    </div>
-
-                                    <div className="wa-profile-title">
-                                        <strong>WhatsApp Inbox</strong>
-                                        <span>
-                                            {isManager
-                                                ? "Manager · all conversations"
-                                                : "Staff · unassigned + yours"}
-                                        </span>
-                                    </div>
-
-                                    <div className="wa-top-actions">
-                                        <button
-                                            type="button"
-                                            title="New chat"
-                                            onClick={openNewChat}
-                                        >
-                                            <i className="bi bi-chat-square-plus"></i>
-                                        </button>
-                                    </div>
-
-                                </div>
+                        {whatsappCheckError && (
+                            <div
+                                style={{
+                                    padding: "10px 12px",
+                                    background: "#fff1f0",
+                                    border: "1px solid #ffd6d2",
+                                    borderRadius: "8px",
+                                    color: "#c0392b",
+                                    fontSize: "13px",
+                                    marginBottom: "18px",
+                                    textAlign: "left",
+                                }}
+                            >
+                                <i className="bi bi-exclamation-circle me-2"></i>
+                                {whatsappCheckError}
                             </div>
+                        )}
 
-                            <div className="wa-search-area">
-                                <div className="wa-search-box">
-                                    <i className="bi bi-search"></i>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setWhatsappCheckError("");
+                                setShowWhatsAppModal(true);
+                            }}
+                            style={{
+                                width: "100%",
+                                padding: "13px 20px",
+                                background: "#064e45",
+                                color: "#ffffff",
+                                border: "none",
+                                borderRadius: "9px",
+                                fontSize: "15px",
+                                fontWeight: 600,
+                                cursor: "pointer",
+                            }}
+                        >
+                            <i className="bi bi-whatsapp me-2"></i>
+                            Connect WhatsApp
+                        </button>
 
-                                    <input
-                                        type="text"
-                                        placeholder="Search or start a new chat"
-                                        value={search}
-                                        onChange={(e) => setSearch(e.target.value)}
-                                    />
+                        {showWhatsAppModal && (
+                            <WhatsAppModal
+                                onClose={() => setShowWhatsAppModal(false)}
+                                onConnected={handleWhatsAppConnected}
+                            />
+                        )}
+                    </div>
+                </div>
+            ) : (
+                <div className="wa-app">
 
-                                    {search && (
-                                        <button
-                                            type="button"
-                                            onClick={() => setSearch("")}
-                                        >
-                                            <i className="bi bi-x-lg"></i>
-                                        </button>
-                                    )}
-                                </div>
-                            </div>
+                    <aside className="wa-sidebar">
 
-                            <div className="wa-filter-area">
+                        {showContactList ? (
+                            <div className="wa-newchat">
 
-                                <div className="wa-status-filters">
-
-                                    {[
-                                        { label: "All", value: "ALL", color: "#064e45" },
-                        
-                                        { label: "Unassigned", value: "UNASSIGNED", color: "#8e44ad" },
-                                        { label: "Unread", value: "UNREAD", color: "#e5a000" },
-                                        { label: "Closed", value: "CLOSED", color: "#89949a" },
-                                    ].map((filter) => (
-                                        <button
-                                            key={filter.value}
-                                            type="button"
-                                            className={
-                                                activeFilter === filter.value &&
-                                                    selectedCategoryId === null
-                                                    ? "wa-filter-active"
-                                                    : ""
-                                            }
-                                            onClick={() => {
-                                                setActiveFilter(filter.value as typeof activeFilter);
-                                                setSelectedCategoryId(null);
-                                            }}
-                                        >
-                                            <span
-                                                className="wa-filter-dot"
-                                                style={{ backgroundColor: filter.color }}
-                                            />
-                                            {filter.label}
-                                        </button>
-                                    ))}
-
-                                </div>
-
-                                <div
-                                    className="wa-category-filters"
-                                    ref={categoryRowRef}
-                                    onWheel={handleCategoryWheel}
-                                >
-
-                                    {categories.map((category) => (
-                                        <button
-                                            type="button"
-                                            key={category.id}
-                                            className={
-                                                selectedCategoryId === Number(category.id)
-                                                    ? "wa-filter-active"
-                                                    : ""
-                                            }
-                                            onClick={() => selectCategory(Number(category.id))}
-                                            title={category.categoryName}
-                                        >
-                                            <span className="wa-filter-dot" />
-                                            {category.categoryName}
-                                        </button>
-                                    ))}
-
-                                </div>
-                                <div className="add-tags">
+                                <div className="wa-newchat-header">
                                     <button
                                         type="button"
-                                        className="wa-add-category-btn"
-                                        title="Create category"
-                                        onClick={() => setShowCreateCategory(true)}
+                                        title="Back"
+                                        onClick={() => setShowContactList(false)}
                                     >
-                                        <i className="bi bi-plus-lg"></i>
+                                        <i className="bi bi-arrow-left"></i>
                                     </button>
+
+                                    <h3>New chat</h3>
+                                </div>
+
+                                <div className="wa-search-area">
+                                    <div className="wa-search-box">
+                                        <i className="bi bi-search"></i>
+
+                                        <input
+                                            type="text"
+                                            placeholder="Search name or number"
+                                            value={contactSearch}
+                                            onChange={(e) =>
+                                                setContactSearch(e.target.value)
+                                            }
+                                            autoFocus
+                                        />
+
+                                        {contactSearch && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setContactSearch("")}
+                                            >
+                                                <i className="bi bi-x-lg"></i>
+                                            </button>
+                                        )}
+                                    </div>
+                                </div>
+
+                                <div className="wa-newchat-list">
+
+                                    {loadingContacts ? (
+                                        <div className="wa-newchat-empty">
+                                            <div className="wa-contact-spinner"></div>
+                                            Loading contacts...
+                                        </div>
+                                    ) : contactGroups.length === 0 ? (
+                                        <div className="wa-newchat-empty">
+                                            <i className="bi bi-people"></i>
+
+                                            <strong>
+                                                {allContacts.length === 0
+                                                    ? "No contacts found"
+                                                    : "No matching contacts"}
+                                            </strong>
+
+                                            {allContacts.length === 0 && (
+                                                <span>
+                                                    Add contacts to your Contacts module first.
+                                                </span>
+                                            )}
+                                        </div>
+                                    ) : (
+                                        contactGroups.map(([letter, contacts]) => (
+                                            <div key={letter}>
+
+                                                <div className="wa-newchat-letter">
+                                                    {letter}
+                                                </div>
+
+                                                {contacts.map((contact) => (
+                                                    <div
+                                                        key={contact.id}
+                                                        className="wa-newchat-item"
+                                                        onClick={() =>
+                                                            openContactChat(contact)
+                                                        }
+                                                    >
+                                                        <div className="wa-contact-avatar">
+                                                            {getInitials(
+                                                                contact.name ||
+                                                                contact.contactName ||
+                                                                "?"
+                                                            )}
+                                                        </div>
+
+                                                        <div className="wa-newchat-details">
+                                                            <strong>
+                                                                {contact.name ||
+                                                                    contact.contactName ||
+                                                                    "Unknown Contact"}
+                                                            </strong>
+
+                                                            <span>
+                                                                +{normalizePhone(contact.phone)}
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                ))}
+
+                                            </div>
+                                        ))
+                                    )}
+
                                 </div>
 
                             </div>
 
-                            {loadingFilters && (
-                                <div className="wa-filter-loading">
-                                    Loading categories...
+                        ) : (
+                            <>
+
+                                <div className="wa-sidebar-top">
+                                    <div className="wa-profile">
+
+                                        <div className="wa-profile-avatar">
+                                            <i className="bi bi-person-fill"></i>
+                                        </div>
+
+                                        <div className="wa-profile-title">
+                                            <strong>WhatsApp Inbox</strong>
+                                            <span>
+                                                {isManager
+                                                    ? "Manager · all conversations"
+                                                    : "Staff · unassigned + yours"}
+                                            </span>
+                                        </div>
+
+                                        <div className="wa-top-actions">
+                                            <button
+                                                type="button"
+                                                title="New chat"
+                                                onClick={openNewChat}
+                                            >
+                                                <i className="bi bi-chat-square-plus"></i>
+                                            </button>
+                                        </div>
+
+                                    </div>
                                 </div>
-                            )}
 
-                            <div className="wa-conversation-list">
+                                <div className="wa-search-area">
+                                    <div className="wa-search-box">
+                                        <i className="bi bi-search"></i>
 
-                                {filteredConvs.map((c) => {
-                                    const rem = remainingFor(c, now);
+                                        <input
+                                            type="text"
+                                            placeholder="Search or start a new chat"
+                                            value={search}
+                                            onChange={(e) => setSearch(e.target.value)}
+                                        />
 
-                                    return (
-                                        <div
-                                            key={c.phone}
-                                            className={`wa-conversation ${active?.phone === c.phone
-                                                ? "wa-conversation-active"
-                                                : ""
-                                                }`}
-                                            onClick={() => open(c)}
+                                        {search && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setSearch("")}
+                                            >
+                                                <i className="bi bi-x-lg"></i>
+                                            </button>
+                                        )}
+                                    </div>
+                                </div>
+
+                                <div className="wa-filter-area">
+
+                                    <div className="wa-status-filters">
+
+                                        {[
+                                            { label: "All", value: "ALL", color: "#064e45" },
+
+                                            { label: "Unassigned", value: "UNASSIGNED", color: "#8e44ad" },
+                                            { label: "Unread", value: "UNREAD", color: "#e5a000" },
+                                            { label: "Closed", value: "CLOSED", color: "#89949a" },
+                                        ].map((filter) => (
+                                            <button
+                                                key={filter.value}
+                                                type="button"
+                                                className={
+                                                    activeFilter === filter.value &&
+                                                        selectedCategoryId === null
+                                                        ? "wa-filter-active"
+                                                        : ""
+                                                }
+                                                onClick={() => {
+                                                    setActiveFilter(filter.value as typeof activeFilter);
+                                                    setSelectedCategoryId(null);
+                                                }}
+                                            >
+                                                <span
+                                                    className="wa-filter-dot"
+                                                    style={{ backgroundColor: filter.color }}
+                                                />
+                                                {filter.label}
+                                            </button>
+                                        ))}
+
+                                    </div>
+
+                                    <div
+                                        className="wa-category-filters"
+                                        ref={categoryRowRef}
+                                        onWheel={handleCategoryWheel}
+                                    >
+
+                                        {categories.map((category) => (
+                                            <button
+                                                type="button"
+                                                key={category.id}
+                                                className={
+                                                    selectedCategoryId === Number(category.id)
+                                                        ? "wa-filter-active"
+                                                        : ""
+                                                }
+                                                onClick={() => selectCategory(Number(category.id))}
+                                                title={category.categoryName}
+                                            >
+                                                <span className="wa-filter-dot" />
+                                                {category.categoryName}
+                                            </button>
+                                        ))}
+
+                                    </div>
+                                    <div className="add-tags">
+                                        <button
+                                            type="button"
+                                            className="wa-add-category-btn"
+                                            title="Create category"
+                                            onClick={() => setShowCreateCategory(true)}
                                         >
-                                            <div className="wa-contact-avatar">
-                                                {getInitials(c.name)}
-                                            </div>
+                                            <i className="bi bi-plus-lg"></i>
+                                        </button>
+                                    </div>
 
-                                            <div className="wa-conversation-content">
+                                </div>
 
-                                                <div className="wa-conversation-heading">
-                                                    <strong>
-                                                        {c.name}
-                                                    </strong>
-                                                </div>
-
-
-                                                <div className="wa-conversation-preview">
-                                                    <span className="wa-preview-message">
-                                                        {c.lastDirection?.toUpperCase() === "OUTBOUND" &&
-                                                            c.lastMessageStatus && (
-                                                                <i
-                                                                    className={`bi ${c.lastMessageStatus.toUpperCase() === "READ" ||
-                                                                        c.lastMessageStatus.toUpperCase() === "DELIVERED"
-                                                                        ? "bi-check2-all"
-                                                                        : c.lastMessageStatus.toUpperCase() === "SENT"
-                                                                            ? "bi-check2"
-                                                                            : c.lastMessageStatus.toUpperCase() === "FAILED"
-                                                                                ? "bi-exclamation-circle"
-                                                                                : ""
-                                                                        } ${c.lastMessageStatus.toUpperCase() === "READ"
-                                                                            ? "wa-tick-read"
-                                                                            : c.lastMessageStatus.toUpperCase() === "FAILED"
-                                                                                ? "wa-tick-failed"
-                                                                                : "wa-tick-sent"
-                                                                        }`}
-                                                                    title={`Message status: ${c.lastMessageStatus}`}
-                                                                />
-                                                            )}
-
-                                                        <span className="wa-preview-text">
-                                                            {c.lastMessage || "No messages yet"}
-                                                        </span>
-                                                    </span>
-
-                                                    {c.unreadCount > 0 && (
-                                                        <span className="wa-unread-badge">
-                                                            {c.unreadCount}
-                                                        </span>
-                                                    )}
-                                                </div>
-
-                                                <div className="wa-conversation-phone">
-                                                    +{c.phone}
-
-                                                    <span
-                                                        className={`wa-window-tag ${rem > 0
-                                                            ? "wa-window-tag-open"
-                                                            : "wa-window-tag-closed"
-                                                            }`}
-                                                    >
-                                                        <i className="bi bi-clock"></i>
-
-                                                        {rem > 0
-                                                            ? `${formatRemaining(rem)} left`
-                                                            : "Window closed"}
-                                                    </span>
-                                                </div>
-
-                                                <div className="wa-conversation-assignee">
-                                                    <span
-                                                        className={`wa-assignee-tag ${c.assignedToId == null
-                                                            ? "wa-assignee-none"
-                                                            : c.assignedToMe
-                                                                ? "wa-assignee-me"
-                                                                : "wa-assignee-other"
-                                                            }`}
-                                                    >
-                                                        <i className="bi bi-person"></i>
-                                                        {c.assignedToId == null
-                                                            ? "Unassigned"
-                                                            : c.assignedToMe
-                                                                ? "Assigned to you"
-                                                                : c.assignedToName}
-                                                    </span>
-                                                </div>
-
-                                            </div>
-                                        </div>
-                                    );
-                                })}
-
-                                {filteredConvs.length === 0 && (
-                                    <div className="wa-no-conversations">
-                                        <div className="wa-no-chat-icon">
-                                            <i className="bi bi-chat-dots"></i>
-                                        </div>
-
-                                        <strong>No conversations found</strong>
-
-                                        <span>
-                                            {search
-                                                ? "Try searching with another name or number."
-                                                : selectedCategoryId !== null
-                                                    ? "No conversations found in this category."
-                                                    : "Your conversations will appear here."}
-                                        </span>
+                                {loadingFilters && (
+                                    <div className="wa-filter-loading">
+                                        Loading categories...
                                     </div>
                                 )}
 
-                            </div>
+                                <div className="wa-conversation-list">
 
-                            <div className="wa-sidebar-footer">
+                                    {filteredConvs.map((c) => {
+                                        const rem = remainingFor(c, now);
 
-                                <div className="wa-sidebar-footer-info">
-                                    <i className="bi bi-lock-fill"></i>
-                                    Your conversations are private
-                                </div>
-
-                                <button
-                                    type="button"
-                                    className="wa-new-chat-bottom"
-                                    onClick={openNewChat}
-                                    title="Start a new chat"
-                                >
-                                    <i className="bi bi-chat-square-dots-fill"></i>
-
-                                </button>
-
-                            </div>
-
-                        </>
-                    )}
-
-                </aside>
-
-
-                <section className="wa-chat-panel">
-
-                    {active ? (
-                        <>
-
-                            <header className="wa-chat-header">
-
-                                <div className="wa-chat-contact">
-                                    <div className="wa-contact-avatar wa-header-avatar">
-                                        {getInitials(active.name)}
-                                    </div>
-
-                                    <div className="wa-chat-contact-info">
-                                        <strong>
-                                            {active.name || active.phone}
-                                        </strong>
-
-                                        <span>
-                                            +{active.phone}
-                                            {" · "}
-                                            {windowOpen
-                                                ? `${formatRemaining(remainingMs)} left to reply`
-                                                : "reply window closed"}
-                                            {" · "}
-                                            {isAssigned
-                                                ? assignedToMe
-                                                    ? "Assigned to you"
-                                                    : `Assigned: ${activeConv?.assignedToName}`
-                                                : "Unassigned"}
-                                        </span>
-                                    </div>
-                                </div>
-
-                                <div className="wa-chat-header-actions">
-
-                                    {!isAssigned && (
-                                        <button
-                                            type="button"
-                                            title="Claim this chat"
-                                            disabled={assigning}
-                                            onClick={claimActive}
-                                        >
-                                            <i className="bi bi-person-plus"></i>
-                                        </button>
-                                    )}
-
-                                    {canRelease && (
-                                        <button
-                                            type="button"
-                                            title="Release (unassign) this chat"
-                                            disabled={assigning}
-                                            onClick={releaseActive}
-                                        >
-                                            <i className="bi bi-person-dash"></i>
-                                        </button>
-                                    )}
-
-                                    {canAssign && (
-                                        <select
-                                            className="wa-assign-select"
-                                            title="Assign to"
-                                            disabled={assigning}
-                                            value=""
-                                            onChange={(e) => {
-                                                if (e.target.value) {
-                                                    assignActive(Number(e.target.value));
-                                                }
-                                            }}
-                                        >
-                                            <option value="">
-                                                {isAssigned ? "Reassign to…" : "Assign to…"}
-                                            </option>
-
-                                            {staffList
-                                                .filter((s) => s.id !== activeConv?.assignedToId)
-                                                .map((s) => (
-                                                    <option key={s.id} value={s.id}>
-                                                        {s.name}
-                                                        {s.me ? " (me)" : ""}
-                                                    </option>
-                                                ))}
-                                        </select>
-                                    )}
-
-                                    {activeContact ? (
-                                        <button
-                                            type="button"
-                                            title="Edit contact"
-                                            onClick={openEditContact}
-                                        >
-                                            <i className="bi bi-pencil"></i>
-                                        </button>
-                                    ) : (
-                                        <button
-                                            type="button"
-                                            className="wa-add-contact-header-btn"
-                                            title="Add this number to contacts"
-                                            onClick={addActiveContact}
-                                        >
-                                            <i className="bi bi-person-plus-fill"></i>
-                                            <span>Add to Contact</span>
-                                        </button>
-                                    )}
-
-                                </div>
-
-                            </header>
-
-
-                            <div className="wa-chat-messages">
-
-                                <div className="wa-encryption-notice">
-                                    <i className="bi bi-lock-fill"></i>
-                                    Messages are displayed in your WhatsApp Business inbox.
-                                </div>
-
-                                {msgs.map((m) => {
-                                    const isTemplate = m.messageType === "TEMPLATE";
-                                    const hasHeaderImage =
-                                        m.headerType?.toUpperCase() === "IMAGE" &&
-                                        !!m.headerMediaUrl &&
-                                        !m.mediaId;
-
-                                    const hasButtons = !!m.buttons && m.buttons.length > 0;
-
-                                    return (
-                                        <div
-                                            key={m.id}
-                                            className={`wa-message-row ${m.direction === "OUTBOUND"
-                                                ? "wa-message-outgoing"
-                                                : "wa-message-incoming"
-                                                }`}
-                                        >
+                                        return (
                                             <div
-                                                className={`wa-message-bubble ${isTemplate || hasButtons
-                                                    ? "wa-template-message-bubble"
+                                                key={c.phone}
+                                                className={`wa-conversation ${active?.phone === c.phone
+                                                    ? "wa-conversation-active"
                                                     : ""
                                                     }`}
+                                                onClick={() => open(c)}
                                             >
-                                                {hasHeaderImage && (
-                                                    <TemplateHeaderMedia imageUrl={m.headerMediaUrl!} />
-                                                )}
-
-                                                {m.headerText && (
-                                                    <div className="wa-message-header-text">
-                                                        {m.headerText}
-                                                    </div>
-                                                )}
-
-                                                {m.mediaId && <MediaBubble m={m} />}
-
-                                                {m.text && (
-                                                    <div className="wa-message-text">
-                                                        {m.text.includes("[VIDEO]") ? (
-                                                            m.mediaId ? (
-                                                                <MediaBubble m={m} />
-                                                            ) : (
-                                                                <span>Video unavailable</span>
-                                                            )
-                                                        ) : (
-                                                            <div
-                                                                dangerouslySetInnerHTML={{
-                                                                    __html: formatWa(m.text),
-                                                                }}
-                                                            />
-                                                        )}
-                                                    </div>
-                                                )}
-
-                                                {m.footerText && (
-                                                    <div className="wa-message-footer-text">
-                                                        {m.footerText}
-                                                    </div>
-                                                )}
-
-                                                {m.errorMessage && (
-                                                    <div className="wa-message-error">
-                                                        <i className="bi bi-exclamation-circle"></i>
-                                                        {m.errorMessage}
-                                                    </div>
-                                                )}
-
-                                                <div className="wa-message-meta">
-                                                    <span>{formatMessageTime(m.createdAt)}</span>
-
-                                                    {m.direction === "OUTBOUND" && (
-                                                        <span
-                                                            className={`wa-message-tick ${m.status === "READ"
-                                                                ? "wa-tick-read"
-                                                                : m.status === "FAILED"
-                                                                    ? "wa-tick-failed"
-                                                                    : ""
-                                                                }`}
-                                                        >
-                                                            {tick(m)}
-                                                        </span>
-                                                    )}
+                                                <div className="wa-contact-avatar">
+                                                    {getInitials(c.name)}
                                                 </div>
 
-                                                {hasButtons && (
-                                                    <div className="wa-message-buttons">
-                                                        {m.buttons!.map((b, i) => (
-                                                            <div key={b.id ?? i} className="wa-message-button">
-                                                                {b.type === "URL" && <i className="bi bi-box-arrow-up-right" />}
-                                                                {b.type === "PHONE_NUMBER" && <i className="bi bi-telephone" />}
-                                                                {b.type === "LIST_ROW" && <i className="bi bi-list-ul" />}
-                                                                {b.title}
-                                                            </div>
-                                                        ))}
+                                                <div className="wa-conversation-content">
+
+                                                    <div className="wa-conversation-heading">
+                                                        <strong>
+                                                            {c.name}
+                                                        </strong>
                                                     </div>
-                                                )}
+
+
+                                                    <div className="wa-conversation-preview">
+                                                        <span className="wa-preview-message">
+                                                            {c.lastDirection?.toUpperCase() === "OUTBOUND" &&
+                                                                c.lastMessageStatus && (
+                                                                    <i
+                                                                        className={`bi ${c.lastMessageStatus.toUpperCase() === "READ" ||
+                                                                            c.lastMessageStatus.toUpperCase() === "DELIVERED"
+                                                                            ? "bi-check2-all"
+                                                                            : c.lastMessageStatus.toUpperCase() === "SENT"
+                                                                                ? "bi-check2"
+                                                                                : c.lastMessageStatus.toUpperCase() === "FAILED"
+                                                                                    ? "bi-exclamation-circle"
+                                                                                    : ""
+                                                                            } ${c.lastMessageStatus.toUpperCase() === "READ"
+                                                                                ? "wa-tick-read"
+                                                                                : c.lastMessageStatus.toUpperCase() === "FAILED"
+                                                                                    ? "wa-tick-failed"
+                                                                                    : "wa-tick-sent"
+                                                                            }`}
+                                                                        title={`Message status: ${c.lastMessageStatus}`}
+                                                                    />
+                                                                )}
+
+                                                            <span className="wa-preview-text">
+                                                                {c.lastMessage || "No messages yet"}
+                                                            </span>
+                                                        </span>
+
+                                                        {c.unreadCount > 0 && (
+                                                            <span className="wa-unread-badge">
+                                                                {c.unreadCount}
+                                                            </span>
+                                                        )}
+                                                    </div>
+
+                                                    <div className="wa-conversation-phone">
+                                                        +{c.phone}
+
+                                                        <span
+                                                            className={`wa-window-tag ${rem > 0
+                                                                ? "wa-window-tag-open"
+                                                                : "wa-window-tag-closed"
+                                                                }`}
+                                                        >
+                                                            <i className="bi bi-clock"></i>
+
+                                                            {rem > 0
+                                                                ? `${formatRemaining(rem)} left`
+                                                                : "Window closed"}
+                                                        </span>
+                                                    </div>
+
+                                                    <div className="wa-conversation-assignee">
+                                                        <span
+                                                            className={`wa-assignee-tag ${c.assignedToId == null
+                                                                ? "wa-assignee-none"
+                                                                : c.assignedToMe
+                                                                    ? "wa-assignee-me"
+                                                                    : "wa-assignee-other"
+                                                                }`}
+                                                        >
+                                                            <i className="bi bi-person"></i>
+                                                            {c.assignedToId == null
+                                                                ? "Unassigned"
+                                                                : c.assignedToMe
+                                                                    ? "Assigned to you"
+                                                                    : c.assignedToName}
+                                                        </span>
+                                                    </div>
+
+                                                </div>
                                             </div>
-                                        </div>
-                                    );
-                                })}
+                                        );
+                                    })}
 
-                                <div ref={bottom} />
+                                    {filteredConvs.length === 0 && (
+                                        <div className="wa-no-conversations">
+                                            <div className="wa-no-chat-icon">
+                                                <i className="bi bi-chat-dots"></i>
+                                            </div>
 
-                            </div>
+                                            <strong>No conversations found</strong>
 
-                            {error && (
-                                <div className="wa-chat-error">
-                                    <i className="bi bi-exclamation-circle-fill"></i>
-                                    {error}
-                                </div>
-                            )}
-
-                            {!canWrite && (
-                                <div className="wa-window-closed">
-                                    <i className="bi bi-person-lock"></i>
-                                    {isAssigned
-                                        ? `This conversation is assigned to ${activeConv?.assignedToName}. Only they or a manager can reply.`
-                                        : "Claim this conversation to reply to the customer."}
-                                </div>
-                            )}
-
-                            {canWrite && (
-                                windowOpen ? (
-                                    <div className="wa-window-info">
-                                        <i className="bi bi-clock"></i>
-                                        Reply window open: {formatRemaining(remainingMs)} left
-                                    </div>
-                                ) : (
-                                    <div className="wa-window-closed">
-                                        <i className="bi bi-clock-history"></i>
-                                        24-hour window closed. You can reply only after
-                                        the customer messages you again, or send an
-                                        approved template.
-                                    </div>
-                                )
-                            )}
-
-
-                            {pendingImage && (
-                                <div className="wa-image-preview">
-
-                                    {pendingImage.type.startsWith("audio/") ? (
-                                        <audio
-                                            src={previewUrl}
-                                            controls
-                                            className="wa-media-audio"
-                                        />
-                                    ) : pendingImage.type.startsWith("video/") ? (
-                                        <video
-                                            src={previewUrl}
-                                            controls
-                                            className="wa-media-video"
-                                        />
-                                    ) : pendingImage.type.startsWith("image/") ? (
-                                        <img
-                                            src={previewUrl}
-                                            alt="Selected attachment"
-                                        />
-                                    ) : (
-                                        <div className="wa-document-link">
-                                            <i className="bi bi-file-earmark-pdf" />
-                                            {pendingImage.name}
+                                            <span>
+                                                {search
+                                                    ? "Try searching with another name or number."
+                                                    : selectedCategoryId !== null
+                                                        ? "No conversations found in this category."
+                                                        : "Your conversations will appear here."}
+                                            </span>
                                         </div>
                                     )}
 
-                                    <span>{pendingImage.name}</span>
+                                </div>
+
+                                <div className="wa-sidebar-footer">
+
+                                    <div className="wa-sidebar-footer-info">
+                                        <i className="bi bi-lock-fill"></i>
+                                        Your conversations are private
+                                    </div>
 
                                     <button
                                         type="button"
-                                        onClick={clearImage}
-                                        title="Remove attachment"
+                                        className="wa-new-chat-bottom"
+                                        onClick={openNewChat}
+                                        title="Start a new chat"
                                     >
-                                        <i className="bi bi-x-lg"></i>
+                                        <i className="bi bi-chat-square-dots-fill"></i>
+
                                     </button>
 
                                 </div>
-                            )}
+
+                            </>
+                        )}
+
+                    </aside>
 
 
-                            <footer className="wa-composer">
+                    <section className="wa-chat-panel">
 
-                                <input
-                                    ref={fileInput}
-                                    type="file"
-                                    accept="image/jpeg,image/png,video/mp4,video/3gpp,audio/*,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/plain"
-                                    hidden
-                                    onChange={pickImage}
-                                />
+                        {active ? (
+                            <>
 
-                                {recording ? (
-                                    <>
-                                        <button
-                                            type="button"
-                                            className="wa-composer-icon"
-                                            title="Cancel recording"
-                                            onClick={() => stopRecording(true)}
-                                        >
-                                            <i className="bi bi-trash"></i>
-                                        </button>
+                                <header className="wa-chat-header">
 
-                                        <div className="wa-recording">
-                                            <span className="wa-rec-dot" />
-                                            Recording {fmtSecs(recSecs)}
+                                    <div className="wa-chat-contact">
+                                        <div className="wa-contact-avatar wa-header-avatar">
+                                            {getInitials(active.name)}
                                         </div>
 
-                                        <button
-                                            className="wa-send-button"
-                                            title="Send voice message"
-                                            onClick={() => stopRecording(false)}
-                                        >
-                                            <i className="bi bi-send-fill"></i>
-                                        </button>
-                                    </>
-                                ) : (
-                                    <>
-                                        <div className="wa-composer-actions">
+                                        <div className="wa-chat-contact-info">
+                                            <strong>
+                                                {active.name || active.phone}
+                                            </strong>
 
-                                            {canReply && (
-                                                <button
-                                                    type="button"
-                                                    title="Attach file"
-                                                    className="wa-composer-icon"
-                                                    onClick={() =>
-                                                        fileInput.current?.click()
-                                                    }
-                                                >
-                                                    <i className="bi bi-plus-lg"></i>
-                                                </button>
-                                            )}
+                                            <span>
+                                                +{active.phone}
+                                                {" · "}
+                                                {windowOpen
+                                                    ? `${formatRemaining(remainingMs)} left to reply`
+                                                    : "reply window closed"}
+                                                {" · "}
+                                                {isAssigned
+                                                    ? assignedToMe
+                                                        ? "Assigned to you"
+                                                        : `Assigned: ${activeConv?.assignedToName}`
+                                                    : "Unassigned"}
+                                            </span>
+                                        </div>
+                                    </div>
 
+                                    <div className="wa-chat-header-actions">
+
+                                        {!isAssigned && (
                                             <button
                                                 type="button"
-                                                className="wa-template-bottom-button"
-                                                title={
-                                                    canWrite
-                                                        ? "Send approved WhatsApp template"
-                                                        : "Claim this chat to send a template"
-                                                }
-                                                disabled={!canWrite}
-                                                onClick={openTemplateModal}
+                                                title="Claim this chat"
+                                                disabled={assigning}
+                                                onClick={claimActive}
                                             >
-                                                <i className="bi bi-file-earmark-text"></i>
-                                                <span>Template</span>
-                                                <i className="bi bi-chevron-down wa-template-bottom-arrow"></i>
+                                                <i className="bi bi-person-plus"></i>
                                             </button>
+                                        )}
 
-                                        </div>
+                                        {canRelease && (
+                                            <button
+                                                type="button"
+                                                title="Release (unassign) this chat"
+                                                disabled={assigning}
+                                                onClick={releaseActive}
+                                            >
+                                                <i className="bi bi-person-dash"></i>
+                                            </button>
+                                        )}
 
-                                        <div className="wa-input-wrapper">
-                                            <input
-                                                value={text}
-                                                disabled={!canReply}
-                                                onChange={(e) =>
-                                                    setText(e.target.value)
-                                                }
-                                                onKeyDown={(e) => {
-                                                    if (
-                                                        e.key === "Enter" &&
-                                                        !e.shiftKey
-                                                    ) {
-                                                        e.preventDefault();
-                                                        send();
+                                        {canAssign && (
+                                            <select
+                                                className="wa-assign-select"
+                                                title="Assign to"
+                                                disabled={assigning}
+                                                value=""
+                                                onChange={(e) => {
+                                                    if (e.target.value) {
+                                                        assignActive(Number(e.target.value));
                                                     }
                                                 }}
-                                                placeholder={composerPlaceholder}
-                                            />
-                                        </div>
-
-                                        {text.trim() || pendingImage ? (
-                                            <button
-                                                className="wa-send-button"
-                                                onClick={send}
-                                                disabled={!canReply}
-                                                title="Send message"
                                             >
-                                                <i className="bi bi-send-fill"></i>
+                                                <option value="">
+                                                    {isAssigned ? "Reassign to…" : "Assign to…"}
+                                                </option>
+
+                                                {staffList
+                                                    .filter((s) => s.id !== activeConv?.assignedToId)
+                                                    .map((s) => (
+                                                        <option key={s.id} value={s.id}>
+                                                            {s.name}
+                                                            {s.me ? " (me)" : ""}
+                                                        </option>
+                                                    ))}
+                                            </select>
+                                        )}
+
+                                        {activeContact ? (
+                                            <button
+                                                type="button"
+                                                title="Edit contact"
+                                                onClick={openEditContact}
+                                            >
+                                                <i className="bi bi-pencil"></i>
                                             </button>
                                         ) : (
                                             <button
-                                                className="wa-send-button"
-                                                onClick={startRecording}
-                                                disabled={!canReply}
-                                                title="Record voice message"
+                                                type="button"
+                                                className="wa-add-contact-header-btn"
+                                                title="Add this number to contacts"
+                                                onClick={addActiveContact}
                                             >
-                                                <i className="bi bi-mic-fill"></i>
+                                                <i className="bi bi-person-plus-fill"></i>
+                                                <span>Add to Contact</span>
                                             </button>
                                         )}
-                                    </>
-                                )}
 
-                            </footer>
-
-                        </>
-                    ) : (
-
-                        <div className="wa-welcome-screen">
-                            <div className="wa-welcome-content">
-
-                                <div className="wa-welcome-icon">
-                                    <i className="bi bi-whatsapp"></i>
-                                </div>
-
-                                <h2>WhatsApp Business Inbox</h2>
-
-                                <p>
-                                    Send and receive messages with your customers
-                                    directly from your business inbox.
-                                </p>
-
-                                <div className="wa-welcome-divider"></div>
-
-                                <span>
-                                    <i className="bi bi-lock-fill"></i>
-                                    Your conversations are securely managed.
-                                </span>
-
-                            </div>
-
-                            <div className="wa-welcome-bottom">
-                                <i className="bi bi-laptop"></i>
-                                Stay connected with your customers
-                            </div>
-                        </div>
-
-                    )}
-
-                </section>
-
-
-                {showTemplateModal && active && (
-                    <div
-                        className="wa-template-overlay"
-                        onClick={() => {
-                            if (!sendingTemplate) {
-                            }
-                        }}
-                    >
-
-                        <div
-                            className="wa-template-modal"
-                            onClick={(e) => e.stopPropagation()}
-                        >
-
-                            <div className="wa-template-modal-header">
-                                <div>
-                                    <h3>
-                                        <i className="bi bi-file-earmark-text"></i>
-                                        Send WhatsApp Template
-                                    </h3>
-
-                                    <p>
-                                        Send an approved template to this customer.
-                                    </p>
-                                </div>
-
-                                <button
-                                    type="button"
-                                    disabled={sendingTemplate}
-                                    onClick={() => setShowTemplateModal(false)}
-                                >
-                                    <i className="bi bi-x-lg"></i>
-                                </button>
-                            </div>
-
-                            <div className="wa-template-modal-body">
-
-                                <div className="wa-template-recipient">
-                                    <i className="bi bi-person-circle"></i>
-
-                                    <div>
-                                        <strong>
-                                            {active.name || "Customer"}
-                                        </strong>
-
-                                        <span>+{active.phone}</span>
                                     </div>
-                                </div>
 
-                                <div className="wa-template-field">
-                                    <label>Select approved template</label>
+                                </header>
 
-                                    <select
-                                        value={selectedTemplateId}
-                                        onChange={(e) =>
-                                            selectTemplate(e.target.value)
-                                        }
-                                        disabled={
-                                            loadingTemplates ||
-                                            sendingTemplate
-                                        }
-                                    >
-                                        <option value="">
-                                            {loadingTemplates
-                                                ? "Loading templates..."
-                                                : "Choose a template"}
-                                        </option>
 
-                                        {approvedTemplates.map((template) => (
-                                            <option
-                                                key={template.id}
-                                                value={template.id}
+                                <div className="wa-chat-messages">
+
+                                    <div className="wa-encryption-notice">
+                                        <i className="bi bi-lock-fill"></i>
+                                        Messages are displayed in your WhatsApp Business inbox.
+                                    </div>
+
+                                    {msgs.map((m) => {
+                                        const isTemplate = m.messageType === "TEMPLATE";
+                                        const hasHeaderImage =
+                                            m.headerType?.toUpperCase() === "IMAGE" &&
+                                            !!m.headerMediaUrl &&
+                                            !m.mediaId;
+
+                                        const hasButtons = !!m.buttons && m.buttons.length > 0;
+
+                                        return (
+                                            <div
+                                                key={m.id}
+                                                className={`wa-message-row ${m.direction === "OUTBOUND"
+                                                    ? "wa-message-outgoing"
+                                                    : "wa-message-incoming"
+                                                    }`}
                                             >
-                                                {template.name} ({template.language})
-                                            </option>
-                                        ))}
-                                    </select>
+                                                <div
+                                                    className={`wa-message-bubble ${isTemplate || hasButtons
+                                                        ? "wa-template-message-bubble"
+                                                        : ""
+                                                        }`}
+                                                >
+                                                    {hasHeaderImage && (
+                                                        <TemplateHeaderMedia imageUrl={m.headerMediaUrl!} />
+                                                    )}
 
-                                    {!loadingTemplates &&
-                                        approvedTemplates.length === 0 && (
-                                            <small className="wa-template-help">
-                                                No approved templates found.
-                                                Create and approve a template first.
-                                            </small>
-                                        )}
+                                                    {m.headerText && (
+                                                        <div className="wa-message-header-text">
+                                                            {m.headerText}
+                                                        </div>
+                                                    )}
+
+                                                    {m.mediaId && <MediaBubble m={m} />}
+
+                                                    {m.text && (
+                                                        <div className="wa-message-text">
+                                                            {m.text.includes("[VIDEO]") ? (
+                                                                m.mediaId ? (
+                                                                    <MediaBubble m={m} />
+                                                                ) : (
+                                                                    <span>Video unavailable</span>
+                                                                )
+                                                            ) : (
+                                                                <div
+                                                                    dangerouslySetInnerHTML={{
+                                                                        __html: formatWa(m.text),
+                                                                    }}
+                                                                />
+                                                            )}
+                                                        </div>
+                                                    )}
+
+                                                    {m.footerText && (
+                                                        <div className="wa-message-footer-text">
+                                                            {m.footerText}
+                                                        </div>
+                                                    )}
+
+                                                    {m.errorMessage && (
+                                                        <div className="wa-message-error">
+                                                            <i className="bi bi-exclamation-circle"></i>
+                                                            {m.errorMessage}
+                                                        </div>
+                                                    )}
+
+                                                    <div className="wa-message-meta">
+                                                        <span>{formatMessageTime(m.createdAt)}</span>
+
+                                                        {m.direction === "OUTBOUND" && (
+                                                            <span
+                                                                className={`wa-message-tick ${m.status === "READ"
+                                                                    ? "wa-tick-read"
+                                                                    : m.status === "FAILED"
+                                                                        ? "wa-tick-failed"
+                                                                        : ""
+                                                                    }`}
+                                                            >
+                                                                {tick(m)}
+                                                            </span>
+                                                        )}
+                                                    </div>
+
+                                                    {hasButtons && (
+                                                        <div className="wa-message-buttons">
+                                                            {m.buttons!.map((b, i) => (
+                                                                <div key={b.id ?? i} className="wa-message-button">
+                                                                    {b.type === "URL" && <i className="bi bi-box-arrow-up-right" />}
+                                                                    {b.type === "PHONE_NUMBER" && <i className="bi bi-telephone" />}
+                                                                    {b.type === "LIST_ROW" && <i className="bi bi-list-ul" />}
+                                                                    {b.title}
+                                                                </div>
+                                                            ))}
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+
+                                    <div ref={bottom} />
+
                                 </div>
 
-                                {selectedTemplate && (
-                                    <>
-                                        <div className="wa-template-details">
-                                            <div>
-                                                <span>Template</span>
-                                                <strong>{selectedTemplate.name}</strong>
-                                            </div>
-
-                                            <div>
-                                                <span>Language</span>
-                                                <strong>{selectedTemplate.language}</strong>
-                                            </div>
-
-                                            <div>
-                                                <span>Category</span>
-                                                <strong>{selectedTemplate.category}</strong>
-                                            </div>
-                                        </div>
-
-                                        {selectedTemplate.headerType?.toUpperCase() === "TEXT" &&
-                                            selectedTemplate.headerText && (
-                                                <div className="wa-template-preview">
-                                                    <span>HEADER</span>
-                                                    <strong>
-                                                        {selectedTemplate.headerText}
-                                                    </strong>
-                                                </div>
-                                            )}
-
-                                        {selectedTemplate.headerType?.toUpperCase() === "IMAGE" &&
-                                            selectedTemplate.headerMediaUrl && (
-                                                <div className="wa-template-preview">
-                                                    <span>IMAGE HEADER</span>
-
-                                                    <img
-                                                        src={selectedTemplate.headerMediaUrl}
-                                                        alt="Template header preview"
-                                                        className="wa-media-image"
-                                                    />
-                                                </div>
-                                            )}
-
-                                        {selectedTemplate.headerType?.toUpperCase() === "VIDEO" &&
-                                            selectedTemplate.headerMediaUrl && (
-                                                <div className="wa-template-preview">
-                                                    <span>VIDEO HEADER</span>
-
-                                                    <video
-                                                        src={selectedTemplate.headerMediaUrl}
-                                                        controls
-                                                        className="wa-media-video"
-                                                    />
-                                                </div>
-                                            )}
-
-                                        {selectedTemplate.headerType?.toUpperCase() === "DOCUMENT" && (
-                                            <div className="wa-template-preview">
-                                                <span>DOCUMENT HEADER</span>
-
-                                                <div className="wa-document-link">
-                                                    <i className="bi bi-file-earmark-pdf" />
-                                                    {selectedTemplate.headerMediaUrl
-                                                        ? "Document attached"
-                                                        : "Document header"}
-                                                </div>
-                                            </div>
-                                        )}
-
-                                        <div className="wa-template-preview">
-                                            <span>MESSAGE PREVIEW</span>
-
-                                            <p>{templatePreview}</p>
-
-                                            {selectedTemplate.footerText && (
-                                                <small>
-                                                    {selectedTemplate.footerText}
-                                                </small>
-                                            )}
-                                        </div>
-                                        {bodyVariableNumbers.length > 0 && (
-                                            <div className="wa-template-variables">
-                                                <h4>
-                                                    <i className="bi bi-braces"></i>
-                                                    Template variables
-                                                </h4>
-
-                                                <p>
-                                                    Enter the values to replace
-                                                    each variable in the message.
-                                                </p>
-
-                                                {bodyVariableNumbers.map((number, index) => (
-                                                    <div
-                                                        className="wa-template-field"
-                                                        key={number}
-                                                    >
-                                                        <label>
-                                                            Variable {"{{"}{number}{"}}"}
-                                                        </label>
-
-                                                        <input
-                                                            type="text"
-                                                            value={
-                                                                templateParameters[index] || ""
-                                                            }
-                                                            onChange={(e) =>
-                                                                updateTemplateParameter(
-                                                                    index,
-                                                                    e.target.value
-                                                                )
-                                                            }
-                                                            placeholder={`Enter value for {{${number}}}`}
-                                                            disabled={sendingTemplate}
-                                                        />
-                                                    </div>
-                                                ))}
-                                            </div>
-                                        )}
-
-                                        {unsupportedTemplateReason && (
-                                            <div className="wa-template-warning">
-                                                <i className="bi bi-exclamation-triangle"></i>
-                                                {unsupportedTemplateReason}
-                                            </div>
-                                        )}
-                                    </>
-                                )}
-                                {templateError && (
-                                    <div className="wa-template-error">
-                                        <i className="bi bi-exclamation-circle"></i>
-                                        {templateError}
+                                {error && (
+                                    <div className="wa-chat-error">
+                                        <i className="bi bi-exclamation-circle-fill"></i>
+                                        {error}
                                     </div>
                                 )}
-                            </div>
-                            <div className="wa-template-modal-footer">
-                                <button
-                                    type="button"
-                                    className="wa-template-cancel"
-                                    disabled={sendingTemplate}
-                                    onClick={() => setShowTemplateModal(false)}
-                                >
-                                    Cancel
-                                </button>
 
-                                <button
-                                    type="button"
-                                    className="wa-template-send"
-                                    disabled={
-                                        sendingTemplate ||
-                                        loadingTemplates ||
-                                        !selectedTemplate ||
-                                        !!unsupportedTemplateReason ||
-                                        templateParameters.some(
-                                            (parameter) => !parameter.trim()
-                                        )
-                                    }
-                                    onClick={sendTemplate}
-                                >
-                                    {sendingTemplate ? (
+                                {!canWrite && (
+                                    <div className="wa-window-closed">
+                                        <i className="bi bi-person-lock"></i>
+                                        {isAssigned
+                                            ? `This conversation is assigned to ${activeConv?.assignedToName}. Only they or a manager can reply.`
+                                            : "Claim this conversation to reply to the customer."}
+                                    </div>
+                                )}
+
+                                {canWrite && (
+                                    windowOpen ? (
+                                        <div className="wa-window-info">
+                                            <i className="bi bi-clock"></i>
+                                            Reply window open: {formatRemaining(remainingMs)} left
+                                        </div>
+                                    ) : (
+                                        <div className="wa-window-closed">
+                                            <i className="bi bi-clock-history"></i>
+                                            24-hour window closed. You can reply only after
+                                            the customer messages you again, or send an
+                                            approved template.
+                                        </div>
+                                    )
+                                )}
+
+
+                                {pendingImage && (
+                                    <div className="wa-image-preview">
+
+                                        {pendingImage.type.startsWith("audio/") ? (
+                                            <audio
+                                                src={previewUrl}
+                                                controls
+                                                className="wa-media-audio"
+                                            />
+                                        ) : pendingImage.type.startsWith("video/") ? (
+                                            <video
+                                                src={previewUrl}
+                                                controls
+                                                className="wa-media-video"
+                                            />
+                                        ) : pendingImage.type.startsWith("image/") ? (
+                                            <img
+                                                src={previewUrl}
+                                                alt="Selected attachment"
+                                            />
+                                        ) : (
+                                            <div className="wa-document-link">
+                                                <i className="bi bi-file-earmark-pdf" />
+                                                {pendingImage.name}
+                                            </div>
+                                        )}
+
+                                        <span>{pendingImage.name}</span>
+
+                                        <button
+                                            type="button"
+                                            onClick={clearImage}
+                                            title="Remove attachment"
+                                        >
+                                            <i className="bi bi-x-lg"></i>
+                                        </button>
+
+                                    </div>
+                                )}
+
+
+                                <footer className="wa-composer">
+
+                                    <input
+                                        ref={fileInput}
+                                        type="file"
+                                        accept="image/jpeg,image/png,video/mp4,video/3gpp,audio/*,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/plain"
+                                        hidden
+                                        onChange={pickImage}
+                                    />
+
+                                    {recording ? (
                                         <>
-                                            <span className="wa-template-spinner"></span>
-                                            Sending...
+                                            <button
+                                                type="button"
+                                                className="wa-composer-icon"
+                                                title="Cancel recording"
+                                                onClick={() => stopRecording(true)}
+                                            >
+                                                <i className="bi bi-trash"></i>
+                                            </button>
+
+                                            <div className="wa-recording">
+                                                <span className="wa-rec-dot" />
+                                                Recording {fmtSecs(recSecs)}
+                                            </div>
+
+                                            <button
+                                                className="wa-send-button"
+                                                title="Send voice message"
+                                                onClick={() => stopRecording(false)}
+                                            >
+                                                <i className="bi bi-send-fill"></i>
+                                            </button>
                                         </>
                                     ) : (
                                         <>
-                                            <i className="bi bi-send-fill"></i>
-                                            Send Template
+                                            <div className="wa-composer-actions">
+
+                                                {canReply && (
+                                                    <button
+                                                        type="button"
+                                                        title="Attach file"
+                                                        className="wa-composer-icon"
+                                                        onClick={() =>
+                                                            fileInput.current?.click()
+                                                        }
+                                                    >
+                                                        <i className="bi bi-plus-lg"></i>
+                                                    </button>
+                                                )}
+
+                                                <button
+                                                    type="button"
+                                                    className="wa-template-bottom-button"
+                                                    title={
+                                                        canWrite
+                                                            ? "Send approved WhatsApp template"
+                                                            : "Claim this chat to send a template"
+                                                    }
+                                                    disabled={!canWrite}
+                                                    onClick={openTemplateModal}
+                                                >
+                                                    <i className="bi bi-file-earmark-text"></i>
+                                                    <span>Template</span>
+                                                    <i className="bi bi-chevron-down wa-template-bottom-arrow"></i>
+                                                </button>
+
+                                            </div>
+
+                                            <div className="wa-input-wrapper">
+                                                <input
+                                                    value={text}
+                                                    disabled={!canReply}
+                                                    onChange={(e) =>
+                                                        setText(e.target.value)
+                                                    }
+                                                    onKeyDown={(e) => {
+                                                        if (
+                                                            e.key === "Enter" &&
+                                                            !e.shiftKey
+                                                        ) {
+                                                            e.preventDefault();
+                                                            send();
+                                                        }
+                                                    }}
+                                                    placeholder={composerPlaceholder}
+                                                />
+                                            </div>
+
+                                            {text.trim() || pendingImage ? (
+                                                <button
+                                                    className="wa-send-button"
+                                                    onClick={send}
+                                                    disabled={!canReply}
+                                                    title="Send message"
+                                                >
+                                                    <i className="bi bi-send-fill"></i>
+                                                </button>
+                                            ) : (
+                                                <button
+                                                    className="wa-send-button"
+                                                    onClick={startRecording}
+                                                    disabled={!canReply}
+                                                    title="Record voice message"
+                                                >
+                                                    <i className="bi bi-mic-fill"></i>
+                                                </button>
+                                            )}
                                         </>
                                     )}
-                                </button>
+
+                                </footer>
+
+                            </>
+                        ) : (
+
+                            <div className="wa-welcome-screen">
+                                <div className="wa-welcome-content">
+
+                                    <div className="wa-welcome-icon">
+                                        <i className="bi bi-whatsapp"></i>
+                                    </div>
+
+                                    <h2>WhatsApp Business Inbox</h2>
+
+                                    <p>
+                                        Send and receive messages with your customers
+                                        directly from your business inbox.
+                                    </p>
+
+                                    <div className="wa-welcome-divider"></div>
+
+                                    <span>
+                                        <i className="bi bi-lock-fill"></i>
+                                        Your conversations are securely managed.
+                                    </span>
+
+                                </div>
+
+                                <div className="wa-welcome-bottom">
+                                    <i className="bi bi-laptop"></i>
+                                    Stay connected with your customers
+                                </div>
                             </div>
 
+                        )}
+
+                    </section>
+
+
+                    {showTemplateModal && active && (
+                        <div
+                            className="wa-template-overlay"
+                            onClick={() => {
+                                if (!sendingTemplate) {
+                                }
+                            }}
+                        >
+
+                            <div
+                                className="wa-template-modal"
+                                onClick={(e) => e.stopPropagation()}
+                            >
+
+                                <div className="wa-template-modal-header">
+                                    <div>
+                                        <h3>
+                                            <i className="bi bi-file-earmark-text"></i>
+                                            Send WhatsApp Template
+                                        </h3>
+
+                                        <p>
+                                            Send an approved template to this customer.
+                                        </p>
+                                    </div>
+
+                                    <button
+                                        type="button"
+                                        disabled={sendingTemplate}
+                                        onClick={() => setShowTemplateModal(false)}
+                                    >
+                                        <i className="bi bi-x-lg"></i>
+                                    </button>
+                                </div>
+
+                                <div className="wa-template-modal-body">
+
+                                    <div className="wa-template-recipient">
+                                        <i className="bi bi-person-circle"></i>
+
+                                        <div>
+                                            <strong>
+                                                {active.name || "Customer"}
+                                            </strong>
+
+                                            <span>+{active.phone}</span>
+                                        </div>
+                                    </div>
+
+                                    <div className="wa-template-field">
+                                        <label>Select approved template</label>
+
+                                        <select
+                                            value={selectedTemplateId}
+                                            onChange={(e) =>
+                                                selectTemplate(e.target.value)
+                                            }
+                                            disabled={
+                                                loadingTemplates ||
+                                                sendingTemplate
+                                            }
+                                        >
+                                            <option value="">
+                                                {loadingTemplates
+                                                    ? "Loading templates..."
+                                                    : "Choose a template"}
+                                            </option>
+
+                                            {approvedTemplates.map((template) => (
+                                                <option
+                                                    key={template.id}
+                                                    value={template.id}
+                                                >
+                                                    {template.name} ({template.language})
+                                                </option>
+                                            ))}
+                                        </select>
+
+                                        {!loadingTemplates &&
+                                            approvedTemplates.length === 0 && (
+                                                <small className="wa-template-help">
+                                                    No approved templates found.
+                                                    Create and approve a template first.
+                                                </small>
+                                            )}
+                                    </div>
+
+                                    {selectedTemplate && (
+                                        <>
+                                            <div className="wa-template-details">
+                                                <div>
+                                                    <span>Template</span>
+                                                    <strong>{selectedTemplate.name}</strong>
+                                                </div>
+
+                                                <div>
+                                                    <span>Language</span>
+                                                    <strong>{selectedTemplate.language}</strong>
+                                                </div>
+
+                                                <div>
+                                                    <span>Category</span>
+                                                    <strong>{selectedTemplate.category}</strong>
+                                                </div>
+                                            </div>
+
+                                            {selectedTemplate.headerType?.toUpperCase() === "TEXT" &&
+                                                selectedTemplate.headerText && (
+                                                    <div className="wa-template-preview">
+                                                        <span>HEADER</span>
+                                                        <strong>
+                                                            {selectedTemplate.headerText}
+                                                        </strong>
+                                                    </div>
+                                                )}
+
+                                            {selectedTemplate.headerType?.toUpperCase() === "IMAGE" &&
+                                                selectedTemplate.headerMediaUrl && (
+                                                    <div className="wa-template-preview">
+                                                        <span>IMAGE HEADER</span>
+
+                                                        <img
+                                                            src={selectedTemplate.headerMediaUrl}
+                                                            alt="Template header preview"
+                                                            className="wa-media-image"
+                                                        />
+                                                    </div>
+                                                )}
+
+                                            {selectedTemplate.headerType?.toUpperCase() === "VIDEO" &&
+                                                selectedTemplate.headerMediaUrl && (
+                                                    <div className="wa-template-preview">
+                                                        <span>VIDEO HEADER</span>
+
+                                                        <video
+                                                            src={selectedTemplate.headerMediaUrl}
+                                                            controls
+                                                            className="wa-media-video"
+                                                        />
+                                                    </div>
+                                                )}
+
+                                            {selectedTemplate.headerType?.toUpperCase() === "DOCUMENT" && (
+                                                <div className="wa-template-preview">
+                                                    <span>DOCUMENT HEADER</span>
+
+                                                    <div className="wa-document-link">
+                                                        <i className="bi bi-file-earmark-pdf" />
+                                                        {selectedTemplate.headerMediaUrl
+                                                            ? "Document attached"
+                                                            : "Document header"}
+                                                    </div>
+                                                </div>
+                                            )}
+
+                                            <div className="wa-template-preview">
+                                                <span>MESSAGE PREVIEW</span>
+
+                                                <p>{templatePreview}</p>
+
+                                                {selectedTemplate.footerText && (
+                                                    <small>
+                                                        {selectedTemplate.footerText}
+                                                    </small>
+                                                )}
+                                            </div>
+                                            {bodyVariableNumbers.length > 0 && (
+                                                <div className="wa-template-variables">
+                                                    <h4>
+                                                        <i className="bi bi-braces"></i>
+                                                        Template variables
+                                                    </h4>
+
+                                                    <p>
+                                                        Enter the values to replace
+                                                        each variable in the message.
+                                                    </p>
+
+                                                    {bodyVariableNumbers.map((number, index) => (
+                                                        <div
+                                                            className="wa-template-field"
+                                                            key={number}
+                                                        >
+                                                            <label>
+                                                                Variable {"{{"}{number}{"}}"}
+                                                            </label>
+
+                                                            <input
+                                                                type="text"
+                                                                value={
+                                                                    templateParameters[index] || ""
+                                                                }
+                                                                onChange={(e) =>
+                                                                    updateTemplateParameter(
+                                                                        index,
+                                                                        e.target.value
+                                                                    )
+                                                                }
+                                                                placeholder={`Enter value for {{${number}}}`}
+                                                                disabled={sendingTemplate}
+                                                            />
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            )}
+
+                                            {unsupportedTemplateReason && (
+                                                <div className="wa-template-warning">
+                                                    <i className="bi bi-exclamation-triangle"></i>
+                                                    {unsupportedTemplateReason}
+                                                </div>
+                                            )}
+                                        </>
+                                    )}
+                                    {templateError && (
+                                        <div className="wa-template-error">
+                                            <i className="bi bi-exclamation-circle"></i>
+                                            {templateError}
+                                        </div>
+                                    )}
+                                </div>
+                                <div className="wa-template-modal-footer">
+                                    <button
+                                        type="button"
+                                        className="wa-template-cancel"
+                                        disabled={sendingTemplate}
+                                        onClick={() => setShowTemplateModal(false)}
+                                    >
+                                        Cancel
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        className="wa-template-send"
+                                        disabled={
+                                            sendingTemplate ||
+                                            loadingTemplates ||
+                                            !selectedTemplate ||
+                                            !!unsupportedTemplateReason ||
+                                            templateParameters.some(
+                                                (parameter) => !parameter.trim()
+                                            )
+                                        }
+                                        onClick={sendTemplate}
+                                    >
+                                        {sendingTemplate ? (
+                                            <>
+                                                <span className="wa-template-spinner"></span>
+                                                Sending...
+                                            </>
+                                        ) : (
+                                            <>
+                                                <i className="bi bi-send-fill"></i>
+                                                Send Template
+                                            </>
+                                        )}
+                                    </button>
+                                </div>
+
+                            </div>
                         </div>
-                    </div>
-                )}
-
-            </div>
-
+                    )}
+                </div>
+            )}
 
             {showEditContact && editingContactId !== null && (
                 <EditContact
