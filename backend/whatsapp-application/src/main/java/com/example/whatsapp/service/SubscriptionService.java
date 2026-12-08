@@ -13,8 +13,8 @@ public interface SubscriptionService {
     SubscriptionResponse getActiveSubscription(Long companyId);
 
     SubscriptionResponse cancelSubscription(Long id);
+    SubscriptionResponse activateByAdmin(Long subscriptionId);
 
-    // Called by the payment service once Razorpay confirms the payment
     SubscriptionResponse activate(String razorpayOrderId, String razorpayPaymentId);
 
     void expireOverdueSubscriptions();

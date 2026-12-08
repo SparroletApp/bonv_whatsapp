@@ -69,6 +69,12 @@ public class SubscriptionEntity extends BaseEntity {
         return s;
     }
 
+
+
+    public boolean isExpired() {
+        return LocalDateTime.now().isAfter(endDate);
+    }
+    // Normal activation after Razorpay payment
     public void activate(String paymentId, LocalDateTime start) {
         this.paymentId = paymentId;
         this.startDate = start;
@@ -76,7 +82,13 @@ public class SubscriptionEntity extends BaseEntity {
         this.status = Status.ACTIVE;
     }
 
-    public boolean isExpired() {
-        return LocalDateTime.now().isAfter(endDate);
+    public void activateByAdmin(LocalDateTime start) {
+        this.paymentId = null;
+        this.razorpayOrderId = null;
+
+        this.startDate = start;
+        this.endDate = start.plusDays(plan.getDurationInDays());
+
+        this.status = Status.ACTIVE;
     }
 }

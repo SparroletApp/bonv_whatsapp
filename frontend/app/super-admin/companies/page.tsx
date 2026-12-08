@@ -48,6 +48,8 @@ function Companies() {
         }
     };
 
+
+
     const filteredCompanies = useMemo(() => {
         return companies.filter((company) =>
             company.companyName
@@ -62,6 +64,11 @@ function Companies() {
         (currentPage - 1) * pageSize,
         currentPage * pageSize
     );
+
+    const handleSubscriptions = (company: CompanyResponseDto) => {
+        localStorage.setItem("subscribed_company_id", String(company.id));
+        router.push("/super-admin/companies/subscription");
+    };
 
     useEffect(() => {
         setCurrentPage(1);
@@ -122,10 +129,10 @@ function Companies() {
         }
     };
 
- const handleUsers = (company: CompanyResponseDto) => {
-    localStorage.setItem("company_view_id", String(company.id));
-    router.push("/super-admin/users");
-};
+    const handleUsers = (company: CompanyResponseDto) => {
+        localStorage.setItem("company_view_id", String(company.id));
+        router.push("/super-admin/users");
+    };
 
     return (
         <section className="companies">
@@ -273,30 +280,39 @@ function Companies() {
                                         </td>
                                         <td>
                                             <div className="company-action-buttons">
+
                                                 <button
                                                     className="company-action-btn users"
                                                     onClick={() => handleUsers(company)}
                                                     title="Users"
-                                                    aria-label={`View users of ${company.companyName}`}
                                                 >
                                                     <i className="bi bi-people"></i>
                                                 </button>
+
+                                                <button
+                                                    className="company-action-btn subscription"
+                                                    onClick={() => handleSubscriptions(company)}
+                                                    title="Subscription Details"
+                                                >
+                                                    <i className="bi bi-card-checklist"></i>
+                                                </button>
+
                                                 <button
                                                     className="company-action-btn edit"
                                                     onClick={() => handleEdit(company)}
                                                     title="Edit"
-                                                    aria-label={`Edit ${company.companyName}`}
                                                 >
                                                     <i className="bi bi-pencil-square"></i>
                                                 </button>
+
                                                 <button
                                                     className="company-action-btn delete"
                                                     onClick={() => handleDelete(company)}
                                                     title="Delete"
-                                                    aria-label={`Delete ${company.companyName}`}
                                                 >
                                                     <i className="bi bi-trash3"></i>
                                                 </button>
+
                                             </div>
                                         </td>
                                     </tr>

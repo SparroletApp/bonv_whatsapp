@@ -643,6 +643,16 @@
     animation: company-spin 0.7s linear infinite;
 }
 
+.company-action-btn.subscription {
+    background: #e8f2ef;
+    color: #064e45;
+}
+
+.company-action-btn.subscription:hover {
+    background: #064e45;
+    color: #fff;
+}
+
 @media (max-width: 700px) {
     .companies {
         padding: 18px 14px;

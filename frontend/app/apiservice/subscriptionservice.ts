@@ -1,7 +1,12 @@
+
 import api from "./apiservice";
 import type { PlanResponseDto } from "./planservice";
 
-export type SubscriptionStatus = "PENDING" | "ACTIVE" | "EXPIRED" | "CANCELLED";
+export type SubscriptionStatus =
+    | "PENDING"
+    | "ACTIVE"
+    | "EXPIRED"
+    | "CANCELLED";
 
 export interface SubscriptionResponseDto {
     id: number;
@@ -17,17 +22,29 @@ export interface SubscriptionResponseDto {
 }
 
 const subscriptionService = {
+
     getById: (id: number) =>
         api.get<SubscriptionResponseDto>(`/subscriptions/${id}`),
 
     getByCompany: (companyId: number) =>
-        api.get<SubscriptionResponseDto[]>(`/subscriptions/company/${companyId}`),
+        api.get<SubscriptionResponseDto[]>(
+            `/subscriptions/company/${companyId}`
+        ),
 
     getActive: (companyId: number) =>
-        api.get<SubscriptionResponseDto>(`/subscriptions/company/${companyId}/active`),
+        api.get<SubscriptionResponseDto>(
+            `/subscriptions/company/${companyId}/active`
+        ),
 
     cancel: (id: number) =>
-        api.post<SubscriptionResponseDto>(`/subscriptions/${id}/cancel`),
+        api.post<SubscriptionResponseDto>(
+            `/subscriptions/${id}/cancel`
+        ),
+
+    activateByAdmin: (id: number) =>
+        api.post<SubscriptionResponseDto>(
+            `/subscriptions/${id}/admin-activate`
+        ),
 };
 
 export default subscriptionService;
