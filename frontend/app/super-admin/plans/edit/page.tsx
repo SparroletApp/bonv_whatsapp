@@ -1,44 +1,59 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import "./edit-plans.css";
 import plansService, { type PlanResponseDto } from "@/app/apiservice/planservice";
 import { getErrorMessage } from "@/app/component/errorMessage";
 import PlanForm, { PlanFormValues } from "../planform/page";
 
-
 function EditPlans() {
     const router = useRouter();
-    const { id } = useParams<{ id: string }>();
-    const planId = Number(id);
 
+    const [planId, setPlanId] = useState<number | null>(null);
     const [plan, setPlan] = useState<PlanResponseDto | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
     useEffect(() => {
-        if (!Number.isFinite(planId)) {
-            setError("Invalid plan id");
+        const storedId = localStorage.getItem("plans_edit_id");
+        const id = Number(storedId);
+
+        if (!storedId || !Number.isInteger(id) || id <= 0) {
+            setError("Invalid plan id. Please select a plan again.");
             setLoading(false);
             return;
         }
+
+        setPlanId(id);
+
         plansService
-            .getById(planId)
+            .getById(id)
             .then((res) => setPlan(res))
-            .catch((err) => setError(getErrorMessage(err, "Failed to load the plan")))
+            .catch((err) =>
+                setError(getErrorMessage(err, "Failed to load the plan"))
+            )
             .finally(() => setLoading(false));
-    }, [planId]);
+    }, []);
 
     const handleSubmit = async (values: PlanFormValues) => {
-        await plansService.update(planId, {
-            planName: values.planName,
-            price: values.price,
-            durationInDays: values.durationInDays,
-            features: values.features,
-            active: values.active,
-        });
-        router.push("/plans");
+        if (!planId) return;
+
+        try {
+            await plansService.update(planId, {
+                planName: values.planName,
+                price: values.price,
+                durationInDays: values.durationInDays,
+                features: values.features,
+                active: values.active,
+            });
+
+            localStorage.removeItem("plans_edit_id");
+            router.push("/super-admin/plans");
+        } catch (err) {
+            setError(getErrorMessage(err, "Failed to update the plan"));
+        }
     };
 
     return (
@@ -53,6 +68,7 @@ function EditPlans() {
             </div>
 
             {loading && <div className="bl-empty">Loading plan...</div>}
+
             {error && <div className="bl-alert bl-alert-error">{error}</div>}
 
             {plan && (
@@ -67,7 +83,7 @@ function EditPlans() {
                     showActive
                     submitLabel="Save changes"
                     onSubmit={handleSubmit}
-                    onCancel={() => router.push("/plans")}
+                    onCancel={() => router.push("/super-admin/plans")}
                 />
             )}
         </div>
