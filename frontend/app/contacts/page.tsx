@@ -709,9 +709,11 @@ function Contact() {
             <section className="category-page">
 
                 <div className="category-header">
-                    <div>
+                    <div className="manage-organize">
+                        <div className="contact-header">
                         <h2>Contacts</h2>
                         <p>Manage and organize your contacts</p>
+                        </div>
 
                         <div className="contact-tms-actions">
                             <button
@@ -762,12 +764,6 @@ function Contact() {
                         )}
                     </div>
 
-                    <div className="category-header-actions">
-                        <div className="category-total-card">
-                            <span>Total Contacts</span>
-                            <h3>{contacts.length}</h3>
-                        </div>
-                    </div>
                 </div>
 
                 <div className="contact-category-filter-section">
