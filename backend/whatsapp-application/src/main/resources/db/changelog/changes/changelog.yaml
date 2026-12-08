@@ -352,5 +352,13 @@ databaseChangeLog:
             path: sql/drop_unwanted_table.sql
             relativeToChangelogFile: true
 
+  - changeSet:
+      id: alter_contact_remove_phone_unique_constraint
+      author: amrutha
+      changes:
+        - sqlFile:
+            path: sql/alter_contact_remove_phone_unique_constraint.sql
+            relativeToChangelogFile: true
+
 
 

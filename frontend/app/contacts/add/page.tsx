@@ -404,96 +404,126 @@ function AddContact() {
         }
     };
 
-    const handleBulkUpload = async () => {
-        if (excelContacts.length === 0) {
-            showToast(
-                "warning",
-                "Please select a valid Excel file."
-            );
-            return;
+    
+const handleBulkUpload = async () => {
+    if (excelContacts.length === 0) {
+        showToast("warning", "Please select a valid Excel file.");
+        return;
+    }
+
+    const companyId = getCompanyId();
+
+    if (!companyId) {
+        showToast(
+            "error",
+            "Company ID not found. Please login again."
+        );
+        return;
+    }
+
+    const result = await Swal.fire({
+        title: "Confirm Bulk Upload",
+        text: `Do you want to upload ${excelContacts.length} contacts?`,
+        icon: "question",
+        showCancelButton: true,
+        confirmButtonColor: "#064e45",
+        cancelButtonColor: "#6c7d73",
+        confirmButtonText: "Yes, Upload",
+        cancelButtonText: "Cancel",
+    });
+
+    if (!result.isConfirmed) return;
+
+    setUploading(true);
+
+    let successCount = 0;
+    const failedContacts: string[] = [];
+
+    try {
+        for (const contact of excelContacts) {
+            try {
+                await contactService.createContact({
+                    name: contact.name || "",
+                    phone: contact.phone,
+                    email: contact.email || "",
+                    categoryIds: contact.categoryIds,
+                    companyId,
+                });
+
+                successCount++;
+
+            } catch (error: unknown) {
+                const message = errorService.getErrorMessage(error);
+
+                failedContacts.push(
+                    `${contact.phone}: ${message}`
+                );
+
+                console.error(
+                    `Failed contact: ${contact.phone}`,
+                    message
+                );
+            }
         }
 
-        const companyId = getCompanyId();
+    } finally {
+        setUploading(false);
+    }
 
-        if (!companyId) {
-            showToast(
-                "error",
-                "Company ID not found. Please login again."
-            );
-            return;
-        }
+    const failedCount = failedContacts.length;
 
-        const result = await Swal.fire({
-            title: "Confirm Bulk Upload",
-            text: `Do you want to upload ${excelContacts.length} contacts?`,
-            icon: "question",
-            showCancelButton: true,
+    setSelectedFile(null);
+    setExcelContacts([]);
+    setExcelErrors([]);
+
+    if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+    }
+
+    if (failedCount === 0) {
+        await Swal.fire({
+            icon: "success",
+            title: "Upload Completed",
+            text: `${successCount} contacts added successfully!`,
             confirmButtonColor: "#064e45",
-            cancelButtonColor: "#6c7d73",
-            confirmButtonText: "Yes, Upload",
-            cancelButtonText: "Cancel",
         });
 
-        if (!result.isConfirmed) return;
+    } else {
+        const errorHtml = failedContacts
+            .slice(0, 10)
+            .map((message) => `<li>${message.replace(/[&<>"']/g, (char) => ({
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                '"': "&quot;",
+                "'": "&#039;",
+            }[char] || char))}</li>`)
+            .join("");
 
-        setUploading(true);
+        await Swal.fire({
+            icon: successCount > 0 ? "warning" : "error",
+            title: "Bulk Upload Completed",
+            html: `
+                <div style="text-align:left">
+                    <p><strong>${successCount}</strong> contacts added successfully.</p>
+                    <p><strong>${failedCount}</strong> contacts failed.</p>
+                    <hr />
+                    <strong>Failed contacts:</strong>
+                    <ul style="max-height:220px;overflow-y:auto;padding-left:20px">
+                        ${errorHtml}
+                    </ul>
+                    ${
+                        failedCount > 10
+                            ? `<p>And ${failedCount - 10} more failed contacts.</p>`
+                            : ""
+                    }
+                </div>
+            `,
+            confirmButtonColor: "#064e45",
+        });
+    }
+};
 
-        let successCount = 0;
-        let failedCount = 0;
-
-        try {
-            for (const contact of excelContacts) {
-                try {
-                    await contactService.createContact({
-                        name: contact.name || "",
-                        phone: contact.phone,
-                        email: contact.email || "",
-                        categoryIds: contact.categoryIds,
-                        companyId,
-                    });
-
-                    successCount++;
-
-                } catch (error: unknown) {
-                    failedCount++;
-
-                    const message = errorService.getErrorMessage(error);
-
-                    console.error(
-                        `Failed contact: ${contact.phone}`,
-                        message
-                    );
-                }
-            }
-        } finally {
-            setUploading(false);
-        }
-
-        setSelectedFile(null);
-        setExcelContacts([]);
-        setExcelErrors([]);
-
-        if (fileInputRef.current) {
-            fileInputRef.current.value = "";
-        }
-
-        if (failedCount === 0) {
-            showToast(
-                "success",
-                `${successCount} contacts added successfully!`
-            );
-        } else if (successCount > 0) {
-            showToast(
-                "warning",
-                `${successCount} added successfully. ${failedCount} failed.`
-            );
-        } else {
-            showToast(
-                "error",
-                `All ${failedCount} contacts failed to upload.`
-            );
-        }
-    };
 
     const clearExcel = () => {
         setSelectedFile(null);

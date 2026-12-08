@@ -13,9 +13,13 @@ import java.util.List;
 @Repository
 public interface ContactRepository extends JpaRepository<ContactEntity, Long> {
 
-    boolean existsByPhone(String phone);
+    boolean existsByPhoneAndCompany_Id(String phone, Long companyId);
 
-    boolean existsByPhoneAndIdNot(String phone, Long id);
+    boolean existsByPhoneAndCompany_IdAndIdNot(
+            String phone,
+            Long companyId,
+            Long id
+    );
 
     List<ContactEntity> findAllByCompany_Id(Long companyId);
 
