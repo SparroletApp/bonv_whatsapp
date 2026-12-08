@@ -27,11 +27,46 @@ interface TmsLoginResponse {
     };
 }
 
+interface ApiErrorResponse {
+    message?: string;
+    error?: string;
+}
+
 export default function TourLogin({ onClose }: TourLoginProps) {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [loading, setLoading] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
+
+    const getErrorMessage = (error: unknown): string => {
+        if (axios.isAxiosError<ApiErrorResponse>(error)) {
+            const responseData = error.response?.data;
+
+            if (typeof responseData === "string") {
+                return responseData;
+            }
+
+            if (responseData?.message) {
+                return responseData.message;
+            }
+
+            if (responseData?.error) {
+                return responseData.error;
+            }
+
+            if (error.response?.status) {
+                return `Request failed with status ${error.response.status}. Please try again.`;
+            }
+
+            return error.message || "Unable to connect to the server.";
+        }
+
+        if (error instanceof Error) {
+            return error.message;
+        }
+
+        return "Something went wrong. Please try again.";
+    };
 
     const handleLogin = async (
         e: React.FormEvent<HTMLFormElement>
@@ -39,17 +74,19 @@ export default function TourLogin({ onClose }: TourLoginProps) {
         e.preventDefault();
 
         if (!email.trim() || !password.trim()) {
-            Swal.fire({
+            await Swal.fire({
                 icon: "warning",
                 title: "Required Fields",
                 text: "Please enter your email and password.",
                 confirmButtonColor: "#064e45",
             });
+
             return;
         }
 
+        setLoading(true);
+
         try {
-            setLoading(true);
             const appCompanyId = Number(
                 sessionStorage.getItem("companyId")
             );
@@ -62,6 +99,7 @@ export default function TourLogin({ onClose }: TourLoginProps) {
                     "WhatsAppPro company ID not found. Please login again."
                 );
             }
+
             const response = await axios.post<TmsLoginResponse>(
                 "https://tmsapi.rayloop.com/api/user/login",
                 {
@@ -104,6 +142,7 @@ export default function TourLogin({ onClose }: TourLoginProps) {
                 "tms_connected",
                 "false"
             );
+
             const companyTourId = data.user.companyId;
 
             if (
@@ -126,10 +165,13 @@ export default function TourLogin({ onClose }: TourLoginProps) {
                     "true"
                 );
 
+                setLoading(false);
+
                 await Swal.fire({
                     icon: "success",
                     title: "Connected Successfully",
-                    text: `${data.user.companyName || "TMS company"} has been connected successfully.`,
+                    text: `${data.user.companyName || "TMS company"
+                        } has been connected successfully.`,
                     timer: 1800,
                     showConfirmButton: false,
                 });
@@ -137,40 +179,35 @@ export default function TourLogin({ onClose }: TourLoginProps) {
                 onClose();
                 return;
             }
+
             sessionStorage.removeItem("tmsCompanyId");
+
+            setLoading(false);
 
             await Swal.fire({
                 icon: "info",
                 title: "TMS Login Successful",
-                html: `
-                    <p>Your TMS account was authenticated successfully.</p>
-                    <p><strong>Account:</strong> ${data.user.name}</p>
-                    <p><strong>Role:</strong> ${data.user.role}</p>
-                    <p>Your account does not have a TMS company assigned.</p>
-                    <p>Please assign a company or select a company to continue.</p>
-                `,
+                text: `Your TMS account (${data.user.name}) was authenticated successfully, but no company is assigned to your account. Please assign a company to continue.`,
                 confirmButtonText: "OK",
                 confirmButtonColor: "#064e45",
             });
 
         } catch (error: unknown) {
-            let message = "Something went wrong. Please try again.";
+            console.error("TMS Login Error:", error);
 
-            if (axios.isAxiosError(error)) {
-                message =
-                    error.response?.data?.message ||
-                    error.response?.data?.error ||
-                    error.message ||
-                    message;
-            } else if (error instanceof Error) {
-                message = error.message;
-            }
+            const message = getErrorMessage(error);
+
+            // Stop the connecting state before showing SweetAlert
+            setLoading(false);
 
             await Swal.fire({
                 icon: "error",
                 title: "Login Failed",
                 text: message,
+                confirmButtonText: "OK",
                 confirmButtonColor: "#064e45",
+                allowOutsideClick: false,
+                allowEscapeKey: true,
             });
 
         } finally {
