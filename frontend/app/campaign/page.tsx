@@ -41,13 +41,10 @@ export default function CampaignsPage() {
     const [msgs, setMsgs] = useState<CampaignMessage[]>([]);
     const [msgFilter, setMsgFilter] = useState("ALL");
     const [resuming, setResuming] = useState(false);
-    const [showTourList, setShowTourList] = useState(false);
-    const [selectedTour, setSelectedTour] = useState<Tour | null>(null);
-    const [showTmsLogin, setShowTmsLogin] = useState(false);
-    const [showFormSubmissions, setShowFormSubmissions] = useState(false);
-    const [tmsConnected, setTmsConnected] = useState(false);
-    const [checkingTms, setCheckingTms] = useState(true);
-    const [disconnectingTms, setDisconnectingTms] = useState(false);
+
+
+
+   
     const getCompanyId = (): number | null => {
         const storedCompanyId = sessionStorage.getItem("companyId");
         if (!storedCompanyId) return null;
@@ -128,97 +125,7 @@ export default function CampaignsPage() {
             setError(apiError(e));
         }
     };
-
-    const checkTmsConnection = async (): Promise<boolean> => {
-        const companyId = getCompanyId();
-
-        if (!companyId) {
-            setTmsConnected(false);
-            setCheckingTms(false);
-            return false;
-        }
-
-        setCheckingTms(true);
-        try {
-            const connected = await tourConnectService.isConnected(companyId);
-            setTmsConnected(connected);
-            return connected;
-        } catch (e) {
-            setTmsConnected(false);
-            setError(apiError(e));
-            return false;
-        } finally {
-            setCheckingTms(false);
-        }
-    };
-
-    useEffect(() => {
-        void checkTmsConnection();
-
-        const handleFocus = () => {
-            void checkTmsConnection();
-        };
-
-        window.addEventListener("focus", handleFocus);
-        return () => window.removeEventListener("focus", handleFocus);
-    }, []);
-
-    const handleTmsClick = async () => {
-        const connected = await checkTmsConnection();
-
-        if (connected) {
-            setShowTourList(true);
-        } else {
-            setShowTmsLogin(true);
-        }
-    };
-
-    const handleTmsDisconnect = async () => {
-        const companyId = getCompanyId();
-
-        if (!companyId) {
-            setError("Company ID not found. Please login again.");
-            return;
-        }
-
-        const confirmation = await Swal.fire({
-            title: "Disconnect TMS?",
-            text: "This will remove the TMS connection for this WhatsApp company.",
-            icon: "warning",
-            showCancelButton: true,
-            confirmButtonText: "Yes, disconnect",
-            cancelButtonText: "Cancel",
-            confirmButtonColor: "#dc2626",
-        });
-
-        if (!confirmation.isConfirmed) return;
-
-        setDisconnectingTms(true);
-        setError("");
-
-        try {
-            await tourConnectService.disconnect(companyId);
-
-            setTmsConnected(false);
-            setShowTourList(false);
-            setShowFormSubmissions(false);
-            setSelectedTour(null);
-            sessionStorage.removeItem("tms_connected");
-            sessionStorage.removeItem("tms_access_token");
-            sessionStorage.removeItem("tms_login_response");
-
-            await Swal.fire({
-                title: "Disconnected",
-                text: "TMS has been disconnected successfully.",
-                icon: "success",
-                confirmButtonColor: "#064e45",
-            });
-        } catch (e) {
-            setError(apiError(e));
-        } finally {
-            setDisconnectingTms(false);
-        }
-    };
+  
 
     const loadList = async () => {
         try {
@@ -471,36 +378,7 @@ export default function CampaignsPage() {
                     <h1 style={{ margin: 0 }}>Campaigns</h1>
 
                     <div className="cmp-top-actions">
-                        <button
-                            type="button"
-                            className="cmp-btn cmp-tms-btn"
-                            onClick={handleTmsClick}
-                            disabled={checkingTms}
-                        >
-                            <i className="bi bi-link-45deg"></i>
-                            {checkingTms
-                                ? "Checking..."
-                                : tmsConnected
-                                    ? "Select Tours"
-                                    : "Connect TMS"}
-                        </button>
-
-                        {tmsConnected && (
-                            <button
-                                type="button"
-                                className="cmp-btn"
-                                onClick={handleTmsDisconnect}
-                                disabled={disconnectingTms}
-                                style={{
-                                    background: "#dc2626",
-                                    color: "#fff",
-                                    borderColor: "#dc2626",
-                                }}
-                            >
-                                <i className="bi bi-unlink"></i>
-                                {disconnectingTms ? "Disconnecting..." : "Disconnect TMS"}
-                            </button>
-                        )}
+                        
                         <Link href="/campaign/create" className="cmp-btn">
                             + Create campaign
                         </Link>
@@ -816,35 +694,7 @@ export default function CampaignsPage() {
                     </>
                 )}
             </div>
-            {showTmsLogin && (
-                <TourLogin
-                    onClose={async () => {
-                        setShowTmsLogin(false);
-                        const connected = await checkTmsConnection();
-                        if (connected) {
-                            setShowTourList(true);
-                        }
-                    }}
-                />
-            )}
-
-            {showTourList && (
-                <TourList
-                    onClose={() => setShowTourList(false)}
-                    onSelect={(tour) => {
-                        setSelectedTour(tour);
-                        setShowTourList(false);
-                        setShowFormSubmissions(true);
-                    }}
-                />
-            )}
-
-            {showFormSubmissions && selectedTour && (
-                <FormSubmissionList
-                    tourCode={selectedTour.tourCode}
-                    onClose={() => setShowFormSubmissions(false)}
-                />
-            )}
+          
         </>
     );
 }

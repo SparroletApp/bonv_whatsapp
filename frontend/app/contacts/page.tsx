@@ -16,6 +16,11 @@ import categoryService, {
 } from "../apiservice/categoryservice";
 
 import EditContact from "./edit/page";
+import { apiError } from "../utils/apiError";
+import tourConnectService from "../apiservice/tourconnectservice";
+import TourList, { Tour } from "../component/tourlist";
+import TourLogin from "../component/tourloginmodal";
+import FormSubmissionList from "../component/FormSubmissionList";
 
 type ExcelContact = {
     name?: string | null;
@@ -27,13 +32,18 @@ type ExcelContact = {
 function Contact() {
     const router = useRouter();
     const fileInputRef = useRef<HTMLInputElement>(null);
-
+    const [checkingTms, setCheckingTms] = useState(true);
+    const [disconnectingTms, setDisconnectingTms] = useState(false);
     const [contacts, setContacts] = useState<ContactResponseDto[]>([]);
     const [categories, setCategories] = useState<CategoryResponseDto[]>([]);
-
+    const [tmsConnected, setTmsConnected] = useState(false);
     const [categoryNameMap, setCategoryNameMap] = useState<
         Record<number, string>
     >({});
+
+        const [showTourList, setShowTourList] = useState(false);
+    const [selectedTour, setSelectedTour] = useState<Tour | null>(null);
+    const [showTmsLogin, setShowTmsLogin] = useState(false);
 
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -49,6 +59,17 @@ function Contact() {
     const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(
         null
     );
+
+     const [showFormSubmissions, setShowFormSubmissions] = useState(false);
+
+   
+    const getCompanyId = (): number | null => {
+        const storedCompanyId = sessionStorage.getItem("companyId");
+        if (!storedCompanyId) return null;
+
+        const id = Number(storedCompanyId);
+        return Number.isInteger(id) && id > 0 ? id : null;
+    };
 
     useEffect(() => {
         fetchContacts();
@@ -500,6 +521,85 @@ function Contact() {
         }
     };
 
+    const checkTmsConnection = async (): Promise<boolean> => {
+        const companyId = getCompanyId();
+
+        if (!companyId) {
+            setTmsConnected(false);
+            setCheckingTms(false);
+            return false;
+        }
+
+        setCheckingTms(true);
+        try {
+            const connected = await tourConnectService.isConnected(companyId);
+            setTmsConnected(connected);
+            return connected;
+        } catch (e) {
+            setTmsConnected(false);
+            setError(apiError(e));
+            return false;
+        } finally {
+            setCheckingTms(false);
+        }
+    };
+    const handleTmsDisconnect = async () => {
+        const companyId = getCompanyId();
+
+        if (!companyId) {
+            setError("Company ID not found. Please login again.");
+            return;
+        }
+
+        const confirmation = await Swal.fire({
+            title: "Disconnect TMS?",
+            text: "This will remove the TMS connection for this WhatsApp company.",
+            icon: "warning",
+            showCancelButton: true,
+            confirmButtonText: "Yes, disconnect",
+            cancelButtonText: "Cancel",
+            confirmButtonColor: "#dc2626",
+        });
+
+        if (!confirmation.isConfirmed) return;
+
+        setDisconnectingTms(true);
+        setError("");
+
+        try {
+            await tourConnectService.disconnect(companyId);
+
+            setTmsConnected(false);
+            setShowTourList(false);
+            setShowFormSubmissions(false);
+            setSelectedTour(null);
+            sessionStorage.removeItem("tms_connected");
+            sessionStorage.removeItem("tms_access_token");
+            sessionStorage.removeItem("tms_login_response");
+
+            await Swal.fire({
+                title: "Disconnected",
+                text: "TMS has been disconnected successfully.",
+                icon: "success",
+                confirmButtonColor: "#064e45",
+            });
+        } catch (e) {
+            setError(apiError(e));
+        } finally {
+            setDisconnectingTms(false);
+        }
+    };
+    const handleTmsClick = async () => {
+        const connected = await checkTmsConnection();
+
+        if (connected) {
+            setShowTourList(true);
+        } else {
+            setShowTmsLogin(true);
+        }
+    };
+
+
     return (
         <>
             <section className="category-page">
@@ -507,6 +607,37 @@ function Contact() {
                     <div>
                         <h2>Contacts</h2>
                         <p>Manage and organize your contacts</p>
+
+                        <button
+                            type="button"
+                            className="cmp-btn cmp-tms-btn"
+                            onClick={handleTmsClick}
+                            disabled={checkingTms}
+                        >
+                            <i className="bi bi-link-45deg"></i>
+                            {checkingTms
+                                ? "Checking..."
+                                : tmsConnected
+                                    ? "Select Tours"
+                                    : "Connect TMS"}
+                        </button>
+
+                        {tmsConnected && (
+                            <button
+                                type="button"
+                                className="cmp-btn"
+                                onClick={handleTmsDisconnect}
+                                disabled={disconnectingTms}
+                                style={{
+                                    background: "#dc2626",
+                                    color: "#fff",
+                                    borderColor: "#dc2626",
+                                }}
+                            >
+                                <i className="bi bi-unlink"></i>
+                                {disconnectingTms ? "Disconnecting..." : "Disconnect TMS"}
+                            </button>
+                        )}
                     </div>
                     <div className="category-header-actions">
                         <div className="category-total-card">
@@ -559,9 +690,9 @@ function Contact() {
                                     type="button"
                                     key={category.id}
                                     className={`contact-filter-item ${selectedCategoryId ===
-                                            Number(category.id)
-                                            ? "active"
-                                            : ""
+                                        Number(category.id)
+                                        ? "active"
+                                        : ""
                                         }`}
                                     onClick={() => {
                                         setSelectedCategoryId(
@@ -859,8 +990,8 @@ function Contact() {
                                         key={page}
                                         type="button"
                                         className={`category-page-number ${currentPage === page
-                                                ? "active"
-                                                : ""
+                                            ? "active"
+                                            : ""
                                             }`}
                                         onClick={() =>
                                             setCurrentPage(page)
@@ -900,8 +1031,44 @@ function Contact() {
                     onUpdated={fetchContacts}
                 />
             )}
+
+             {showTmsLogin && (
+                            <TourLogin
+                                onClose={async () => {
+                                    setShowTmsLogin(false);
+                                    const connected = await checkTmsConnection();
+                                    if (connected) {
+                                        setShowTourList(true);
+                                    }
+                                }}
+                            />
+                        )}
+            
+                        {showTourList && (
+                            <TourList
+                                onClose={() => setShowTourList(false)}
+                                onSelect={(tour) => {
+                                    setSelectedTour(tour);
+                                    setShowTourList(false);
+                                    setShowFormSubmissions(true);
+                                }}
+                            />
+                        )}
+
+                         
+            {showFormSubmissions && selectedTour && (
+                <FormSubmissionList
+                    tourCode={selectedTour.tourCode}
+                    onClose={() => setShowFormSubmissions(false)}
+                />
+            )}
+            
         </>
     );
 }
 
 export default Contact;
+function checkTmsConnection() {
+    throw new Error("Function not implemented.");
+}
+
