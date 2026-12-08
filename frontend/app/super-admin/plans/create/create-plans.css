@@ -1,8 +1,4 @@
 
-/* =====================================
-   CREATE PLANS PAGE
-===================================== */
-
 .create-plans-page {
     width: 100%;
     min-height: 100vh;
@@ -10,8 +6,6 @@
     background: #f6f8f9;
     color: #1e293b;
 }
-
-/* Header */
 
 .create-plans-page .bl-header {
     display: flex;
@@ -35,8 +29,6 @@
     line-height: 1.6;
 }
 
-/* Plan form container */
-
 .create-plans-page .bl-form {
     width: 100%;
     padding: 30px;
@@ -45,8 +37,6 @@
     border-radius: 14px;
     box-shadow: 0 3px 14px rgba(16, 42, 36, 0.045);
 }
-
-/* Form fields */
 
 .create-plans-page .bl-field {
     display: flex;
@@ -88,8 +78,6 @@
     box-shadow: 0 0 0 3px rgba(8, 117, 101, 0.10);
 }
 
-/* Two column layout */
-
 .create-plans-page .bl-row {
     display: flex;
     align-items: flex-start;
@@ -97,7 +85,6 @@
     width: 100%;
 }
 
-/* Duration presets */
 
 .create-plans-page .bl-presets {
     display: flex;
@@ -130,8 +117,6 @@
     border-color: #064e45;
 }
 
-/* Feature input */
-
 .create-plans-page .bl-inline {
     display: flex;
     align-items: center;
@@ -148,7 +133,6 @@
     min-height: 45px;
 }
 
-/* Feature chips */
 
 .create-plans-page .bl-chips {
     display: flex;
@@ -191,8 +175,6 @@
     color: #ffffff;
     background: #d92d20;
 }
-
-/* Buttons */
 
 .create-plans-page .bl-btn {
     display: inline-flex;
@@ -239,7 +221,6 @@
     border-color: #a8c8bd;
 }
 
-/* Active checkbox */
 
 .create-plans-page .bl-check {
     display: flex;
@@ -257,7 +238,6 @@
     accent-color: #064e45;
 }
 
-/* Error alert */
 
 .create-plans-page .bl-alert {
     padding: 13px 16px;
@@ -271,7 +251,6 @@
     border: 1px solid #fecdca;
 }
 
-/* Form actions */
 
 .create-plans-page .bl-actions {
     display: flex;
@@ -286,8 +265,6 @@
 .create-plans-page .bl-actions .bl-btn {
     min-width: 120px;
 }
-
-/* Responsive */
 
 @media (max-width: 768px) {
     .create-plans-page {

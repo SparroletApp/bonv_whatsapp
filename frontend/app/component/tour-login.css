@@ -15,7 +15,6 @@
 }
 
 
-/* Always display SweetAlert above the TMS login modal */
 .swal2-container {
     z-index: 200000 !important;
 }

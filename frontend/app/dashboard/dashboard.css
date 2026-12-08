@@ -1201,10 +1201,6 @@
     line-height: 1.6 !important;
 }
 
-/* =========================================
-   LOADING SCREEN
-========================================= */
-
 .whatsapp-dashboard-loading {
     min-height: 75vh;
     display: flex;
@@ -1236,10 +1232,6 @@
         transform: rotate(360deg);
     }
 }
-
-/* =========================================
-   RESPONSIVE
-========================================= */
 
 @media (max-width: 650px) {
     .whatsapp-connect-required {
