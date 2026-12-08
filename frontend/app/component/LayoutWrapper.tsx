@@ -14,7 +14,7 @@ import subscriptionService, {
     type SubscriptionResponseDto,
 } from "../apiservice/subscriptionservice";
 
-import "./subscription-lock.css";
+import "./subscription-luck.css";
 
 type CheckStatus = "CHECKING" | "ACTIVE" | "LOCKED" | "ERROR";
 
