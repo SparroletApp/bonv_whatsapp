@@ -3,15 +3,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import "./edit-subscription.css";
-import "@/app/_billing/billing-common.css";
 import subscriptionService, {
     type SubscriptionResponseDto,
 } from "@/app/apiservice/subscriptionservice";
 import { getErrorMessage } from "@/app/component/errorMessage";
 import { formatDate, formatDuration, formatPrice } from "@/app/component/formatters";
 
-// The backend has no "update subscription" endpoint (plans change by buying a new one),
-// so this page shows the subscription's details and lets you cancel it.
 function EditSubscription() {
     const router = useRouter();
     const { id } = useParams<{ id: string }>();

@@ -3,7 +3,6 @@
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import "./create-subscriptions.css";
-import "@/app/_billing/billing-common.css";
 import plansService, { type PlanResponseDto } from "@/app/apiservice/planservice";
 import paymentService, { loadRazorpayScript } from "@/app/apiservice/paymentservice";
 import { getErrorMessage } from "@/app/component/errorMessage";

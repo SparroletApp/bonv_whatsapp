@@ -3,7 +3,6 @@
 import { Suspense, useCallback, useEffect, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import "./subscription.css";
-import "@/app/_billing/billing-common.css";
 import subscriptionService, {
     type SubscriptionResponseDto,
 } from "@/app/apiservice/subscriptionservice";
