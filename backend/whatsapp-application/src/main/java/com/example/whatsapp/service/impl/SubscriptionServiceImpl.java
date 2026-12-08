@@ -1,3 +1,4 @@
+
 package com.example.whatsapp.service.impl;
 
 import com.example.whatsapp.dto.subscriptiondto.SubscriptionResponse;
@@ -5,12 +6,14 @@ import com.example.whatsapp.entity.SubscriptionEntity;
 import com.example.whatsapp.entity.SubscriptionEntity.Status;
 import com.example.whatsapp.repository.SubscriptionRepository;
 import com.example.whatsapp.service.SubscriptionService;
-import org.springframework.security.core.Authentication;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.security.core.context.SecurityContextHolder;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -29,21 +32,46 @@ public class SubscriptionServiceImpl implements SubscriptionService {
     @Override
     @Transactional(readOnly = true)
     public SubscriptionResponse getSubscription(Long id) {
+
         return SubscriptionResponse.from(findSubscription(id));
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<SubscriptionResponse> getCompanySubscriptions(Long companyId) {
-        return subscriptionRepository.findByCompanyIdOrderByIdDesc(companyId)
-                .stream().map(SubscriptionResponse::from).toList();
+
+        validateCompanyId(companyId);
+
+        return subscriptionRepository
+                .findByCompanyIdOrderByIdDesc(companyId)
+                .stream()
+                .map(SubscriptionResponse::from)
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public SubscriptionResponse getActiveSubscription(Long companyId) {
+
+        validateCompanyId(companyId);
+
+        return subscriptionRepository
+                .findFirstByCompanyIdAndStatusAndEndDateAfterOrderByEndDateDesc(
+                        companyId,
+                        Status.ACTIVE,
+                        LocalDateTime.now()
+                )
+                .map(SubscriptionResponse::from)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "No active subscription found for this company"
+                ));
     }
 
     @Override
     @Transactional
     public SubscriptionResponse activateByAdmin(Long subscriptionId) {
 
-        // Check ADMIN role
         Authentication authentication =
                 SecurityContextHolder.getContext().getAuthentication();
 
@@ -67,6 +95,85 @@ public class SubscriptionServiceImpl implements SubscriptionService {
             return SubscriptionResponse.from(subscription);
         }
 
+        validateCanActivate(subscription);
+
+        LocalDateTime start = calculateNextStartDate(
+                subscription.getCompany().getId()
+        );
+
+        subscription.activateByAdmin(start);
+
+        SubscriptionEntity saved = subscriptionRepository.save(subscription);
+
+        log.info(
+                "Subscription {} activated by admin for company {}",
+                saved.getId(),
+                saved.getCompany().getId()
+        );
+
+        return SubscriptionResponse.from(saved);
+    }
+
+    @Override
+    @Transactional
+    public SubscriptionResponse cancelSubscription(Long id) {
+
+        SubscriptionEntity subscription = findSubscription(id);
+
+        if (subscription.getStatus() == Status.CANCELLED) {
+            return SubscriptionResponse.from(subscription);
+        }
+
+        if (subscription.getStatus() != Status.ACTIVE
+                && subscription.getStatus() != Status.PENDING) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Only active or pending subscriptions can be cancelled"
+            );
+        }
+
+        subscription.setStatus(Status.CANCELLED);
+
+        SubscriptionEntity saved = subscriptionRepository.save(subscription);
+
+        log.info("Subscription {} cancelled", id);
+
+        return SubscriptionResponse.from(saved);
+    }
+
+    @Override
+    @Transactional
+    public SubscriptionResponse activate(
+            String razorpayOrderId,
+            String razorpayPaymentId
+    ) {
+
+        if (razorpayOrderId == null || razorpayOrderId.isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Razorpay order ID is required"
+            );
+        }
+
+        if (razorpayPaymentId == null || razorpayPaymentId.isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Razorpay payment ID is required"
+            );
+        }
+
+        SubscriptionEntity subscription = subscriptionRepository
+                .findByRazorpayOrderIdForUpdate(razorpayOrderId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Subscription not found for Razorpay order"
+                ));
+
+        if (subscription.getStatus() == Status.ACTIVE) {
+            return SubscriptionResponse.from(subscription);
+        }
+
         if (subscription.getStatus() == Status.CANCELLED) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
@@ -74,94 +181,136 @@ public class SubscriptionServiceImpl implements SubscriptionService {
             );
         }
 
-        LocalDateTime start = LocalDateTime.now();
-
-        Optional<SubscriptionEntity> current =
-                subscriptionRepository
-                        .findFirstByCompanyIdAndStatusAndEndDateAfterOrderByEndDateDesc(
-                                subscription.getCompany().getId(),
-                                Status.ACTIVE,
-                                start
-                        );
-
-        if (current.isPresent()) {
-            start = current.get().getEndDate();
+        if (subscription.getStatus() != Status.PENDING) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Only pending subscriptions can be activated"
+            );
         }
 
-        subscription.activateByAdmin(start);
-
-        return SubscriptionResponse.from(
-                subscriptionRepository.save(subscription)
+        LocalDateTime start = calculateNextStartDate(
+                subscription.getCompany().getId()
         );
-    }
-    @Override
-    @Transactional(readOnly = true)
-    public SubscriptionResponse getActiveSubscription(Long companyId) {
-        return subscriptionRepository
-                .findFirstByCompanyIdAndStatusAndEndDateAfterOrderByEndDateDesc(
-                        companyId, Status.ACTIVE, LocalDateTime.now())
-                .map(SubscriptionResponse::from)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "No active subscription for this company"));
-    }
-
-    @Override
-    @Transactional
-    public SubscriptionResponse cancelSubscription(Long id) {
-        SubscriptionEntity subscription = findSubscription(id);
-        if (subscription.getStatus() == Status.CANCELLED) {
-            return SubscriptionResponse.from(subscription);
-        }
-        subscription.setStatus(Status.CANCELLED);
-        return SubscriptionResponse.from(subscriptionRepository.save(subscription));
-    }
-
-    @Override
-    @Transactional
-    public SubscriptionResponse activate(String razorpayOrderId, String razorpayPaymentId) {
-        SubscriptionEntity subscription = subscriptionRepository
-                .findByRazorpayOrderIdForUpdate(razorpayOrderId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Subscription not found for order"));
-
-        // Idempotent: verify call and webhook can both arrive
-        if (subscription.getStatus() == Status.ACTIVE) {
-            return SubscriptionResponse.from(subscription);
-        }
-        if (subscription.getStatus() == Status.CANCELLED) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Subscription was cancelled");
-        }
-
-        // If the company already has an active plan, start the new one after it ends
-        LocalDateTime start = LocalDateTime.now();
-        Optional<SubscriptionEntity> current = subscriptionRepository
-                .findFirstByCompanyIdAndStatusAndEndDateAfterOrderByEndDateDesc(
-                        subscription.getCompany().getId(), Status.ACTIVE, start);
-        if (current.isPresent()) {
-            start = current.get().getEndDate();
-        }
 
         subscription.activate(razorpayPaymentId, start);
-        return SubscriptionResponse.from(subscriptionRepository.save(subscription));
+
+        SubscriptionEntity saved = subscriptionRepository.save(subscription);
+
+        log.info(
+                "Subscription {} activated successfully for company {}. Start: {}",
+                saved.getId(),
+                saved.getCompany().getId(),
+                start
+        );
+
+        return SubscriptionResponse.from(saved);
     }
 
-    // Requires @EnableScheduling on your application class
+    private LocalDateTime calculateNextStartDate(Long companyId) {
+
+        LocalDateTime now = LocalDateTime.now();
+
+        Optional<SubscriptionEntity> currentSubscription =
+                subscriptionRepository
+                        .findFirstByCompanyIdAndStatusAndEndDateAfterOrderByEndDateDesc(
+                                companyId,
+                                Status.ACTIVE,
+                                now
+                        );
+
+        if (currentSubscription.isPresent()) {
+
+            LocalDateTime currentEndDate =
+                    currentSubscription.get().getEndDate();
+
+            if (currentEndDate != null && currentEndDate.isAfter(now)) {
+                return currentEndDate;
+            }
+        }
+
+        return now;
+    }
+
+    private void validateCanActivate(SubscriptionEntity subscription) {
+
+        if (subscription.getStatus() == Status.CANCELLED) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Cancelled subscription cannot be activated"
+            );
+        }
+
+        if (subscription.getStatus() == Status.ACTIVE) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Subscription is already active"
+            );
+        }
+
+        if (subscription.getStatus() != Status.PENDING
+                && subscription.getStatus() != Status.EXPIRED) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Subscription cannot be activated in its current status"
+            );
+        }
+    }
+
     @Override
     @Scheduled(cron = "0 0 * * * *")
     @Transactional
     public void expireOverdueSubscriptions() {
-        List<SubscriptionEntity> overdue = subscriptionRepository
-                .findByStatusAndEndDateBefore(Status.ACTIVE, LocalDateTime.now());
-        overdue.forEach(s -> s.setStatus(Status.EXPIRED));
-        subscriptionRepository.saveAll(overdue);
-        if (!overdue.isEmpty()) {
-            log.info("Expired {} subscriptions", overdue.size());
+
+        LocalDateTime now = LocalDateTime.now();
+
+        List<SubscriptionEntity> overdue =
+                subscriptionRepository.findByStatusAndEndDateBefore(
+                        Status.ACTIVE,
+                        now
+                );
+
+        if (overdue.isEmpty()) {
+            return;
         }
+
+        overdue.forEach(subscription ->
+                subscription.setStatus(Status.EXPIRED)
+        );
+
+        subscriptionRepository.saveAll(overdue);
+
+        log.info(
+                "Expired {} overdue subscriptions",
+                overdue.size()
+        );
     }
 
     private SubscriptionEntity findSubscription(Long id) {
+
+        if (id == null || id <= 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid subscription ID"
+            );
+        }
+
         return subscriptionRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Subscription not found"));
+                        HttpStatus.NOT_FOUND,
+                        "Subscription not found"
+                ));
+    }
+
+    private void validateCompanyId(Long companyId) {
+
+        if (companyId == null || companyId <= 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid company ID"
+            );
+        }
     }
 }

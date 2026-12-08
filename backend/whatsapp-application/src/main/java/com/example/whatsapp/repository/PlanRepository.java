@@ -10,6 +10,5 @@ import java.util.List;
 public interface PlanRepository extends JpaRepository<PlanEntity, Long> {
 
     boolean existsByPlanNameIgnoreCase(String planName);
-
     List<PlanEntity> findByActiveTrueOrderByPriceAsc();
 }
