@@ -16,7 +16,7 @@ function CreatePlans() {
             durationInDays: values.durationInDays,
             features: values.features,
         });
-        router.push("/plans");
+        router.push("/super-admin/plans");
     };
 
     return (
