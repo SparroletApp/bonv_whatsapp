@@ -34,7 +34,7 @@ function SubscriptionsContent() {
                 const current = await subscriptionService.getActive(id);
                 setActive(current);
             } catch {
-                setActive(null); // 404 = no active subscription
+                setActive(null); 
             }
         } catch (err) {
             setSubs([]);
@@ -83,7 +83,7 @@ function SubscriptionsContent() {
                 <button
                     className="bl-btn bl-btn-primary"
                     onClick={() =>
-                        router.push(hasCompany ? `/subscriptions/create?companyId=${companyId}` : "/subscriptions/create")
+                        router.push(hasCompany ? `/super-admin/subscriptions/create?companyId=${companyId}` : "/super-admin/subscriptions/create")
                     }
                 >
                     + New subscription
