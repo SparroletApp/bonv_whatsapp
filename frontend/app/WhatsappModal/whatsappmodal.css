@@ -1,0 +1,302 @@
+.whatsapp-modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 99999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(3, 20, 18, 0.72);
+    backdrop-filter: blur(7px);
+    -webkit-backdrop-filter: blur(7px);
+    animation: whatsappOverlayFade 0.25s ease;
+}
+
+.whatsapp-connect-modal {
+    position: relative;
+    width: 100%;
+    max-width: 470px;
+    padding: 38px 36px 30px;
+    background: #ffffff;
+    border: 1px solid rgba(6, 78, 69, 0.08);
+    border-radius: 22px;
+    box-shadow: 0 25px 80px rgba(0, 0, 0, 0.25);
+    text-align: center;
+    animation: whatsappModalSlide 0.35s ease;
+    overflow: hidden;
+}
+
+.whatsapp-connect-modal::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 5px;
+    background: linear-gradient(90deg, #064e45, #16a085, #25d366);
+}
+
+.whatsapp-modal-close {
+    position: absolute;
+    top: 17px;
+    right: 17px;
+    width: 34px;
+    height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    border-radius: 50%;
+    background: #f3f6f5;
+    color: #64716e;
+    font-size: 15px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.whatsapp-modal-close:hover {
+    background: #e5eeeb;
+    color: #064e45;
+    transform: rotate(90deg);
+}
+
+.whatsapp-modal-close:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.whatsapp-modal-logo {
+    width: 76px;
+    height: 76px;
+    margin: 5px auto 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 22px;
+    background: linear-gradient(135deg, #064e45, #087f68);
+    box-shadow: 0 10px 25px rgba(6, 78, 69, 0.22);
+}
+
+.whatsapp-modal-logo i {
+    font-size: 43px;
+    color: #ffffff;
+}
+
+.whatsapp-connect-modal h2 {
+    margin: 0 0 12px;
+    color: #172c28;
+    font-size: 25px;
+    font-weight: 750;
+    letter-spacing: -0.6px;
+    line-height: 1.3;
+}
+
+.whatsapp-modal-description {
+    max-width: 370px;
+    margin: 0 auto 25px;
+    color: #71807c;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.75;
+}
+
+.whatsapp-connect-benefits {
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+    padding: 19px 18px;
+    margin-bottom: 25px;
+    border: 1px solid #e8efed;
+    border-radius: 14px;
+    background: #f8fbfa;
+    text-align: left;
+}
+
+.whatsapp-connect-benefits > div {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    color: #354640;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.5;
+}
+
+.whatsapp-connect-benefits > div i {
+    flex-shrink: 0;
+    color: #07966f;
+    font-size: 16px;
+}
+
+.whatsapp-facebook-login {
+    width: 100%;
+    min-height: 51px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 11px;
+    padding: 13px 20px;
+    border: none;
+    border-radius: 11px;
+    background: linear-gradient(135deg, #064e45, #087b68);
+    color: #ffffff;
+    font-size: 15px;
+    font-weight: 650;
+    cursor: pointer;
+    box-shadow: 0 5px 15px rgba(6, 78, 69, 0.17);
+    transition: all 0.25s ease;
+}
+
+.whatsapp-facebook-login i {
+    font-size: 19px;
+}
+
+.whatsapp-facebook-login:hover:not(:disabled) {
+    background: linear-gradient(135deg, #043c35, #066352);
+    box-shadow: 0 8px 22px rgba(6, 78, 69, 0.25);
+    transform: translateY(-2px);
+}
+
+.whatsapp-facebook-login:active:not(:disabled) {
+    transform: translateY(0);
+}
+
+.whatsapp-facebook-login:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+    box-shadow: none;
+}
+
+.whatsapp-connecting-status {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 18px;
+    padding: 12px;
+    border: 1px solid #dceee8;
+    border-radius: 10px;
+    background: #f0faf6;
+    color: #08745c;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.whatsapp-loading-spinner {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    border: 2px solid #c5e6dc;
+    border-top-color: #08745c;
+    border-radius: 50%;
+    animation: whatsappSpinner 0.75s linear infinite;
+}
+
+.whatsapp-modal-footer {
+    margin: 19px 0 0;
+    color: #98a39f;
+    font-size: 11.5px;
+    line-height: 1.6;
+}
+
+@keyframes whatsappOverlayFade {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes whatsappModalSlide {
+    from {
+        opacity: 0;
+        transform: translateY(20px) scale(0.97);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes whatsappSpinner {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (max-width: 576px) {
+    .whatsapp-modal-overlay {
+        padding: 15px;
+        align-items: center;
+    }
+
+    .whatsapp-connect-modal {
+        max-width: 100%;
+        padding: 32px 22px 25px;
+        border-radius: 18px;
+    }
+
+    .whatsapp-modal-logo {
+        width: 67px;
+        height: 67px;
+        margin-bottom: 17px;
+        border-radius: 19px;
+    }
+
+    .whatsapp-modal-logo i {
+        font-size: 37px;
+    }
+
+    .whatsapp-connect-modal h2 {
+        font-size: 22px;
+    }
+
+    .whatsapp-modal-description {
+        font-size: 13px;
+    }
+
+    .whatsapp-connect-benefits {
+        padding: 16px 13px;
+        gap: 12px;
+    }
+
+    .whatsapp-connect-benefits > div {
+        font-size: 12px;
+    }
+
+    .whatsapp-facebook-login {
+        min-height: 48px;
+        font-size: 14px;
+    }
+}
+
+@media (max-width: 360px) {
+    .whatsapp-connect-modal {
+        padding: 30px 17px 22px;
+    }
+
+    .whatsapp-connect-modal h2 {
+        font-size: 20px;
+    }
+
+    .whatsapp-modal-description {
+        font-size: 12px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .whatsapp-modal-overlay,
+    .whatsapp-connect-modal,
+    .whatsapp-loading-spinner {
+        animation: none;
+    }
+
+    .whatsapp-facebook-login,
+    .whatsapp-modal-close {
+        transition: none;
+    }
+}

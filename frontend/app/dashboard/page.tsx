@@ -32,6 +32,7 @@ import embeddedSignupService from "@/app/apiservice/embeddedsignupservice";
 
 import Swal from "sweetalert2";
 import companyService from "../apiservice/companyservice";
+import WhatsAppModal from "../WhatsappModal/page";
 
 const ROUTES = {
     campaigns: "/campaign",
@@ -98,8 +99,8 @@ function Dashboard() {
     const [error, setError] = useState("");
 
     const [days, setDays] = useState(30);
-
     const [showWhatsAppModal, setShowWhatsAppModal] = useState(false);
+
     const [metaSdkReady, setMetaSdkReady] = useState(false);
     const [connectingWhatsApp, setConnectingWhatsApp] = useState(false);
 
@@ -114,12 +115,16 @@ function Dashboard() {
 
     const [whatsappConnected, setWhatsappConnected] = useState(false);
     const [disconnectingWhatsApp, setDisconnectingWhatsApp] = useState(false);
+    const [userRole, setUserRole] = useState("");
 
+    useEffect(() => {
+        const role = sessionStorage.getItem("role");
+        setUserRole(role?.trim().toUpperCase() || "");
+    }, []);
     useEffect(() => {
         setCurrentTime(Date.now());
     }, []);
 
-    // Load dashboard data without any wallet or credit-line dependency.
     const load = useCallback(async () => {
         setRefreshing(true);
         setError("");
@@ -202,7 +207,6 @@ function Dashboard() {
         }
     }, []);
 
-    // Disconnect WhatsApp.
     const handleDisconnectWhatsApp = async () => {
         const result = await Swal.fire({
             title: "Disconnect WhatsApp?",
@@ -266,7 +270,6 @@ function Dashboard() {
         }
     };
 
-    // Initialize Facebook SDK.
     useEffect(() => {
         const appId = process.env.NEXT_PUBLIC_META_APP_ID;
         const version =
@@ -325,7 +328,6 @@ function Dashboard() {
         }
     }, []);
 
-    // Handle Meta Embedded Signup events.
     useEffect(() => {
         const handleMetaMessage = (event: MessageEvent) => {
             let hostname = "";
@@ -428,7 +430,6 @@ function Dashboard() {
         };
     }, []);
 
-    // Start Meta Embedded Signup.
     const launchWhatsAppSignup = () => {
         const configId = process.env.NEXT_PUBLIC_META_CONFIG_ID;
 
@@ -490,7 +491,6 @@ function Dashboard() {
         );
     };
 
-    // Connect WhatsApp using only the authorization code and WhatsApp IDs.
     useEffect(() => {
         if (
             !signupCode ||
@@ -582,7 +582,6 @@ function Dashboard() {
         connectWhatsApp();
     }, [signupCode, signupInfo, load]);
 
-    // Initial load and automatic refresh.
     useEffect(() => {
         load();
 
@@ -593,7 +592,6 @@ function Dashboard() {
         return () => clearInterval(timer);
     }, [load]);
 
-    // Campaign date range.
     const inRange = useMemo(() => {
         if (!days || currentTime === null) {
             return campaigns;
@@ -607,7 +605,6 @@ function Dashboard() {
         );
     }, [campaigns, days, currentTime]);
 
-    // Campaign totals.
     const totals = useMemo(() => {
         const sum = (field: (campaign: CampaignResponse) => number) =>
             inRange.reduce(
@@ -741,27 +738,29 @@ function Dashboard() {
                     </div>
 
                     <div className="dashboard-header-actions">
-                        {whatsappConnected ? (
-                            <button
-                                type="button"
-                                className="dashboard-connect-whatsapp disconnect-whatsapp-btn"
-                                onClick={handleDisconnectWhatsApp}
-                                disabled={disconnectingWhatsApp}
-                            >
-                                <i className="bi bi-whatsapp"></i>
-                                {disconnectingWhatsApp
-                                    ? "Disconnecting..."
-                                    : "Disconnect WhatsApp"}
-                            </button>
-                        ) : (
-                            <button
-                                type="button"
-                                className="dashboard-connect-whatsapp"
-                                onClick={() => setShowWhatsAppModal(true)}
-                            >
-                                <i className="bi bi-whatsapp"></i>
-                                Connect WhatsApp
-                            </button>
+                        {userRole === "MANAGER" && (
+                            whatsappConnected ? (
+                                <button
+                                    type="button"
+                                    className="dashboard-connect-whatsapp disconnect-whatsapp-btn"
+                                    onClick={handleDisconnectWhatsApp}
+                                    disabled={disconnectingWhatsApp}
+                                >
+                                    <i className="bi bi-whatsapp"></i>
+                                    {disconnectingWhatsApp
+                                        ? "Disconnecting..."
+                                        : "Disconnect WhatsApp"}
+                                </button>
+                            ) : (
+                                <button
+                                    type="button"
+                                    className="dashboard-connect-whatsapp"
+                                    onClick={() => setShowWhatsAppModal(true)}
+                                >
+                                    <i className="bi bi-whatsapp"></i>
+                                    Connect WhatsApp
+                                </button>
+                            )
                         )}
 
                         <select
@@ -1041,12 +1040,12 @@ function Dashboard() {
                                             <td>
                                                 <span
                                                     className={`activity-status ${item.status ===
-                                                            "COMPLETED"
-                                                            ? "completed"
-                                                            : item.status ===
-                                                                "FAILED"
-                                                                ? "failed"
-                                                                : "progress"
+                                                        "COMPLETED"
+                                                        ? "completed"
+                                                        : item.status ===
+                                                            "FAILED"
+                                                            ? "failed"
+                                                            : "progress"
                                                         }`}
                                                 >
                                                     {item.status ===
@@ -1110,95 +1109,14 @@ function Dashboard() {
                     </div>
                 </div>
             </section>
-
-            {showWhatsAppModal && (
-                <div
-                    className="whatsapp-modal-overlay"
-                    onClick={() => {
-                        if (!connectingWhatsApp) {
-                            setShowWhatsAppModal(false);
-                        }
+            {userRole === "MANAGER" && showWhatsAppModal && (
+                <WhatsAppModal
+                    onClose={() => setShowWhatsAppModal(false)}
+                    onConnected={async () => {
+                        setShowWhatsAppModal(false);
+                        await load();
                     }}
-                >
-                    <div
-                        className="whatsapp-connect-modal"
-                        onClick={(event) => event.stopPropagation()}
-                        role="dialog"
-                        aria-modal="true"
-                        aria-labelledby="whatsapp-modal-title"
-                    >
-                        <button
-                            type="button"
-                            className="whatsapp-modal-close"
-                            onClick={() => setShowWhatsAppModal(false)}
-                            disabled={connectingWhatsApp}
-                            aria-label="Close"
-                        >
-                            <i className="bi bi-x-lg"></i>
-                        </button>
-
-                        <div className="whatsapp-modal-logo">
-                            <i className="bi bi-whatsapp"></i>
-                        </div>
-
-                        <h2 id="whatsapp-modal-title">
-                            Connect your WhatsApp
-                        </h2>
-
-                        <p className="whatsapp-modal-description">
-                            Connect your WhatsApp Business Account to send
-                            campaigns, manage conversations and communicate
-                            with your customers directly from WhatsAppPro.
-                        </p>
-
-                        <div className="whatsapp-connect-benefits">
-                            <div>
-                                <i className="bi bi-check-circle-fill"></i>
-                                Connect your WhatsApp Business Account
-                            </div>
-
-                            <div>
-                                <i className="bi bi-check-circle-fill"></i>
-                                Send and manage WhatsApp campaigns
-                            </div>
-
-                            <div>
-                                <i className="bi bi-check-circle-fill"></i>
-                                Manage customer conversations
-                            </div>
-
-                            <div>
-                                <i className="bi bi-check-circle-fill"></i>
-                                Manage your WhatsApp Business Account directly
-                            </div>
-                        </div>
-
-                        <button
-                            type="button"
-                            className="whatsapp-facebook-login"
-                            onClick={launchWhatsAppSignup}
-                            disabled={!metaSdkReady || connectingWhatsApp}
-                        >
-                            <i className="bi bi-facebook"></i>
-
-                            {!metaSdkReady
-                                ? "Loading Facebook..."
-                                : "Continue with Facebook"}
-                        </button>
-
-                        {connectingWhatsApp && (
-                            <div className="whatsapp-connecting-status">
-                                <span className="whatsapp-loading-spinner"></span>
-                                Connecting your WhatsApp account...
-                            </div>
-                        )}
-
-                        <p className="whatsapp-modal-footer">
-                            You will be redirected to Meta to authorize your
-                            WhatsApp Business Account.
-                        </p>
-                    </div>
-                </div>
+                />
             )}
         </>
     );
