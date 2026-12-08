@@ -1082,6 +1082,12 @@
     }
 }
 
+.manage-organize{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
 
 @media (max-width: 768px) {
     .contact-header-buttons {
