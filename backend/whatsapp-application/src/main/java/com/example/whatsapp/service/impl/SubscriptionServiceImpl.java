@@ -5,8 +5,10 @@ import com.example.whatsapp.entity.SubscriptionEntity;
 import com.example.whatsapp.entity.SubscriptionEntity.Status;
 import com.example.whatsapp.repository.SubscriptionRepository;
 import com.example.whatsapp.service.SubscriptionService;
+import org.springframework.security.core.Authentication;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -37,6 +39,61 @@ public class SubscriptionServiceImpl implements SubscriptionService {
                 .stream().map(SubscriptionResponse::from).toList();
     }
 
+    @Override
+    @Transactional
+    public SubscriptionResponse activateByAdmin(Long subscriptionId) {
+
+        // Check ADMIN role
+        Authentication authentication =
+                SecurityContextHolder.getContext().getAuthentication();
+
+        boolean isAdmin = authentication != null
+                && authentication.getAuthorities().stream()
+                .anyMatch(authority ->
+                        authority.getAuthority().equals("ROLE_ADMIN")
+                                || authority.getAuthority().equals("ADMIN")
+                );
+
+        if (!isAdmin) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Only ADMIN can activate subscriptions without payment"
+            );
+        }
+
+        SubscriptionEntity subscription = findSubscription(subscriptionId);
+
+        if (subscription.getStatus() == Status.ACTIVE) {
+            return SubscriptionResponse.from(subscription);
+        }
+
+        if (subscription.getStatus() == Status.CANCELLED) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Cancelled subscription cannot be activated"
+            );
+        }
+
+        LocalDateTime start = LocalDateTime.now();
+
+        Optional<SubscriptionEntity> current =
+                subscriptionRepository
+                        .findFirstByCompanyIdAndStatusAndEndDateAfterOrderByEndDateDesc(
+                                subscription.getCompany().getId(),
+                                Status.ACTIVE,
+                                start
+                        );
+
+        if (current.isPresent()) {
+            start = current.get().getEndDate();
+        }
+
+        subscription.activateByAdmin(start);
+
+        return SubscriptionResponse.from(
+                subscriptionRepository.save(subscription)
+        );
+    }
     @Override
     @Transactional(readOnly = true)
     public SubscriptionResponse getActiveSubscription(Long companyId) {

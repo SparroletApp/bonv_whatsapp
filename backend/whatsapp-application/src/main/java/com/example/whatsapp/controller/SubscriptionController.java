@@ -4,6 +4,7 @@ import com.example.whatsapp.dto.subscriptiondto.SubscriptionResponse;
 import com.example.whatsapp.service.SubscriptionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -37,5 +38,15 @@ public class SubscriptionController {
     @PostMapping("/{id}/cancel")
     public ResponseEntity<SubscriptionResponse> cancelSubscription(@PathVariable Long id) {
         return ResponseEntity.ok(subscriptionService.cancelSubscription(id));
+    }
+
+    @PostMapping("/{id}/admin-activate")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<SubscriptionResponse> activateByAdmin(
+            @PathVariable Long id) {
+
+        return ResponseEntity.ok(
+                subscriptionService.activateByAdmin(id)
+        );
     }
 }
