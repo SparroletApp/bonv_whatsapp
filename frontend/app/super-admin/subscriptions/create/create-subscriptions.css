@@ -1,0 +1,390 @@
+
+/* =====================================
+   CREATE SUBSCRIPTION PAGE
+===================================== */
+
+.create-subscription-page {
+    width: 100%;
+    min-height: 100vh;
+    padding-bottom: 45px;
+}
+
+/* Header */
+
+.create-subscription-page .bl-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 25px;
+}
+
+.create-subscription-page .bl-title {
+    margin: 0 0 7px;
+    color: #153c35;
+    font-size: 27px;
+    font-weight: 750;
+    letter-spacing: -0.7px;
+}
+
+.create-subscription-page .bl-subtitle {
+    margin: 0;
+    color: #71817d;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+/* Company Form Card */
+
+.create-subscription-page .bl-form {
+    display: flex;
+    align-items: flex-end;
+    padding: 22px 24px;
+    margin-bottom: 27px;
+    background: #ffffff;
+    border: 1px solid #e5ece9;
+    border-radius: 12px;
+    box-shadow: 0 3px 12px rgba(20, 55, 45, 0.035);
+}
+
+.create-subscription-page .bl-field {
+    width: 100%;
+    max-width: 420px;
+}
+
+.create-subscription-page .bl-label {
+    display: block;
+    margin-bottom: 9px;
+    color: #31534b;
+    font-size: 13px;
+    font-weight: 650;
+}
+
+.create-subscription-page .bl-input {
+    width: 100%;
+    height: 43px;
+    padding: 0 13px;
+    color: #253e38;
+    background: #fbfdfc;
+    border: 1px solid #dce6e2;
+    border-radius: 8px;
+    outline: none;
+    font-size: 14px;
+    transition: all 0.2s ease;
+}
+
+.create-subscription-page .bl-input:focus {
+    border-color: #287b6c;
+    box-shadow: 0 0 0 3px rgba(6, 78, 69, 0.09);
+}
+
+.create-subscription-page .bl-input::placeholder {
+    color: #a2b0ab;
+}
+
+/* =====================================
+   PLAN GRID
+===================================== */
+
+.create-subscription-page .plan-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 21px;
+    margin-bottom: 28px;
+}
+
+/* Plan Card */
+
+.create-subscription-page .plan-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-height: 270px;
+    padding: 25px 23px;
+    overflow: hidden;
+    text-align: left;
+    background: #ffffff;
+    border: 1.5px solid #e3ebe7;
+    border-radius: 13px;
+    cursor: pointer;
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease,
+        transform 0.2s ease,
+        background 0.2s ease;
+}
+
+.create-subscription-page .plan-card:hover {
+    border-color: #8db8a9;
+    box-shadow: 0 8px 24px rgba(6, 78, 69, 0.08);
+    transform: translateY(-3px);
+}
+
+.create-subscription-page .plan-card-selected {
+    background: linear-gradient(145deg, #f2faf6 0%, #ffffff 100%);
+    border: 2px solid #064e45;
+    box-shadow: 0 7px 23px rgba(6, 78, 69, 0.10);
+}
+
+/* Selected indicator */
+
+.create-subscription-page .plan-card-selected::after {
+    content: "✓";
+    position: absolute;
+    top: 15px;
+    right: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 25px;
+    height: 25px;
+    color: #ffffff;
+    background: #064e45;
+    border-radius: 50%;
+    font-size: 13px;
+    font-weight: 800;
+}
+
+/* Plan Name */
+
+.create-subscription-page .plan-card-name {
+    margin-bottom: 17px;
+    padding-right: 25px;
+    color: #244b40;
+    font-size: 18px;
+    font-weight: 750;
+    letter-spacing: -0.3px;
+    line-height: 1.4;
+}
+
+/* Price */
+
+.create-subscription-page .plan-card-price {
+    margin-bottom: 5px;
+    color: #064e45;
+    font-size: 30px;
+    font-weight: 800;
+    letter-spacing: -1px;
+    line-height: 1.3;
+}
+
+.create-subscription-page .plan-card-duration {
+    margin-bottom: 20px;
+    color: #87958f;
+    font-size: 13px;
+    font-weight: 550;
+}
+
+/* Features */
+
+.create-subscription-page .plan-card-features {
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    margin: 0;
+    padding: 18px 0 0;
+    list-style: none;
+    border-top: 1px solid #e9efec;
+}
+
+.create-subscription-page .plan-card-features li {
+    position: relative;
+    padding-left: 23px;
+    color: #62756d;
+    font-size: 13px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.create-subscription-page .plan-card-features li::before {
+    content: "✓";
+    position: absolute;
+    top: 0;
+    left: 0;
+    color: #16805c;
+    font-size: 14px;
+    font-weight: 800;
+}
+
+.create-subscription-page .plan-card-selected .plan-card-features li::before {
+    color: #064e45;
+}
+
+/* =====================================
+   ACTION BUTTONS
+===================================== */
+
+.create-subscription-page .bl-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    padding: 20px 0;
+    border-top: 1px solid #e8eeeb;
+}
+
+.create-subscription-page .bl-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 135px;
+    min-height: 42px;
+    padding: 10px 20px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.create-subscription-page .bl-btn-primary {
+    color: #ffffff;
+    background: #064e45;
+    border-color: #064e45;
+}
+
+.create-subscription-page .bl-btn-primary:hover:not(:disabled) {
+    background: #043c35;
+    border-color: #043c35;
+    box-shadow: 0 4px 13px rgba(6, 78, 69, 0.18);
+    transform: translateY(-1px);
+}
+
+.create-subscription-page .bl-btn-secondary {
+    color: #315a52;
+    background: #ffffff;
+    border-color: #dce7e3;
+}
+
+.create-subscription-page .bl-btn-secondary:hover:not(:disabled) {
+    background: #eff6f3;
+    border-color: #b9d0c8;
+}
+
+.create-subscription-page .bl-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+/* =====================================
+   ALERTS
+===================================== */
+
+.create-subscription-page .bl-alert {
+    padding: 13px 17px;
+    margin-bottom: 20px;
+    border-radius: 8px;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.create-subscription-page .bl-alert-error {
+    color: #b42318;
+    background: #fff1f0;
+    border: 1px solid #f5d0cc;
+}
+
+.create-subscription-page .bl-alert-info {
+    color: #245d8b;
+    background: #eff7ff;
+    border: 1px solid #cfe4f8;
+}
+
+/* =====================================
+   EMPTY / LOADING
+===================================== */
+
+.create-subscription-page .bl-empty {
+    padding: 35px 20px;
+    color: #87958f;
+    text-align: center;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.create-subscription-page > .bl-card.bl-empty {
+    background: #ffffff;
+    border: 1px dashed #dce7e2;
+    border-radius: 12px;
+}
+
+/* =====================================
+   RESPONSIVE DESIGN
+===================================== */
+
+@media (max-width: 1100px) {
+    .create-subscription-page .plan-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 17px;
+    }
+}
+
+@media (max-width: 768px) {
+    .create-subscription-page .bl-title {
+        font-size: 23px;
+    }
+
+    .create-subscription-page .bl-subtitle {
+        font-size: 13px;
+    }
+
+    .create-subscription-page .bl-form {
+        padding: 19px;
+    }
+
+    .create-subscription-page .plan-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 13px;
+    }
+
+    .create-subscription-page .plan-card {
+        min-height: 250px;
+        padding: 20px 17px;
+    }
+
+    .create-subscription-page .plan-card-name {
+        font-size: 16px;
+    }
+
+    .create-subscription-page .plan-card-price {
+        font-size: 25px;
+    }
+
+    .create-subscription-page .bl-actions {
+        gap: 10px;
+    }
+}
+
+@media (max-width: 520px) {
+    .create-subscription-page .plan-grid {
+        grid-template-columns: 1fr;
+        gap: 14px;
+    }
+
+    .create-subscription-page .plan-card {
+        min-height: auto;
+        padding: 22px;
+    }
+
+    .create-subscription-page .plan-card-name {
+        font-size: 18px;
+    }
+
+    .create-subscription-page .plan-card-price {
+        font-size: 29px;
+    }
+
+    .create-subscription-page .bl-actions {
+        flex-direction: column-reverse;
+        align-items: stretch;
+    }
+
+    .create-subscription-page .bl-btn {
+        width: 100%;
+    }
+
+    .create-subscription-page .bl-form {
+        padding: 17px;
+    }
+}

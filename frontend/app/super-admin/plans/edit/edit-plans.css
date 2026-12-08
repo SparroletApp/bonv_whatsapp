@@ -1,0 +1,383 @@
+
+/* =========================================
+   EDIT PLANS PAGE
+========================================= */
+
+.edit-plans-page {
+    width: 100%;
+    min-height: 100vh;
+    padding: 28px;
+    background: #f6f8f9;
+    color: #1e293b;
+}
+
+/* Header */
+
+.edit-plans-page .bl-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 25px;
+}
+
+.edit-plans-page .bl-title {
+    margin: 0;
+    color: #123b35;
+    font-size: 28px;
+    font-weight: 750;
+    letter-spacing: -0.7px;
+}
+
+.edit-plans-page .bl-subtitle {
+    max-width: 700px;
+    margin: 7px 0 0;
+    color: #718096;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+/* Form container */
+
+.edit-plans-page .bl-form {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    width: 100%;
+    max-width: 850px;
+    padding: 30px;
+    background: #ffffff;
+    border: 1px solid #e5ece9;
+    border-radius: 14px;
+    box-shadow: 0 3px 14px rgba(16, 42, 36, 0.045);
+}
+
+/* Fields */
+
+.edit-plans-page .bl-field {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    gap: 9px;
+}
+
+.edit-plans-page .bl-label {
+    color: #263f38;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.edit-plans-page .bl-input {
+    width: 100%;
+    min-height: 45px;
+    padding: 11px 13px;
+    color: #243a34;
+    background: #ffffff;
+    border: 1px solid #dce5e1;
+    border-radius: 8px;
+    outline: none;
+    font-family: inherit;
+    font-size: 13px;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.edit-plans-page .bl-input::placeholder {
+    color: #a0aaa6;
+}
+
+.edit-plans-page .bl-input:hover {
+    border-color: #a9c2b9;
+}
+
+.edit-plans-page .bl-input:focus {
+    border-color: #087565;
+    box-shadow: 0 0 0 3px rgba(8, 117, 101, 0.10);
+}
+
+/* Two-column fields */
+
+.edit-plans-page .bl-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 22px;
+    width: 100%;
+}
+
+/* Duration presets */
+
+.edit-plans-page .bl-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 3px;
+}
+
+.edit-plans-page .bl-preset {
+    padding: 7px 13px;
+    color: #52645e;
+    background: #f5f8f7;
+    border: 1px solid #dfe8e4;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 650;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.edit-plans-page .bl-preset:hover {
+    color: #064e45;
+    background: #eaf4f1;
+    border-color: #a9ccc2;
+}
+
+.edit-plans-page .bl-preset-on {
+    color: #ffffff;
+    background: #064e45;
+    border-color: #064e45;
+}
+
+.edit-plans-page .bl-preset-on:hover {
+    color: #ffffff;
+    background: #043c35;
+}
+
+/* Feature input */
+
+.edit-plans-page .bl-inline {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+}
+
+.edit-plans-page .bl-inline .bl-input {
+    flex: 1;
+    min-width: 0;
+}
+
+.edit-plans-page .bl-inline .bl-btn {
+    min-width: 75px;
+    min-height: 45px;
+}
+
+/* Feature chips */
+
+.edit-plans-page .bl-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 9px;
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.edit-plans-page .bl-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    padding: 7px 10px 7px 13px;
+    color: #176456;
+    background: #edf7f3;
+    border: 1px solid #d6eae2;
+    border-radius: 25px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.edit-plans-page .bl-chip-x {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 19px;
+    height: 19px;
+    padding: 0;
+    color: #718b82;
+    background: transparent;
+    border: none;
+    border-radius: 50%;
+    font-size: 17px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.edit-plans-page .bl-chip-x:hover {
+    color: #ffffff;
+    background: #d92d20;
+}
+
+/* Active checkbox */
+
+.edit-plans-page .bl-check {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: fit-content;
+    color: #344b43;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.edit-plans-page .bl-check input[type="checkbox"] {
+    width: 17px;
+    height: 17px;
+    margin: 0;
+    accent-color: #064e45;
+    cursor: pointer;
+}
+
+/* Buttons */
+
+.edit-plans-page .bl-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 40px;
+    padding: 10px 18px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 650;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.2s ease;
+}
+
+.edit-plans-page .bl-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.edit-plans-page .bl-btn-primary {
+    color: #ffffff;
+    background: #064e45;
+    border-color: #064e45;
+}
+
+.edit-plans-page .bl-btn-primary:hover:not(:disabled) {
+    background: #043c35;
+    border-color: #043c35;
+    box-shadow: 0 4px 12px rgba(6, 78, 69, 0.16);
+    transform: translateY(-1px);
+}
+
+.edit-plans-page .bl-btn-secondary {
+    color: #344b43;
+    background: #ffffff;
+    border-color: #dce5e1;
+}
+
+.edit-plans-page .bl-btn-secondary:hover:not(:disabled) {
+    color: #064e45;
+    background: #eff7f4;
+    border-color: #a8c8bd;
+}
+
+/* Error alert */
+
+.edit-plans-page .bl-alert {
+    width: 100%;
+    padding: 13px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.edit-plans-page .bl-alert-error {
+    color: #b42318;
+    background: #fef3f2;
+    border: 1px solid #fecdca;
+}
+
+/* Loading state */
+
+.edit-plans-page .bl-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 130px;
+    padding: 30px;
+    color: #718096;
+    background: #ffffff;
+    border: 1px solid #e5ece9;
+    border-radius: 12px;
+    font-size: 14px;
+}
+
+/* Form actions */
+
+.edit-plans-page .bl-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    padding-top: 20px;
+    margin-top: 5px;
+    border-top: 1px solid #edf1ef;
+}
+
+.edit-plans-page .bl-actions .bl-btn {
+    min-width: 120px;
+}
+
+/* Responsive */
+
+@media (max-width: 768px) {
+    .edit-plans-page {
+        padding: 20px 14px;
+    }
+
+    .edit-plans-page .bl-title {
+        font-size: 24px;
+    }
+
+    .edit-plans-page .bl-form {
+        padding: 22px 18px;
+    }
+
+    .edit-plans-page .bl-row {
+        flex-direction: column;
+        gap: 19px;
+    }
+
+    .edit-plans-page .bl-row .bl-field {
+        width: 100%;
+    }
+}
+
+@media (max-width: 480px) {
+    .edit-plans-page {
+        padding: 16px 10px;
+    }
+
+    .edit-plans-page .bl-title {
+        font-size: 22px;
+    }
+
+    .edit-plans-page .bl-subtitle {
+        font-size: 13px;
+    }
+
+    .edit-plans-page .bl-form {
+        padding: 18px 14px;
+    }
+
+    .edit-plans-page .bl-inline {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .edit-plans-page .bl-inline .bl-btn {
+        width: 100%;
+    }
+
+    .edit-plans-page .bl-actions {
+        flex-direction: column-reverse;
+    }
+
+    .edit-plans-page .bl-actions .bl-btn {
+        width: 100%;
+    }
+}

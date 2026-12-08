@@ -41,6 +41,16 @@ function Sidebar() {
             icon: "bi-buildings",
             path: "/super-admin/companies"
         },
+        {
+            name: "Plans",
+            icon: "bi-file-earmark-binary",
+            path: "/super-admin/plans"
+        },
+        {
+            name: "Subscriptions",
+            icon: "bi-star-fill",
+            path: "/super-admin/subscriptions"
+        },
        
     ];
 
