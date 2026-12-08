@@ -439,7 +439,6 @@ function Dashboard() {
         };
     }, []);
 
-    // LAUNCH META WHATSAPP SIGNUP
     const launchWhatsAppSignup = () => {
         const configId = process.env.NEXT_PUBLIC_META_CONFIG_ID;
 
@@ -501,7 +500,6 @@ function Dashboard() {
         );
     };
 
-    // CONNECT WHATSAPP AFTER META RETURNS CODE AND ACCOUNT DETAILS
     useEffect(() => {
         if (
             !signupCode ||
@@ -593,7 +591,6 @@ function Dashboard() {
         connectWhatsApp();
     }, [signupCode, signupInfo, load]);
 
-    // INITIAL LOAD AND AUTOMATIC REFRESH
     useEffect(() => {
         load();
 
@@ -604,7 +601,6 @@ function Dashboard() {
         return () => clearInterval(timer);
     }, [load]);
 
-    // CAMPAIGN DATE FILTER
     const inRange = useMemo(() => {
         if (!days || currentTime === null) {
             return campaigns;
@@ -618,7 +614,6 @@ function Dashboard() {
         );
     }, [campaigns, days, currentTime]);
 
-    // CAMPAIGN TOTALS
     const totals = useMemo(() => {
         const sum = (field: (campaign: CampaignResponse) => number) =>
             inRange.reduce(
@@ -642,7 +637,6 @@ function Dashboard() {
         };
     }, [inRange]);
 
-    // CONTACT TOTAL
     const contacts = useMemo(
         () =>
             categories.reduce(
@@ -653,7 +647,6 @@ function Dashboard() {
         [categories]
     );
 
-    // UNREAD MESSAGES
     const unread = useMemo(
         () =>
             conversations.reduce(
@@ -668,7 +661,6 @@ function Dashboard() {
         (conversation) => conversation.unreadCount > 0
     ).length;
 
-    // TEMPLATE COUNTS
     const approved = templates.filter(
         (template) => template.status === "APPROVED"
     ).length;
@@ -677,7 +669,6 @@ function Dashboard() {
         (template) => template.status === "PENDING"
     ).length;
 
-    // RECENT CAMPAIGNS
     const recent = useMemo(
         () =>
             [...campaigns]
@@ -686,17 +677,8 @@ function Dashboard() {
         [campaigns]
     );
 
-    // DASHBOARD STATISTICS
     const stats = [
-        {
-            title: "Total Contacts",
-            value: num(contacts),
-            icon: "bi-people",
-            type: "green",
-            description: `Across ${categories.length} categor${categories.length === 1 ? "y" : "ies"
-                }`,
-            badge: `${categories.length} categories`,
-        },
+        
         {
             title: "Messages Sent",
             value: num(totals.sent),
