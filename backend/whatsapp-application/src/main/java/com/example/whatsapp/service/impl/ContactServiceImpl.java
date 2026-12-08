@@ -41,20 +41,23 @@ public class ContactServiceImpl implements ContactService {
 
         String phone = dto.getPhone().trim();
 
-        if (contactRepository.existsByPhone(phone)) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "This phone number is already registered"
-            );
-        }
-
-        Long[] categoryIds = validateCategoryIds(dto.getCategoryIds());
-
         Company company = companyRepository.findById(dto.getCompanyId())
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "Company not found"
                 ));
+
+        // Check duplicate phone only within the same company
+        if (contactRepository.existsByPhoneAndCompany_Id(
+                phone, company.getId())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "This phone number is already registered in your company"
+            );
+        }
+
+        Long[] categoryIds = validateCategoryIds(dto.getCategoryIds());
 
         ContactEntity contact = new ContactEntity();
 
@@ -73,7 +76,6 @@ public class ContactServiceImpl implements ContactService {
         );
 
         contact.setCategoryIds(categoryIds);
-
         contact.setCompany(company);
 
         ContactEntity savedContact = contactRepository.save(contact);
@@ -115,20 +117,26 @@ public class ContactServiceImpl implements ContactService {
 
         String phone = dto.getPhone().trim();
 
-        if (contactRepository.existsByPhoneAndIdNot(phone, dto.getId())) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "This phone number is already used by another contact"
-            );
-        }
-
-        Long[] categoryIds = validateCategoryIds(dto.getCategoryIds());
-
         Company company = companyRepository.findById(dto.getCompanyId())
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "Company not found"
                 ));
+
+        // Check duplicate phone within the target company,
+        // excluding the current contact
+        if (contactRepository.existsByPhoneAndCompany_IdAndIdNot(
+                phone,
+                company.getId(),
+                contact.getId())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "This phone number is already used by another contact in your company"
+            );
+        }
+
+        Long[] categoryIds = validateCategoryIds(dto.getCategoryIds());
 
         contact.setName(
                 dto.getName() == null || dto.getName().isBlank()
@@ -145,7 +153,6 @@ public class ContactServiceImpl implements ContactService {
         );
 
         contact.setCategoryIds(categoryIds);
-
         contact.setCompany(company);
 
         ContactEntity updatedContact = contactRepository.save(contact);

@@ -18,7 +18,7 @@ public class ContactEntity extends BaseEntity {
     @Column(length = 150)
     private String name;
 
-    @Column(nullable = false, length = 20, unique = true)
+    @Column(nullable = false, length = 20)
     private String phone;
 
     @Column(length = 150)
