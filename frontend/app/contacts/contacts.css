@@ -1025,7 +1025,6 @@
 }
 
 
-/* TMS buttons in main header */
 .contact-tms-actions {
     display: flex;
     align-items: center;
@@ -1034,7 +1033,6 @@
     margin-top: 14px;
 }
 
-/* Contact list action buttons */
 .contact-header-buttons {
     display: flex;
     align-items: center;
@@ -1049,7 +1047,6 @@
     flex-shrink: 0;
 }
 
-/* Add contact button */
 .contact-header-buttons .category-add-btn {
     display: inline-flex;
     align-items: center;
@@ -1058,7 +1055,6 @@
     white-space: nowrap;
 }
 
-/* Responsive */
 @media (max-width: 992px) {
     .contact-header-buttons {
         justify-content: flex-start;

@@ -1,8 +1,3 @@
-
-/* ================================
-   PLANS PAGE
-================================ */
-
 .plans-page {
     width: 100%;
     min-height: 100vh;
@@ -10,8 +5,6 @@
     background: #f6f8f9;
     color: #1e293b;
 }
-
-/* Header */
 
 .plans-page .bl-header {
     display: flex;
@@ -35,8 +28,6 @@
     font-size: 14px;
     line-height: 1.5;
 }
-
-/* Buttons */
 
 .plans-page .bl-btn {
     display: inline-flex;
@@ -100,8 +91,6 @@
     border-radius: 6px;
 }
 
-/* Alerts */
-
 .plans-page .bl-alert {
     padding: 13px 16px;
     margin-bottom: 20px;
@@ -116,8 +105,6 @@
     border: 1px solid #fecdca;
 }
 
-/* Card */
-
 .plans-page .bl-card {
     background: #ffffff;
     border: 1px solid #e8edef;
@@ -129,8 +116,6 @@
     width: 100%;
     overflow-x: auto;
 }
-
-/* Table */
 
 .plans-page .bl-table {
     width: 100%;
@@ -180,8 +165,6 @@
     font-weight: 700;
 }
 
-/* Features */
-
 .plans-page .bl-chips {
     display: flex;
     flex-wrap: wrap;
@@ -210,8 +193,6 @@
     white-space: nowrap;
 }
 
-/* Status badges */
-
 .plans-page .bl-badge {
     display: inline-flex;
     align-items: center;
@@ -235,8 +216,6 @@
     border: 1px solid #e4e7ec;
 }
 
-/* Actions */
-
 .plans-page .bl-right {
     text-align: right;
 }
@@ -248,8 +227,6 @@
     gap: 8px;
     white-space: nowrap;
 }
-
-/* Empty and Loading */
 
 .plans-page .bl-empty {
     padding: 55px 20px;
@@ -263,8 +240,6 @@
     background: #ffffff;
     border-radius: 12px;
 }
-
-/* Responsive */
 
 @media (max-width: 768px) {
     .plans-page {
