@@ -49,10 +49,10 @@ export function loadRazorpayScript(): Promise<boolean> {
 
 const paymentService = {
     createOrder: (data: SubscriptionOrderRequestDto) =>
-        api.post<PaymentOrderDto>("/api/payments/subscriptions/order", data),
+        api.post<PaymentOrderDto>("/payments/subscriptions/order", data),
 
     verify: (data: PaymentVerifyRequestDto) =>
-        api.post<SubscriptionResponseDto>("/api/payments/subscriptions/verify", data),
+        api.post<SubscriptionResponseDto>("/payments/subscriptions/verify", data),
 
     openCheckout: (order: PaymentOrderDto, handlers: CheckoutHandlers) => {
         const rzp = new window.Razorpay({
