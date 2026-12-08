@@ -2,7 +2,6 @@
 
 import { useRouter } from "next/navigation";
 import "./create-plans.css";
-import "@/app/_billing/billing-common.css";
 import plansService from "@/app/apiservice/planservice";
 import PlanForm, { PlanFormValues } from "../planform/page";
 

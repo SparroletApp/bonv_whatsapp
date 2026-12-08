@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import "./plans.css";
-import "@/app/_billing/billing-common.css";
 import plansService, { type PlanResponseDto } from "@/app/apiservice/planservice";
 import { getErrorMessage } from "@/app/component/errorMessage";
 import { formatDuration, formatPrice } from "@/app/component/formatters";
