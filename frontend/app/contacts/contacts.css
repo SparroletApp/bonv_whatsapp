@@ -418,7 +418,7 @@
     background: #e8efec;
 }
 
-.cmp-mini > div {
+.cmp-mini>div {
     height: 100%;
     border-radius: 20px;
     background: var(--cmp-primary);
@@ -448,8 +448,13 @@
 }
 
 @keyframes cmpFade {
-    from { opacity: 0; }
-    to { opacity: 1; }
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
 }
 
 .cmp-drawer {
@@ -470,6 +475,7 @@
     from {
         transform: translateX(100%);
     }
+
     to {
         transform: translateX(0);
     }
@@ -550,7 +556,7 @@
     border-radius: 20px;
 }
 
-.cmp-progress > div {
+.cmp-progress>div {
     height: 100%;
     background: linear-gradient(90deg, #064e45, #168b76);
     border-radius: 20px;
@@ -588,7 +594,7 @@
     margin: 25px 0 30px;
 }
 
-.cmp-mini-cards > div {
+.cmp-mini-cards>div {
     display: flex;
     flex-direction: column;
     gap: 7px;
@@ -599,7 +605,7 @@
     transition: all 0.2s ease;
 }
 
-.cmp-mini-cards > div:hover {
+.cmp-mini-cards>div:hover {
     background: var(--cmp-primary-soft);
     border-color: #c4dcd5;
 }
@@ -758,7 +764,7 @@
     font-weight: 750;
 }
 
-.cmp-whatsapp-connect > p {
+.cmp-whatsapp-connect>p {
     margin: 0 auto 25px;
     max-width: 450px;
     color: #74827e;
@@ -961,7 +967,7 @@
         gap: 9px;
     }
 
-    .cmp-mini-cards > div {
+    .cmp-mini-cards>div {
         padding: 13px;
     }
 
@@ -970,11 +976,77 @@
     }
 }
 
+.contact-header-buttons {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.add-contact-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 9px 18px;
+    border: none;
+    border-radius: 8px;
+    background: #064e45;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.add-contact-btn:hover {
+    background: #043c35;
+}
+
+.add-contact-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.contact-header-buttons {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.contact-header-buttons button {
+    min-height: 40px;
+    white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+    .contact-header-buttons {
+        justify-content: flex-start;
+        width: 100%;
+    }
+}
+@media (max-width: 576px) {
+    .contact-header-buttons {
+        width: 100%;
+        justify-content: flex-start;
+    }
+
+    .add-contact-btn {
+        flex: 1;
+    }
+}
+
 @media (max-width: 360px) {
     .cmp-cards {
         grid-template-columns: 1fr;
     }
 }
+
 .contact-category-filter-section {
     background: #ffffff;
     border: 1px solid #e5ece9;

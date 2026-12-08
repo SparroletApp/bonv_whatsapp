@@ -31,19 +31,27 @@ type ExcelContact = {
 
 function Contact() {
     const router = useRouter();
+
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const initialCheckRef = useRef(false);
+
     const [checkingTms, setCheckingTms] = useState(true);
     const [disconnectingTms, setDisconnectingTms] = useState(false);
+
     const [contacts, setContacts] = useState<ContactResponseDto[]>([]);
     const [categories, setCategories] = useState<CategoryResponseDto[]>([]);
+
     const [tmsConnected, setTmsConnected] = useState(false);
+    const [tmsError, setTmsError] = useState("");
+
     const [categoryNameMap, setCategoryNameMap] = useState<
         Record<number, string>
     >({});
 
-        const [showTourList, setShowTourList] = useState(false);
+    const [showTourList, setShowTourList] = useState(false);
     const [selectedTour, setSelectedTour] = useState<Tour | null>(null);
     const [showTmsLogin, setShowTmsLogin] = useState(false);
+    const [showFormSubmissions, setShowFormSubmissions] = useState(false);
 
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -60,52 +68,24 @@ function Contact() {
         null
     );
 
-     const [showFormSubmissions, setShowFormSubmissions] = useState(false);
-
-   
     const getCompanyId = (): number | null => {
         const storedCompanyId = sessionStorage.getItem("companyId");
+
         if (!storedCompanyId) return null;
 
         const id = Number(storedCompanyId);
+
         return Number.isInteger(id) && id > 0 ? id : null;
     };
-
-    useEffect(() => {
-        fetchContacts();
-    }, []);
-
-    const filteredContacts =
-        selectedCategoryId === null
-            ? contacts
-            : contacts.filter((contact) =>
-                contact.categoryIds?.includes(selectedCategoryId)
-            );
-
-    const totalPages = Math.ceil(
-        filteredContacts.length / rowsPerPage
-    );
-
-    const startIndex = (currentPage - 1) * rowsPerPage;
-
-    const currentContacts = filteredContacts.slice(
-        startIndex,
-        startIndex + rowsPerPage
-    );
 
     const fetchContacts = async () => {
         try {
             setLoading(true);
             setError("");
 
-            const storedCompanyId = sessionStorage.getItem("companyId");
-            const loggedInCompanyId = Number(storedCompanyId);
+            const companyId = getCompanyId();
 
-            if (
-                !storedCompanyId ||
-                !Number.isInteger(loggedInCompanyId) ||
-                loggedInCompanyId <= 0
-            ) {
+            if (!companyId) {
                 setError("Company ID not found. Please login again.");
 
                 setContacts([]);
@@ -115,19 +95,17 @@ function Contact() {
                 return;
             }
 
-            const [contactResponse, categoryResponse] =
-                await Promise.all([
-                    contactService.getContactsByCompanyId({
-                        companyId: loggedInCompanyId,
-                    }),
+            const [contactResponse, categoryResponse] = await Promise.all([
+                contactService.getContactsByCompanyId({
+                    companyId,
+                }),
 
-                    categoryService.getCategoriesByCompanyId({
-                        companyId: loggedInCompanyId,
-                    }),
-                ]);
+                categoryService.getCategoriesByCompanyId({
+                    companyId,
+                }),
+            ]);
 
             setContacts(contactResponse);
-
             setCategories(categoryResponse);
 
             const nameMap: Record<number, string> = {};
@@ -137,7 +115,6 @@ function Contact() {
             });
 
             setCategoryNameMap(nameMap);
-
             setCurrentPage(1);
 
             setSelectedCategoryId((previous) => {
@@ -152,15 +129,68 @@ function Contact() {
 
                 return previous;
             });
-
         } catch (err) {
             console.error("Contact/category fetch error:", err);
-            setError("Unable to load contacts or categories.");
+            setError(apiError(err));
         } finally {
             setLoading(false);
         }
     };
 
+    const checkTmsConnection = async (): Promise<boolean> => {
+        const companyId = getCompanyId();
+
+        if (!companyId) {
+            setTmsConnected(false);
+            setCheckingTms(false);
+            return false;
+        }
+
+        setCheckingTms(true);
+        setTmsError("");
+
+        try {
+            const connected = await tourConnectService.isConnected(companyId);
+
+            setTmsConnected(connected);
+
+            return connected;
+        } catch (err) {
+            console.error("TMS connection check failed:", err);
+
+            setTmsConnected(false);
+            setTmsError(apiError(err));
+
+            return false;
+        } finally {
+            setCheckingTms(false);
+        }
+    };
+
+    useEffect(() => {
+        if (initialCheckRef.current) return;
+
+        initialCheckRef.current = true;
+
+        void fetchContacts();
+        void checkTmsConnection();
+    }, []);
+
+    const filteredContacts =
+        selectedCategoryId === null
+            ? contacts
+            : contacts.filter((contact) =>
+                  contact.categoryIds?.includes(selectedCategoryId)
+              );
+
+    const totalPages = Math.ceil(filteredContacts.length / rowsPerPage);
+
+    const startIndex = (currentPage - 1) * rowsPerPage;
+
+    const currentContacts = filteredContacts.slice(
+        startIndex,
+        startIndex + rowsPerPage
+    );
 
     const openEditPage = (contact: ContactResponseDto) => {
         setEditingContactId(contact.id);
@@ -216,10 +246,7 @@ function Contact() {
             );
 
             const remainingCount = filteredContacts.length - 1;
-
-            const newTotalPages = Math.ceil(
-                remainingCount / rowsPerPage
-            );
+            const newTotalPages = Math.ceil(remainingCount / rowsPerPage);
 
             if (currentPage > newTotalPages && newTotalPages > 0) {
                 setCurrentPage(newTotalPages);
@@ -228,10 +255,9 @@ function Contact() {
             }
 
             showToast("success", "Contact deleted successfully!");
-
         } catch (err) {
             console.error("Delete contact error:", err);
-            showToast("error", "Unable to delete contact!");
+            showToast("error", apiError(err));
         }
     };
 
@@ -264,11 +290,7 @@ function Contact() {
         const worksheet = XLSX.utils.json_to_sheet(sampleData);
         const workbook = XLSX.utils.book_new();
 
-        XLSX.utils.book_append_sheet(
-            workbook,
-            worksheet,
-            "Contacts"
-        );
+        XLSX.utils.book_append_sheet(workbook, worksheet, "Contacts");
 
         XLSX.writeFile(
             workbook,
@@ -286,25 +308,23 @@ function Contact() {
         try {
             setBulkUploading(true);
 
-            const storedCompanyId = sessionStorage.getItem("companyId");
-            const loggedInCompanyId = Number(storedCompanyId);
+            const companyId = getCompanyId();
 
-            if (
-                !storedCompanyId ||
-                !Number.isInteger(loggedInCompanyId) ||
-                loggedInCompanyId <= 0
-            ) {
-                showToast("error", "Company ID not found. Please login again.");
+            if (!companyId) {
+                showToast(
+                    "error",
+                    "Company ID not found. Please login again."
+                );
                 return;
             }
+
             const buffer = await file.arrayBuffer();
 
             const workbook = XLSX.read(buffer, {
                 type: "array",
             });
 
-            const worksheet =
-                workbook.Sheets[workbook.SheetNames[0]];
+            const worksheet = workbook.Sheets[workbook.SheetNames[0]];
 
             if (!worksheet) {
                 showToast("error", "Excel sheet is empty.");
@@ -318,12 +338,10 @@ function Contact() {
             });
 
             if (rows.length === 0) {
-                showToast(
-                    "error",
-                    "No contact records found in Excel."
-                );
+                showToast("error", "No contact records found in Excel.");
                 return;
             }
+
             const availableCategoryIds = new Set(
                 categories.map((category) => Number(category.id))
             );
@@ -338,9 +356,7 @@ function Contact() {
                 const phone = String(row.phone || "").trim();
                 const email = String(row.email || "").trim();
 
-                const categoryIds = String(
-                    row.categoryIds || ""
-                )
+                const categoryIds = String(row.categoryIds || "")
                     .split(",")
                     .map((id) => Number(id.trim()))
                     .filter(
@@ -354,20 +370,14 @@ function Contact() {
                     return;
                 }
 
-                if (
-                    name &&
-                    !/^[a-zA-Z\s.'-]+$/.test(name)
-                ) {
+                if (name && !/^[a-zA-Z\s.'-]+$/.test(name)) {
                     errors.push(
                         `Row ${rowNumber}: Invalid name. Only letters, spaces, dots, apostrophes and hyphens are allowed.`
                     );
                     return;
                 }
 
-                if (
-                    email &&
-                    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-                ) {
+                if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
                     errors.push(
                         `Row ${rowNumber}: Invalid email address.`
                     );
@@ -388,9 +398,7 @@ function Contact() {
                     return;
                 }
 
-                if (
-                    new Set(categoryIds).size !== categoryIds.length
-                ) {
+                if (new Set(categoryIds).size !== categoryIds.length) {
                     errors.push(
                         `Row ${rowNumber}: Duplicate category IDs found.`
                     );
@@ -415,6 +423,7 @@ function Contact() {
                     categoryIds,
                 });
             });
+
             if (validContacts.length === 0) {
                 await Swal.fire({
                     icon: "error",
@@ -428,6 +437,7 @@ function Contact() {
 
                 return;
             }
+
             const confirmation = await Swal.fire({
                 title: "Confirm Bulk Upload",
                 html: `
@@ -447,8 +457,8 @@ function Contact() {
             if (!confirmation.isConfirmed) return;
 
             let successCount = 0;
-
             const uploadErrors = [...errors];
+
             for (const contact of validContacts) {
                 try {
                     await contactService.createContact({
@@ -456,11 +466,10 @@ function Contact() {
                         phone: contact.phone,
                         email: contact.email || "",
                         categoryIds: contact.categoryIds,
-                        companyId: loggedInCompanyId,
+                        companyId,
                     });
 
                     successCount++;
-
                 } catch (err) {
                     console.error(
                         `Failed to upload contact ${contact.phone}:`,
@@ -468,7 +477,7 @@ function Contact() {
                     );
 
                     uploadErrors.push(
-                        `${contact.phone}: Upload failed. It may already exist.`
+                        `${contact.phone}: ${apiError(err)}`
                     );
                 }
             }
@@ -483,35 +492,28 @@ function Contact() {
                         <p><strong>Successfully uploaded:</strong> ${successCount}</p>
                         <p><strong>Failed:</strong> ${uploadErrors.length}</p>
 
-                        ${uploadErrors.length
-                        ? `
+                        ${
+                            uploadErrors.length
+                                ? `
                                     <hr/>
                                     <p><strong>Errors:</strong></p>
                                     <div style="max-height:150px;overflow-y:auto;text-align:left">
                                         ${uploadErrors
-                            .slice(0, 15)
-                            .map(
-                                (item) =>
-                                    `<div>${item}</div>`
-                            )
-                            .join("")}
+                                            .slice(0, 15)
+                                            .map((item) => `<div>${item}</div>`)
+                                            .join("")}
                                     </div>
                                 `
-                        : ""
-                    }
+                                : ""
+                        }
                     </div>
                 `,
                 confirmButtonColor: "#064e45",
             });
-
         } catch (err) {
             console.error("Bulk upload error:", err);
 
-            showToast(
-                "error",
-                "Unable to process Excel file."
-            );
-
+            showToast("error", apiError(err));
         } finally {
             setBulkUploading(false);
 
@@ -521,33 +523,21 @@ function Contact() {
         }
     };
 
-    const checkTmsConnection = async (): Promise<boolean> => {
-        const companyId = getCompanyId();
+    const handleTmsClick = () => {
+        if (checkingTms) return;
 
-        if (!companyId) {
-            setTmsConnected(false);
-            setCheckingTms(false);
-            return false;
-        }
-
-        setCheckingTms(true);
-        try {
-            const connected = await tourConnectService.isConnected(companyId);
-            setTmsConnected(connected);
-            return connected;
-        } catch (e) {
-            setTmsConnected(false);
-            setError(apiError(e));
-            return false;
-        } finally {
-            setCheckingTms(false);
+        if (tmsConnected) {
+            setShowTourList(true);
+        } else {
+            setShowTmsLogin(true);
         }
     };
+
     const handleTmsDisconnect = async () => {
         const companyId = getCompanyId();
 
         if (!companyId) {
-            setError("Company ID not found. Please login again.");
+            setTmsError("Company ID not found. Please login again.");
             return;
         }
 
@@ -564,7 +554,7 @@ function Contact() {
         if (!confirmation.isConfirmed) return;
 
         setDisconnectingTms(true);
-        setError("");
+        setTmsError("");
 
         try {
             await tourConnectService.disconnect(companyId);
@@ -572,7 +562,9 @@ function Contact() {
             setTmsConnected(false);
             setShowTourList(false);
             setShowFormSubmissions(false);
+            setShowTmsLogin(false);
             setSelectedTour(null);
+
             sessionStorage.removeItem("tms_connected");
             sessionStorage.removeItem("tms_access_token");
             sessionStorage.removeItem("tms_login_response");
@@ -583,77 +575,76 @@ function Contact() {
                 icon: "success",
                 confirmButtonColor: "#064e45",
             });
-        } catch (e) {
-            setError(apiError(e));
+        } catch (err) {
+            setTmsError(apiError(err));
         } finally {
             setDisconnectingTms(false);
         }
     };
-    const handleTmsClick = async () => {
-        const connected = await checkTmsConnection();
-
-        if (connected) {
-            setShowTourList(true);
-        } else {
-            setShowTmsLogin(true);
-        }
-    };
-
 
     return (
         <>
             <section className="category-page">
-                <div className="category-header">
-                    <div>
-                        <h2>Contacts</h2>
-                        <p>Manage and organize your contacts</p>
 
-                        <button
-                            type="button"
-                            className="cmp-btn cmp-tms-btn"
-                            onClick={handleTmsClick}
-                            disabled={checkingTms}
-                        >
-                            <i className="bi bi-link-45deg"></i>
-                            {checkingTms
-                                ? "Checking..."
-                                : tmsConnected
-                                    ? "Select Tours"
-                                    : "Connect TMS"}
-                        </button>
+               <div className="contact-header-buttons">
 
-                        {tmsConnected && (
-                            <button
-                                type="button"
-                                className="cmp-btn"
-                                onClick={handleTmsDisconnect}
-                                disabled={disconnectingTms}
-                                style={{
-                                    background: "#dc2626",
-                                    color: "#fff",
-                                    borderColor: "#dc2626",
-                                }}
-                            >
-                                <i className="bi bi-unlink"></i>
-                                {disconnectingTms ? "Disconnecting..." : "Disconnect TMS"}
-                            </button>
-                        )}
-                    </div>
-                    <div className="category-header-actions">
-                        <div className="category-total-card">
-                            <span>Total Contacts</span>
-                            <h3>{contacts.length}</h3>
-                        </div>
-                        <button
-                            type="button"
-                            className="category-add-btn"
-                            onClick={() => router.push("/contacts/add")}
-                        >
-                            <i className="bi bi-plus-lg"></i>
-                            Add Contact
-                        </button>
-                    </div>
-                </div>
+    <button
+        type="button"
+        className="category-add-btn"
+        onClick={() => router.push("/contacts/add")}
+    >
+        <i className="bi bi-plus-lg"></i>
+        Add Contact
+    </button>
+
+    <button
+        type="button"
+        className="contact-excel-template-btn"
+        onClick={downloadExcelTemplate}
+    >
+        <i className="bi bi-download"></i>
+        Excel Template
+    </button>
+
+    <input
+        ref={fileInputRef}
+        type="file"
+        accept=".xlsx,.xls"
+        hidden
+        onChange={handleBulkUpload}
+    />
+
+    <button
+        type="button"
+        className="contact-bulk-upload-btn"
+        onClick={() => fileInputRef.current?.click()}
+        disabled={bulkUploading || loading || categories.length === 0}
+    >
+        {bulkUploading ? (
+            <>
+                <span className="spinner-border spinner-border-sm me-2"></span>
+                Uploading...
+            </>
+        ) : (
+            <>
+                <i className="bi bi-file-earmark-spreadsheet"></i>
+                Bulk Upload
+            </>
+        )}
+    </button>
+
+    <button
+        type="button"
+        className="category-refresh-btn"
+        onClick={fetchContacts}
+        disabled={loading}
+    >
+        <i className="bi bi-arrow-clockwise"></i>
+        Refresh
+    </button>
+
+</div>
+
                 <div className="contact-category-filter-section">
                     <div className="contact-category-filter-heading">
                         <div>
@@ -661,11 +652,13 @@ function Contact() {
                             <p>Select a category to view its contacts</p>
                         </div>
                     </div>
+
                     <div className="contact-category-filter-list">
                         <button
                             type="button"
-                            className={`contact-filter-item ${selectedCategoryId === null ? "active" : ""
-                                }`}
+                            className={`contact-filter-item ${
+                                selectedCategoryId === null ? "active" : ""
+                            }`}
                             onClick={() => {
                                 setSelectedCategoryId(null);
                                 setCurrentPage(1);
@@ -675,25 +668,29 @@ function Contact() {
                                 <i className="bi bi-people"></i>
                                 All Contacts
                             </span>
+
                             <span className="contact-filter-count">
                                 {contacts.length}
                             </span>
                         </button>
+
                         {categories.map((category) => {
                             const count = contacts.filter((contact) =>
                                 contact.categoryIds?.includes(
                                     Number(category.id)
                                 )
                             ).length;
+
                             return (
                                 <button
                                     type="button"
                                     key={category.id}
-                                    className={`contact-filter-item ${selectedCategoryId ===
+                                    className={`contact-filter-item ${
+                                        selectedCategoryId ===
                                         Number(category.id)
-                                        ? "active"
-                                        : ""
-                                        }`}
+                                            ? "active"
+                                            : ""
+                                    }`}
                                     onClick={() => {
                                         setSelectedCategoryId(
                                             Number(category.id)
@@ -714,8 +711,8 @@ function Contact() {
                         })}
                     </div>
                 </div>
-                <div className="category-table-card">
 
+                <div className="category-table-card">
                     <div className="category-table-heading">
                         <div>
                             <h3>Contact List</h3>
@@ -723,17 +720,18 @@ function Contact() {
                             <p>
                                 {selectedCategoryId === null
                                     ? "View and manage all your contacts"
-                                    : `Showing contacts in ${categories.find(
-                                        (category) =>
-                                            Number(category.id) ===
-                                            selectedCategoryId
-                                    )?.categoryName || "selected category"
-                                    }`}
+                                    : `Showing contacts in ${
+                                          categories.find(
+                                              (category) =>
+                                                  Number(category.id) ===
+                                                  selectedCategoryId
+                                          )?.categoryName ||
+                                          "selected category"
+                                      }`}
                             </p>
                         </div>
 
                         <div className="contact-header-buttons">
-
                             <button
                                 type="button"
                                 className="contact-excel-template-btn"
@@ -787,6 +785,7 @@ function Contact() {
                             </button>
                         </div>
                     </div>
+
                     <div className="category-table-wrapper">
                         <table className="category-table">
                             <thead>
@@ -803,7 +802,6 @@ function Contact() {
                             </thead>
 
                             <tbody>
-
                                 {loading ? (
                                     <tr>
                                         <td
@@ -832,116 +830,93 @@ function Contact() {
                                         </td>
                                     </tr>
                                 ) : (
-                                    currentContacts.map(
-                                        (contact, index) => (
-                                            <tr key={contact.id}>
+                                    currentContacts.map((contact, index) => (
+                                        <tr key={contact.id}>
+                                            <td className="category-id">
+                                                {startIndex + index + 1}
+                                            </td>
 
-                                                <td className="category-id">
-                                                    {startIndex + index + 1}
-                                                </td>
-
-                                                <td>
-                                                    <div className="category-name-cell">
-                                                        <div className="category-icon">
-                                                            <i className="bi bi-person"></i>
-                                                        </div>
-
-                                                        <span>
-                                                            {contact.name}
-                                                        </span>
+                                            <td>
+                                                <div className="category-name-cell">
+                                                    <div className="category-icon">
+                                                        <i className="bi bi-person"></i>
                                                     </div>
-                                                </td>
 
-                                                <td>{contact.phone}</td>
+                                                    <span>{contact.name}</span>
+                                                </div>
+                                            </td>
 
-                                                <td>
-                                                    {contact.email || "-"}
-                                                </td>
+                                            <td>{contact.phone}</td>
 
-                                                <td>
-                                                    <div className="contact-category-list">
+                                            <td>{contact.email || "-"}</td>
 
-                                                        {contact.categoryIds?.length ? (
-                                                            contact.categoryIds.map(
-                                                                (categoryId) => (
-                                                                    <span
-                                                                        className="contact-category-label"
-                                                                        key={`${contact.id}-${categoryId}`}
-                                                                    >
-                                                                        {categoryNameMap[
-                                                                            categoryId
-                                                                        ] ||
-                                                                            `Category ${categoryId}`}
-                                                                    </span>
-                                                                )
+                                            <td>
+                                                <div className="contact-category-list">
+                                                    {contact.categoryIds?.length ? (
+                                                        contact.categoryIds.map(
+                                                            (categoryId) => (
+                                                                <span
+                                                                    className="contact-category-label"
+                                                                    key={`${contact.id}-${categoryId}`}
+                                                                >
+                                                                    {categoryNameMap[
+                                                                        categoryId
+                                                                    ] ||
+                                                                        `Category ${categoryId}`}
+                                                                </span>
                                                             )
-                                                        ) : (
-                                                            "-"
-                                                        )}
-
-                                                    </div>
-                                                </td>
-
-                                                <td>
-                                                    {formatDate(
-                                                        contact.createdAt
+                                                        )
+                                                    ) : (
+                                                        "-"
                                                     )}
-                                                </td>
+                                                </div>
+                                            </td>
 
-                                                <td>
-                                                    {formatDate(
-                                                        contact.updatedAt
-                                                    )}
-                                                </td>
+                                            <td>
+                                                {formatDate(contact.createdAt)}
+                                            </td>
 
-                                                <td>
-                                                    <div className="category-actions">
+                                            <td>
+                                                {formatDate(contact.updatedAt)}
+                                            </td>
 
-                                                        <button
-                                                            type="button"
-                                                            title="Edit contact"
-                                                            className="category-edit-btn"
-                                                            onClick={() =>
-                                                                openEditPage(
-                                                                    contact
-                                                                )
-                                                            }
-                                                        >
-                                                            <i className="bi bi-pencil-square"></i>
-                                                        </button>
+                                            <td>
+                                                <div className="category-actions">
+                                                    <button
+                                                        type="button"
+                                                        title="Edit contact"
+                                                        className="category-edit-btn"
+                                                        onClick={() =>
+                                                            openEditPage(contact)
+                                                        }
+                                                    >
+                                                        <i className="bi bi-pencil-square"></i>
+                                                    </button>
 
-                                                        <button
-                                                            type="button"
-                                                            title="Delete contact"
-                                                            className="category-delete-btn"
-                                                            onClick={() =>
-                                                                handleDelete(
-                                                                    contact.id
-                                                                )
-                                                            }
-                                                        >
-                                                            <i className="bi bi-trash3"></i>
-                                                        </button>
-
-                                                    </div>
-                                                </td>
-
-                                            </tr>
-                                        )
-                                    )
+                                                    <button
+                                                        type="button"
+                                                        title="Delete contact"
+                                                        className="category-delete-btn"
+                                                        onClick={() =>
+                                                            handleDelete(
+                                                                contact.id
+                                                            )
+                                                        }
+                                                    >
+                                                        <i className="bi bi-trash3"></i>
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    ))
                                 )}
-
                             </tbody>
-
                         </table>
-
                     </div>
 
                     {!loading && !error && (
                         <div className="category-pagination">
-
                             <div className="category-pagination-left">
-
                                 <span>Rows per page</span>
 
                                 <select
@@ -959,21 +934,18 @@ function Contact() {
                                     {filteredContacts.length === 0
                                         ? "0 of 0"
                                         : `${startIndex + 1}-${Math.min(
-                                            startIndex + rowsPerPage,
-                                            filteredContacts.length
-                                        )} of ${filteredContacts.length}`}
+                                              startIndex + rowsPerPage,
+                                              filteredContacts.length
+                                          )} of ${filteredContacts.length}`}
                                 </span>
-
                             </div>
 
                             <div className="category-pagination-right">
-
                                 <button
                                     type="button"
                                     className="category-page-arrow"
                                     disabled={
-                                        currentPage === 1 ||
-                                        totalPages === 0
+                                        currentPage === 1 || totalPages === 0
                                     }
                                     onClick={() =>
                                         setCurrentPage((page) => page - 1)
@@ -989,13 +961,10 @@ function Contact() {
                                     <button
                                         key={page}
                                         type="button"
-                                        className={`category-page-number ${currentPage === page
-                                            ? "active"
-                                            : ""
-                                            }`}
-                                        onClick={() =>
-                                            setCurrentPage(page)
-                                        }
+                                        className={`category-page-number ${
+                                            currentPage === page ? "active" : ""
+                                        }`}
+                                        onClick={() => setCurrentPage(page)}
                                     >
                                         {page}
                                     </button>
@@ -1014,14 +983,10 @@ function Contact() {
                                 >
                                     <i className="bi bi-chevron-right"></i>
                                 </button>
-
                             </div>
-
                         </div>
                     )}
-
                 </div>
-
             </section>
 
             {editingContactId !== null && (
@@ -1032,43 +997,39 @@ function Contact() {
                 />
             )}
 
-             {showTmsLogin && (
-                            <TourLogin
-                                onClose={async () => {
-                                    setShowTmsLogin(false);
-                                    const connected = await checkTmsConnection();
-                                    if (connected) {
-                                        setShowTourList(true);
-                                    }
-                                }}
-                            />
-                        )}
-            
-                        {showTourList && (
-                            <TourList
-                                onClose={() => setShowTourList(false)}
-                                onSelect={(tour) => {
-                                    setSelectedTour(tour);
-                                    setShowTourList(false);
-                                    setShowFormSubmissions(true);
-                                }}
-                            />
-                        )}
+            {showTmsLogin && (
+                <TourLogin
+                    onClose={async () => {
+                        setShowTmsLogin(false);
 
-                         
+                        const connected = await checkTmsConnection();
+
+                        if (connected) {
+                            setShowTourList(true);
+                        }
+                    }}
+                />
+            )}
+
+            {showTourList && (
+                <TourList
+                    onClose={() => setShowTourList(false)}
+                    onSelect={(tour) => {
+                        setSelectedTour(tour);
+                        setShowTourList(false);
+                        setShowFormSubmissions(true);
+                    }}
+                />
+            )}
+
             {showFormSubmissions && selectedTour && (
                 <FormSubmissionList
                     tourCode={selectedTour.tourCode}
                     onClose={() => setShowFormSubmissions(false)}
                 />
             )}
-            
         </>
     );
 }
 
 export default Contact;
-function checkTmsConnection() {
-    throw new Error("Function not implemented.");
-}
-
