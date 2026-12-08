@@ -53,7 +53,6 @@ function WhatsAppModal({
         onConnectedRef.current = onConnected;
     }, [onConnected]);
 
-    // Load and initialize Facebook SDK
     useEffect(() => {
         const appId = process.env.NEXT_PUBLIC_META_APP_ID;
         const version =
@@ -112,7 +111,6 @@ function WhatsAppModal({
         }
     }, []);
 
-    // Receive Embedded Signup events from Meta
     useEffect(() => {
         const handleMetaMessage = (event: MessageEvent) => {
             let hostname = "";
@@ -205,7 +203,6 @@ function WhatsAppModal({
         };
     }, []);
 
-    // Start Meta Embedded Signup
     const launchWhatsAppSignup = useCallback(() => {
         const configId = process.env.NEXT_PUBLIC_META_CONFIG_ID;
 
@@ -263,7 +260,6 @@ function WhatsAppModal({
         );
     }, [metaSdkReady]);
 
-    // Send signup details to your backend
     useEffect(() => {
         if (
             !signupCode ||
