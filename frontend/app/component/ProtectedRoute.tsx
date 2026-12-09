@@ -38,7 +38,6 @@ export default function ProtectedRoute({
             return;
         }
 
-        // Login pages
         if (
             pathname === "/" ||
             pathname === "/super-admin/login"
@@ -66,7 +65,6 @@ export default function ProtectedRoute({
             return;
         }
 
-        // Token validation
         if (!token) {
             sessionStorage.clear();
 
@@ -78,14 +76,12 @@ export default function ProtectedRoute({
             return;
         }
 
-        // Role validation
         if (!isValidRole) {
             sessionStorage.clear();
             router.replace("/");
             return;
         }
 
-        // ADMIN - companyId not required
         if (isAdmin) {
             if (!isSuperAdminRoute) {
                 router.replace("/super-admin/dashboard");
@@ -96,7 +92,6 @@ export default function ProtectedRoute({
             return;
         }
 
-        // MANAGER / STAFF - companyId required
         if (isManager || isStaff) {
             if (!companyId || !/^[1-9]\d*$/.test(companyId)) {
                 sessionStorage.clear();
