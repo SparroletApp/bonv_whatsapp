@@ -3,9 +3,11 @@ package com.example.whatsapp.service.impl;
 
 import com.example.whatsapp.dto.userdto.*;
 
+import com.example.whatsapp.entity.SubscriptionEntity;
 import com.example.whatsapp.entity.UserEntity;
 import com.example.whatsapp.entity.Company;
 
+import com.example.whatsapp.repository.SubscriptionRepository;
 import com.example.whatsapp.repository.UserRepository;
 import com.example.whatsapp.repository.CompanyRepository;
 
@@ -35,8 +37,10 @@ public class UserServiceImpl implements UserService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final MailService mailService;
+    private final SubscriptionRepository subscriptionRepository;
 
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+
     @Override
     public AuthResponseDto createUser(UserCreateDto dto) {
 
@@ -48,24 +52,21 @@ public class UserServiceImpl implements UserService {
         }
 
         UserEntity user = new UserEntity();
-
         user.setName(dto.getName());
         user.setEmail(dto.getEmail());
-        user.setPassword(dto.getPassword());
+        user.setPassword(passwordEncoder.encode(dto.getPassword()));
         user.setPhone(dto.getPhone());
         user.setRole(dto.getRole());
         user.setStatus(true);
-
         if (dto.getCompanyId() != null && dto.getCompanyId() != 0) {
 
-            Company company = companyRepository.findById(dto.getCompanyId())
+            Company company = companyRepository.findByIdForUpdate(dto.getCompanyId())
                     .orElseThrow(() -> new ResponseStatusException(
                             HttpStatus.NOT_FOUND,
                             "Company not found"
                     ));
-
+            validateCompanyUserLimit(company.getId());
             user.setCompany(company);
-
         } else {
             user.setCompany(null);
         }
@@ -315,6 +316,54 @@ public class UserServiceImpl implements UserService {
         user.setOtpExpiry(null);
 
         userRepository.save(user);
+    }
+
+    private void validateCompanyUserLimit(Long companyId) {
+
+        SubscriptionEntity subscription = subscriptionRepository
+                .findFirstByCompanyIdAndStatusAndEndDateAfterOrderByEndDateDesc(
+                        companyId,
+                        SubscriptionEntity.Status.ACTIVE,
+                        LocalDateTime.now()
+                )
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.FORBIDDEN,
+                        "No active subscription found for this company."
+                ));
+
+        Integer userLimit = subscription.getPlan().getUserLimit();
+
+        if (userLimit == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "User limit is not configured for this plan."
+            );
+        }
+
+        if (userLimit == -1) {
+            return;
+        }
+
+        if (userLimit < -1) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid user limit configured."
+            );
+        }
+
+        long currentUserCount =
+                userRepository.countByCompany_IdAndStatusTrue(companyId);
+
+        if (currentUserCount >= userLimit) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "User limit reached. Your plan allows "
+                            + userLimit
+                            + " users. Current active users: "
+                            + currentUserCount
+                            + ". Please upgrade your plan."
+            );
+        }
     }
 
     private AuthResponseDto buildAuthResponse(

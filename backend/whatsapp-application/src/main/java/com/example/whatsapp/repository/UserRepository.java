@@ -15,9 +15,5 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
     boolean existsByEmail(String email);
     List<UserEntity> findByCompany_Id(Long companyId);
     long countByStatus(Boolean status);
-    List<UserEntity> findByCompany_IdAndRoleIgnoreCaseAndStatusTrue(
-            Long companyId,
-            String role
-    );
-    Optional<UserEntity> findByEmailAndStatusTrue(String email);
+    long countByCompany_IdAndStatusTrue(Long companyId);
 }
