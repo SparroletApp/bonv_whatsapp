@@ -8,7 +8,7 @@ import Swal from "sweetalert2";
 
 import "./features.css";
 import featuresService, { FeaturesResponseDto } from "@/app/apiservice/featuresservice";
-import { useRouter } from "next/router";
+import { useRouter } from "next/navigation";
 
 interface FeatureConfig {
     name: string;
