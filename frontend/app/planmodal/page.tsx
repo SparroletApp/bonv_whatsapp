@@ -148,35 +148,45 @@ function PlanModal({
                             result?.status === "ACTIVE" ||
                             result?.status === "UPCOMING"
                         ) {
+                            // Stop processing
+                            setBusy(false);
+
+                            // Refresh subscription data
+                            onChanged?.();
+
+                            // Close modal
+                            onClose();
+
+                            // Show success message
                             await Swal.fire({
                                 icon: "success",
-                                title: "Payment successful",
+                                title: "Payment successful!",
                                 text:
                                     result.status === "ACTIVE"
                                         ? "Your subscription is now active."
                                         : "Your subscription has been scheduled.",
-                                confirmButtonColor: "#064e45",
+                                timer: 2000,
+                                timerProgressBar: true,
+                                showConfirmButton: false,
                             });
-
-                            onChanged?.();
-                            onClose();
                         } else {
+                            setBusy(false);
+
                             setError(
                                 "Payment was received, but the subscription status could not be confirmed. Please contact support."
                             );
                         }
                     } catch (err) {
+                        setBusy(false);
+
                         setError(
                             getErrorMessage(
                                 err,
                                 "Payment verification failed. If your payment was deducted, please contact support."
                             )
                         );
-                    } finally {
-                        setBusy(false);
                     }
                 },
-
                 onDismiss: () => {
                     setBusy(false);
                 },
@@ -274,11 +284,10 @@ function PlanModal({
                                     </div>
 
                                     <button
-                                        className={`user-plan-card ${
-                                            selectedPlan?.id === activeSubscription.plan.id
+                                        className={`user-plan-card ${selectedPlan?.id === activeSubscription.plan.id
                                                 ? "selected"
                                                 : ""
-                                        }`}
+                                            }`}
                                         onClick={() =>
                                             setSelectedPlan(activeSubscription.plan)
                                         }
@@ -304,17 +313,16 @@ function PlanModal({
                                     {plans.map((plan) => (
                                         <button
                                             key={plan.id}
-                                            className={`user-plan-option ${
-                                                selectedPlan?.id === plan.id
+                                            className={`user-plan-option ${selectedPlan?.id === plan.id
                                                     ? "selected"
                                                     : ""
-                                            }`}
+                                                }`}
                                             onClick={() => setSelectedPlan(plan)}
                                         >
                                             <div className="user-plan-option-top">
                                                 <div>
                                                     <h3>{plan.planName}</h3>
-                                                   <p>{plan.durationInDays} days subscription</p>
+                                                    <p>{plan.durationInDays} days subscription</p>
                                                 </div>
 
                                                 <div className="user-plan-option-price">
