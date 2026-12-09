@@ -10,6 +10,7 @@ import subscriptionService, {
 import planService from "@/app/apiservice/planservice"; // ASSUMED path
 
 import "./subscription.css";
+import ChangePlanModal from "../../plans/changeplan/page";
 
 function CompanySubcription() {
 
@@ -19,7 +20,12 @@ function CompanySubcription() {
     const [subscriptions, setSubscriptions] = useState<SubscriptionResponseDto[]>([]);
     const [loading, setLoading] = useState(true);
     const [actionLoading, setActionLoading] = useState<number | null>(null);
+    const [showChangePlan, setShowChangePlan] = useState(false);
 
+    const handleChangePlan = () => {
+        if (!companyId) return;
+        setShowChangePlan(true);
+    };
     const handleEdit = (subscription: SubscriptionResponseDto) => {
         router.push(`/super-admin/companies/subscription/edit/${subscription.id}`);
     };
@@ -264,63 +270,9 @@ function CompanySubcription() {
         }
     };
 
-    const handleChangePlan = async () => {
-        let plans: any[] = [];
-
-        try {
-            const res: any = await planService.getAll(); // ASSUMED method name
-            plans = Array.isArray(res) ? res : res?.data ?? [];
-        } catch (error: any) {
-            Swal.fire({
-                icon: "error",
-                title: "Unable to load plans",
-                text: error?.response?.data?.message || "Please try again."
-            });
-            return;
-        }
-
-        if (plans.length === 0) {
-            Swal.fire({ icon: "info", title: "No plans available" });
-            return;
-        }
-
-        const inputOptions: Record<string, string> = {};
-
-        plans.forEach((p: any) => {
-            inputOptions[String(p.id)] =
-                `${p.planName ?? p.name} - ${p.durationInDays} days - ₹${p.price ?? 0}`;
-        });
-
-        const result = await Swal.fire({
-            title: "Select a Plan",
-            input: "select",
-            inputOptions,
-            inputValue: String(getPlanId(latestSubscription) ?? ""),
-            inputPlaceholder: "Choose a plan",
-            showCancelButton: true,
-            confirmButtonText: "Continue",
-            cancelButtonText: "Cancel",
-            confirmButtonColor: "#064e45",
-            cancelButtonColor: "#6c757d",
-            reverseButtons: true,
-            inputValidator: (value) =>
-                !value ? "Please select a plan" : undefined
-        });
-
-        if (!result.isConfirmed || !result.value) return;
-
-        const planId = Number(result.value);
-        const chosen = plans.find((p: any) => p.id === planId);
-
-        await assignPlan(
-            planId,
-            chosen?.planName ?? chosen?.name ?? "this plan",
-            "change"
-        );
-    };
 
 
-      const handleRenew = async () => {
+    const handleRenew = async () => {
         if (!companyId) return;
 
         const existing =
@@ -681,7 +633,17 @@ function CompanySubcription() {
                 </div>
 
             </div>
-
+            {companyId && (
+                <ChangePlanModal
+                    open={showChangePlan}
+                    companyId={companyId}
+                    onClose={() => setShowChangePlan(false)}
+                    onChanged={async () => {
+                        await fetchSubscriptions(companyId);
+                        setShowChangePlan(false);
+                    }}
+                />
+            )}
         </section>
     );
 }
