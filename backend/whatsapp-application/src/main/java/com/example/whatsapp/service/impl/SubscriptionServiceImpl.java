@@ -16,12 +16,11 @@ import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -32,12 +31,12 @@ import java.util.Optional;
 public class SubscriptionServiceImpl implements SubscriptionService {
 
     private final SubscriptionRepository subscriptionRepository;
-    private final CompanyRepository companyRepository;   // ASSUMED
-    private final PlanRepository planRepository;         // ASSUMED
+    private final CompanyRepository companyRepository;
+    private final PlanRepository planRepository;
+
     @Override
     @Transactional(readOnly = true)
     public SubscriptionResponse getSubscription(Long id) {
-
         return SubscriptionResponse.from(findSubscription(id));
     }
 
@@ -73,26 +72,10 @@ public class SubscriptionServiceImpl implements SubscriptionService {
                 ));
     }
 
+    // Activate subscription without payment
     @Override
     @Transactional
     public SubscriptionResponse activateByAdmin(Long subscriptionId) {
-
-        Authentication authentication =
-                SecurityContextHolder.getContext().getAuthentication();
-
-        boolean isAdmin = authentication != null
-                && authentication.getAuthorities().stream()
-                .anyMatch(authority ->
-                        authority.getAuthority().equals("ROLE_ADMIN")
-                                || authority.getAuthority().equals("ADMIN")
-                );
-
-        if (!isAdmin) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "Only ADMIN can activate subscriptions without payment"
-            );
-        }
 
         SubscriptionEntity subscription = findSubscription(subscriptionId);
 
@@ -111,7 +94,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         SubscriptionEntity saved = subscriptionRepository.save(subscription);
 
         log.info(
-                "Subscription {} activated by admin for company {}",
+                "Subscription {} activated without payment for company {}",
                 saved.getId(),
                 saved.getCompany().getId()
         );
@@ -147,6 +130,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         return SubscriptionResponse.from(saved);
     }
 
+    // Activate subscription after Razorpay payment
     @Override
     @Transactional
     public SubscriptionResponse activate(
@@ -239,7 +223,6 @@ public class SubscriptionServiceImpl implements SubscriptionService {
     private void validateCanActivate(SubscriptionEntity subscription) {
 
         if (subscription.getStatus() == Status.CANCELLED) {
-
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "Cancelled subscription cannot be activated"
@@ -247,7 +230,6 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         }
 
         if (subscription.getStatus() == Status.ACTIVE) {
-
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "Subscription is already active"
@@ -293,40 +275,39 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         );
     }
 
+    // Assign plan to company without payment
     @Override
     @Transactional
     public SubscriptionResponse assignByAdmin(Long companyId, Long planId) {
 
         validateCompanyId(companyId);
 
-        Authentication authentication =
-                SecurityContextHolder.getContext().getAuthentication();
-
-        boolean isAdmin = authentication != null
-                && authentication.getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN")
-                        || a.getAuthority().equals("ADMIN"));
-
-        if (!isAdmin) {
+        if (planId == null || planId <= 0) {
             throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "Only ADMIN can assign subscriptions without payment"
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid plan ID"
             );
         }
 
-        Company company = companyRepository.findById(companyId)      // ASSUMED
+        Company company = companyRepository.findById(companyId)
                 .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Company not found"));
+                        HttpStatus.NOT_FOUND,
+                        "Company not found"
+                ));
 
-        PlanEntity plan = planRepository.findById(planId)                  // ASSUMED
+        PlanEntity plan = planRepository.findById(planId)
                 .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Plan not found"));
+                        HttpStatus.NOT_FOUND,
+                        "Plan not found"
+                ));
 
         SubscriptionEntity subscription = new SubscriptionEntity();
+
         subscription.setCompany(company);
         subscription.setPlan(plan);
-        subscription.setPricePaid(java.math.BigDecimal.ZERO);              // ASSUMED type: use 0.0 if double
+        subscription.setPricePaid(BigDecimal.ZERO);
         subscription.setCurrency("INR");
+
         subscription.setStatus(Status.PENDING);
 
         LocalDateTime start = calculateNextStartDate(companyId);
@@ -335,8 +316,13 @@ public class SubscriptionServiceImpl implements SubscriptionService {
 
         SubscriptionEntity saved = subscriptionRepository.save(subscription);
 
-        log.info("Admin assigned plan {} to company {}. Subscription {} starts {}",
-                planId, companyId, saved.getId(), start);
+        log.info(
+                "Plan {} assigned to company {}. Subscription {} starts {}",
+                planId,
+                companyId,
+                saved.getId(),
+                start
+        );
 
         return SubscriptionResponse.from(saved);
     }
