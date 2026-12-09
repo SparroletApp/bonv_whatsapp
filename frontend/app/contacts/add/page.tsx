@@ -190,9 +190,17 @@ function AddContact() {
                 companyId,
             });
 
-            showToast("success", "Contact added successfully!");
+            await Swal.fire({
+                icon: "success",
+                title: "Contact Added!",
+                text: "Contact has been added successfully.",
+                confirmButtonColor: "#064e45",
+                timer: 1500,
+                timerProgressBar: true,
+                showConfirmButton: false,
+            });
 
-            resetForm();
+            router.push("/contacts");
 
         } catch (error: unknown) {
             console.error("Create contact error:", error);
@@ -404,106 +412,106 @@ function AddContact() {
         }
     };
 
-    
-const handleBulkUpload = async () => {
-    if (excelContacts.length === 0) {
-        showToast("warning", "Please select a valid Excel file.");
-        return;
-    }
 
-    const companyId = getCompanyId();
-
-    if (!companyId) {
-        showToast(
-            "error",
-            "Company ID not found. Please login again."
-        );
-        return;
-    }
-
-    const result = await Swal.fire({
-        title: "Confirm Bulk Upload",
-        text: `Do you want to upload ${excelContacts.length} contacts?`,
-        icon: "question",
-        showCancelButton: true,
-        confirmButtonColor: "#064e45",
-        cancelButtonColor: "#6c7d73",
-        confirmButtonText: "Yes, Upload",
-        cancelButtonText: "Cancel",
-    });
-
-    if (!result.isConfirmed) return;
-
-    setUploading(true);
-
-    let successCount = 0;
-    const failedContacts: string[] = [];
-
-    try {
-        for (const contact of excelContacts) {
-            try {
-                await contactService.createContact({
-                    name: contact.name || "",
-                    phone: contact.phone,
-                    email: contact.email || "",
-                    categoryIds: contact.categoryIds,
-                    companyId,
-                });
-
-                successCount++;
-
-            } catch (error: unknown) {
-                const message = errorService.getErrorMessage(error);
-
-                failedContacts.push(
-                    `${contact.phone}: ${message}`
-                );
-
-                console.error(
-                    `Failed contact: ${contact.phone}`,
-                    message
-                );
-            }
+    const handleBulkUpload = async () => {
+        if (excelContacts.length === 0) {
+            showToast("warning", "Please select a valid Excel file.");
+            return;
         }
 
-    } finally {
-        setUploading(false);
-    }
+        const companyId = getCompanyId();
 
-    const failedCount = failedContacts.length;
+        if (!companyId) {
+            showToast(
+                "error",
+                "Company ID not found. Please login again."
+            );
+            return;
+        }
 
-    setSelectedFile(null);
-    setExcelContacts([]);
-    setExcelErrors([]);
-
-    if (fileInputRef.current) {
-        fileInputRef.current.value = "";
-    }
-
-    if (failedCount === 0) {
-        await Swal.fire({
-            icon: "success",
-            title: "Upload Completed",
-            text: `${successCount} contacts added successfully!`,
+        const result = await Swal.fire({
+            title: "Confirm Bulk Upload",
+            text: `Do you want to upload ${excelContacts.length} contacts?`,
+            icon: "question",
+            showCancelButton: true,
             confirmButtonColor: "#064e45",
+            cancelButtonColor: "#6c7d73",
+            confirmButtonText: "Yes, Upload",
+            cancelButtonText: "Cancel",
         });
 
-    } else {
-        const errorHtml = failedContacts
-            .slice(0, 10)
-            .map((message) => `<li>${message.replace(/[&<>"']/g, (char) => ({
-                "&": "&amp;",
-                "<": "&lt;",
-                ">": "&gt;",
-                '"': "&quot;",
-                "'": "&#039;",
-            }[char] || char))}</li>`)
-            .join("");
+        if (!result.isConfirmed) return;
 
-        await Swal.fire({
-            icon: successCount > 0 ? "warning" : "error",
-            title: "Bulk Upload Completed",
-            html: `
+        setUploading(true);
+
+        let successCount = 0;
+        const failedContacts: string[] = [];
+
+        try {
+            for (const contact of excelContacts) {
+                try {
+                    await contactService.createContact({
+                        name: contact.name || "",
+                        phone: contact.phone,
+                        email: contact.email || "",
+                        categoryIds: contact.categoryIds,
+                        companyId,
+                    });
+
+                    successCount++;
+
+                } catch (error: unknown) {
+                    const message = errorService.getErrorMessage(error);
+
+                    failedContacts.push(
+                        `${contact.phone}: ${message}`
+                    );
+
+                    console.error(
+                        `Failed contact: ${contact.phone}`,
+                        message
+                    );
+                }
+            }
+
+        } finally {
+            setUploading(false);
+        }
+
+        const failedCount = failedContacts.length;
+
+        setSelectedFile(null);
+        setExcelContacts([]);
+        setExcelErrors([]);
+
+        if (fileInputRef.current) {
+            fileInputRef.current.value = "";
+        }
+
+        if (failedCount === 0) {
+            await Swal.fire({
+                icon: "success",
+                title: "Upload Completed",
+                text: `${successCount} contacts added successfully!`,
+                confirmButtonColor: "#064e45",
+            });
+
+        } else {
+            const errorHtml = failedContacts
+                .slice(0, 10)
+                .map((message) => `<li>${message.replace(/[&<>"']/g, (char) => ({
+                    "&": "&amp;",
+                    "<": "&lt;",
+                    ">": "&gt;",
+                    '"': "&quot;",
+                    "'": "&#039;",
+                }[char] || char))}</li>`)
+                .join("");
+
+            await Swal.fire({
+                icon: successCount > 0 ? "warning" : "error",
+                title: "Bulk Upload Completed",
+                html: `
                 <div style="text-align:left">
                     <p><strong>${successCount}</strong> contacts added successfully.</p>
                     <p><strong>${failedCount}</strong> contacts failed.</p>
@@ -512,17 +520,16 @@ const handleBulkUpload = async () => {
                     <ul style="max-height:220px;overflow-y:auto;padding-left:20px">
                         ${errorHtml}
                     </ul>
-                    ${
-                        failedCount > 10
-                            ? `<p>And ${failedCount - 10} more failed contacts.</p>`
-                            : ""
+                    ${failedCount > 10
+                        ? `<p>And ${failedCount - 10} more failed contacts.</p>`
+                        : ""
                     }
                 </div>
             `,
-            confirmButtonColor: "#064e45",
-        });
-    }
-};
+                confirmButtonColor: "#064e45",
+            });
+        }
+    };
 
 
     const clearExcel = () => {
@@ -619,9 +626,8 @@ const handleBulkUpload = async () => {
                             </label>
 
                             <div
-                                className={`category-multi-select ${
-                                    showCategoryDropdown ? "active" : ""
-                                }`}
+                                className={`category-multi-select ${showCategoryDropdown ? "active" : ""
+                                    }`}
                                 onClick={() =>
                                     setShowCategoryDropdown((previous) => !previous)
                                 }
@@ -663,9 +669,8 @@ const handleBulkUpload = async () => {
                                 </div>
 
                                 <i
-                                    className={`bi bi-chevron-down category-dropdown-arrow ${
-                                        showCategoryDropdown ? "rotated" : ""
-                                    }`}
+                                    className={`bi bi-chevron-down category-dropdown-arrow ${showCategoryDropdown ? "rotated" : ""
+                                        }`}
                                 ></i>
                             </div>
 
@@ -686,9 +691,8 @@ const handleBulkUpload = async () => {
                                             return (
                                                 <div
                                                     key={category.id}
-                                                    className={`category-option ${
-                                                        selected ? "selected" : ""
-                                                    }`}
+                                                    className={`category-option ${selected ? "selected" : ""
+                                                        }`}
                                                     onClick={() =>
                                                         toggleCategory(categoryId)
                                                     }

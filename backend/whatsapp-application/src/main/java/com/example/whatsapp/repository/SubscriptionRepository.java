@@ -33,5 +33,13 @@ public interface SubscriptionRepository extends JpaRepository<SubscriptionEntity
             SubscriptionEntity.Status status, LocalDateTime now);
 
     Optional<SubscriptionEntity> findFirstByCompanyIdAndStatusOrderByStartDateAsc(
-            Long companyId, SubscriptionEntity.Status status);   // for "show upcoming plan"
+            Long companyId, SubscriptionEntity.Status status);
+
+    List<SubscriptionEntity>
+    findByCompany_IdAndStatusAndStartDateLessThanEqualAndEndDateGreaterThanOrderByStartDateDesc(
+            Long companyId,
+            SubscriptionEntity.Status status,
+            LocalDateTime startDate,
+            LocalDateTime endDate
+    );
 }

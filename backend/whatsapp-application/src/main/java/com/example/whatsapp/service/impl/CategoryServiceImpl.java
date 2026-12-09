@@ -1,10 +1,16 @@
+
 package com.example.whatsapp.service.impl;
 
 import com.example.whatsapp.dto.categorydto.*;
 import com.example.whatsapp.entity.CategoryEntity;
 import com.example.whatsapp.entity.Company;
+import com.example.whatsapp.entity.PlanEntity;
+import com.example.whatsapp.entity.SubscriptionEntity;
+
 import com.example.whatsapp.repository.CategoryRepository;
 import com.example.whatsapp.repository.CompanyRepository;
+import com.example.whatsapp.repository.SubscriptionRepository;
+
 import com.example.whatsapp.service.CategoryService;
 
 import lombok.RequiredArgsConstructor;
@@ -14,6 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -23,9 +30,25 @@ public class CategoryServiceImpl implements CategoryService {
 
     private final CategoryRepository categoryRepository;
     private final CompanyRepository companyRepository;
+    private final SubscriptionRepository subscriptionRepository;
 
     @Override
     public CategoryResponseDto createCategory(CategoryCreateDto dto) {
+
+        if (dto.getCompanyId() == null || dto.getCompanyId() <= 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Valid Company ID is required"
+            );
+        }
+
+        if (dto.getCategoryName() == null ||
+                dto.getCategoryName().trim().isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Category name is required"
+            );
+        }
 
         String categoryName = dto.getCategoryName().trim();
 
@@ -34,6 +57,9 @@ public class CategoryServiceImpl implements CategoryService {
                         HttpStatus.NOT_FOUND,
                         "Company not found"
                 ));
+
+        // Check active company's tag/category limit
+        validateCategoryLimit(dto.getCompanyId(), null);
 
         CategoryEntity category = new CategoryEntity();
 
@@ -77,6 +103,21 @@ public class CategoryServiceImpl implements CategoryService {
                         "Category not found"
                 ));
 
+        if (dto.getCompanyId() == null || dto.getCompanyId() <= 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Valid Company ID is required"
+            );
+        }
+
+        if (dto.getCategoryName() == null ||
+                dto.getCategoryName().trim().isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Category name is required"
+            );
+        }
+
         String categoryName = dto.getCategoryName().trim();
 
         Company company = companyRepository.findById(dto.getCompanyId())
@@ -84,6 +125,10 @@ public class CategoryServiceImpl implements CategoryService {
                         HttpStatus.NOT_FOUND,
                         "Company not found"
                 ));
+
+        // Check the target company's limit.
+        // Exclude the current category from the count.
+        validateCategoryLimit(dto.getCompanyId(), category.getId());
 
         category.setCategoryName(categoryName);
         category.setCompany(company);
@@ -128,6 +173,68 @@ public class CategoryServiceImpl implements CategoryService {
                 .stream()
                 .map(this::mapToResponse)
                 .toList();
+    }
+
+    private void validateCategoryLimit(Long companyId, Long excludeCategoryId) {
+
+        LocalDateTime now = LocalDateTime.now();
+
+        SubscriptionEntity subscription = subscriptionRepository
+                .findByCompany_IdAndStatusAndStartDateLessThanEqualAndEndDateGreaterThanOrderByStartDateDesc(
+                        companyId,
+                        SubscriptionEntity.Status.ACTIVE,
+                        now,
+                        now
+                )
+                .stream()
+                .findFirst()
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.FORBIDDEN,
+                        "No active subscription found. Please activate a plan."
+                ));
+
+        PlanEntity plan = subscription.getPlan();
+
+        if (plan == null || plan.getTagLimit() == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.INTERNAL_SERVER_ERROR,
+                    "Tag limit is not configured in the active plan."
+            );
+        }
+
+        int tagLimit = plan.getTagLimit();
+
+        if (tagLimit == -1) {
+            return;
+        }
+
+        // Count categories belonging to this company
+        long existingCategoryCount;
+
+        if (excludeCategoryId != null) {
+            existingCategoryCount =
+                    categoryRepository.countByCompany_IdAndIdNot(
+                            companyId,
+                            excludeCategoryId
+                    );
+        } else {
+            existingCategoryCount =
+                    categoryRepository.countByCompany_Id(companyId);
+        }
+
+        if (existingCategoryCount >= tagLimit) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Tag limit reached! Your "
+                            + plan.getPlanName()
+                            + " plan allows only "
+                            + tagLimit
+                            + " tags. You have already used "
+                            + existingCategoryCount
+                            + " tags. Please upgrade your plan."
+            );
+        }
     }
 
     private CategoryResponseDto mapToResponse(CategoryEntity category) {
