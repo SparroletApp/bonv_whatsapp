@@ -1,6 +1,9 @@
 
 import api from "./apiservice";
 
+export interface CompanyFeatureRequestDto {
+    companyId: number;
+}
 
 export interface FeaturesResponseDto {
     id: number;
@@ -34,7 +37,6 @@ export interface FeaturesResponseDto {
     updatedAt: string | null;
 }
 
-
 export interface FeaturesUpdateRequestDto {
     userLimit?: number;
     contactLimit?: number;
@@ -57,6 +59,11 @@ export interface FeatureUsageUpdateRequestDto {
     templateCount?: number;
 }
 
+export interface FeatureCheckRequestDto {
+    companyId: number;
+    feature: FeatureType;
+}
+
 export interface FeatureCheckResponseDto {
     feature: string;
     currentCount: number;
@@ -75,34 +82,38 @@ export type FeatureType =
     | "campaign"
     | "template";
 
-
-
 const featuresService = {
 
     getFeatures: async (
         companyId: number
     ): Promise<FeaturesResponseDto> => {
-        return api.get<FeaturesResponseDto>(
-            `/features/${companyId}`
+        return api.post<FeaturesResponseDto>(
+            "/features/get",
+            { companyId }
         );
     },
+
 
     createFeatures: async (
         companyId: number
     ): Promise<FeaturesResponseDto> => {
         return api.post<FeaturesResponseDto>(
-            `/features/${companyId}`,
-            {}
+            "/features/create",
+            { companyId }
         );
     },
+
 
     updateLimits: async (
         companyId: number,
         data: FeaturesUpdateRequestDto
     ): Promise<FeaturesResponseDto> => {
         return api.put<FeaturesResponseDto>(
-            `/features/${companyId}/limits`,
-            data
+            "/features/limits",
+            {
+                companyId,
+                ...data,
+            }
         );
     },
 
@@ -111,8 +122,11 @@ const featuresService = {
         data: FeatureUsageUpdateRequestDto
     ): Promise<FeaturesResponseDto> => {
         return api.put<FeaturesResponseDto>(
-            `/features/${companyId}/usage`,
-            data
+            "/features/usage",
+            {
+                companyId,
+                ...data,
+            }
         );
     },
 
@@ -120,8 +134,24 @@ const featuresService = {
         companyId: number,
         feature: FeatureType
     ): Promise<FeatureCheckResponseDto> => {
-        return api.get<FeatureCheckResponseDto>(
-            `/features/${companyId}/check/${feature}`
+        return api.post<FeatureCheckResponseDto>(
+            "/features/check",
+            {
+                companyId,
+                feature,
+            }
+        );
+    },
+
+
+    deleteFeatures: async (
+        companyId: number
+    ): Promise<string> => {
+        return api.delete<string>(
+            "/features/delete",
+            {
+                data: { companyId },
+            }
         );
     },
 };

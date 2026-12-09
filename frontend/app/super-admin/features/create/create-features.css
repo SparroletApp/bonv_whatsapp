@@ -144,6 +144,41 @@
     gap: 9px;
 }
 
+
+.created-features-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 25px;
+    padding-top: 20px;
+    border-top: 1px solid #e5e7eb;
+}
+
+.create-features-delete-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    padding: 11px 20px;
+    border: 1px solid #dc3545;
+    border-radius: 8px;
+    background: #fff;
+    color: #dc3545;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.create-features-delete-btn:hover:not(:disabled) {
+    background: #dc3545;
+    color: #fff;
+}
+
+.create-features-delete-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+
 .created-feature-item span {
     color: #687a73;
     font-size: 13px;
