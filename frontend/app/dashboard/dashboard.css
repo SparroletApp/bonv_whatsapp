@@ -1218,6 +1218,60 @@
     font-weight: 500;
 }
 
+
+/* Subscription Plan Buttons */
+
+.dashboard-plan-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+}
+
+.renew-plan-btn {
+    color: #064e45;
+    background: #e9f5f0;
+    border: 1px solid #c8e3d8;
+}
+
+.renew-plan-btn:hover {
+    background: #d8eee5;
+    border-color: #064e45;
+}
+
+.change-plan-btn {
+    color: #ffffff;
+    background: #064e45;
+    border: 1px solid #064e45;
+}
+
+.change-plan-btn:hover {
+    background: #043c35;
+    border-color: #043c35;
+}
+
+.dashboard-plan-btn i {
+    font-size: 15px;
+}
+
+@media (max-width: 768px) {
+    .dashboard-header-actions {
+        flex-wrap: wrap;
+    }
+
+    .dashboard-plan-btn {
+        flex: 1;
+    }
+}
+
+
 .whatsapp-loading-spinner {
     width: 42px;
     height: 42px;

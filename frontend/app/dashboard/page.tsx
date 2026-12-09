@@ -32,6 +32,7 @@ import embeddedSignupService from "@/app/apiservice/embeddedsignupservice";
 import Swal from "sweetalert2";
 import companyService from "../apiservice/companyservice";
 import WhatsAppModal from "../WhatsappModal/page";
+import PlanModal from "../planmodal/page";
 
 const ROUTES = {
     campaigns: "/campaign",
@@ -87,7 +88,12 @@ interface WhatsAppSignupInfo {
 
 function Dashboard() {
     const nav = useRouter();
+    const [showPlanModal, setShowPlanModal] = useState(false);
 
+    const [planModalMode, setPlanModalMode] =
+        useState<"RENEW" | "CHANGE">("RENEW");
+
+    const [companyId, setCompanyId] = useState<number>(0);
     const [campaigns, setCampaigns] = useState<CampaignResponse[]>([]);
     const [templates, setTemplates] = useState<TemplateResponse[]>([]);
     const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -122,7 +128,9 @@ function Dashboard() {
 
     useEffect(() => {
         const role = sessionStorage.getItem("role");
+        const id = Number(sessionStorage.getItem("companyId"));
         setUserRole(role?.trim().toUpperCase() || "");
+        setCompanyId(Number.isFinite(id) && id > 0 ? id : 0);
     }, []);
 
     useEffect(() => {
@@ -678,7 +686,7 @@ function Dashboard() {
     );
 
     const stats = [
-        
+
         {
             title: "Messages Sent",
             value: num(totals.sent),
@@ -848,7 +856,29 @@ function Dashboard() {
                             </div>
 
                             <div className="dashboard-header-actions">
+                                <button
+                                    type="button"
+                                    className="dashboard-plan-btn renew-plan-btn"
+                                    onClick={() => {
+                                        setPlanModalMode("RENEW");
+                                        setShowPlanModal(true);
+                                    }}
+                                >
+                                    <i className="bi bi-arrow-repeat"></i>
+                                    Renew Plan
+                                </button>
 
+                                <button
+                                    type="button"
+                                    className="dashboard-plan-btn change-plan-btn"
+                                    onClick={() => {
+                                        setPlanModalMode("CHANGE");
+                                        setShowPlanModal(true);
+                                    }}
+                                >
+                                    <i className="bi bi-box-seam"></i>
+                                    Change Plan
+                                </button>
                                 {userRole === "MANAGER" && (
                                     <button
                                         type="button"
@@ -1266,6 +1296,19 @@ function Dashboard() {
                     onClose={() => setShowWhatsAppModal(false)}
                     onConnected={async () => {
                         setShowWhatsAppModal(false);
+                        await load();
+                    }}
+                />
+            )}
+
+            {showPlanModal && (
+                <PlanModal
+                    open={showPlanModal}
+                    companyId={companyId}
+                    mode={planModalMode}
+                    onClose={() => setShowPlanModal(false)}
+                    onChanged={async () => {
+                        setShowPlanModal(false);
                         await load();
                     }}
                 />
