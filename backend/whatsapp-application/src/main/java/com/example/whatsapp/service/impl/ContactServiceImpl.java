@@ -5,15 +5,9 @@ import com.example.whatsapp.dto.broadcastdto.BroadcastAssignContactsDto;
 import com.example.whatsapp.dto.categorydto.CategoryIdDto;
 import com.example.whatsapp.dto.contactdto.*;
 
-import com.example.whatsapp.entity.BroadCastEntity;
-import com.example.whatsapp.entity.CategoryEntity;
-import com.example.whatsapp.entity.Company;
-import com.example.whatsapp.entity.ContactEntity;
+import com.example.whatsapp.entity.*;
 
-import com.example.whatsapp.repository.BroadcastRepository;
-import com.example.whatsapp.repository.CategoryRepository;
-import com.example.whatsapp.repository.CompanyRepository;
-import com.example.whatsapp.repository.ContactRepository;
+import com.example.whatsapp.repository.*;
 
 import com.example.whatsapp.service.ContactService;
 
@@ -24,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDateTime;
 import java.util.*;
 
 @Service
@@ -35,6 +30,7 @@ public class ContactServiceImpl implements ContactService {
     private final CategoryRepository categoryRepository;
     private final BroadcastRepository broadcastRepository;
     private final CompanyRepository companyRepository;
+    private final SubscriptionRepository subscriptionRepository;
 
     @Override
     public ContactResponseDto createContact(ContactCreateDto dto) {
@@ -47,7 +43,6 @@ public class ContactServiceImpl implements ContactService {
                         "Company not found"
                 ));
 
-        // Check duplicate phone only within the same company
         if (contactRepository.existsByPhoneAndCompany_Id(
                 phone, company.getId())) {
 
@@ -56,6 +51,7 @@ public class ContactServiceImpl implements ContactService {
                     "This phone number is already registered in your company"
             );
         }
+        validateContactLimit(company.getId());
 
         Long[] categoryIds = validateCategoryIds(dto.getCategoryIds());
 
@@ -123,8 +119,7 @@ public class ContactServiceImpl implements ContactService {
                         "Company not found"
                 ));
 
-        // Check duplicate phone within the target company,
-        // excluding the current contact
+
         if (contactRepository.existsByPhoneAndCompany_IdAndIdNot(
                 phone,
                 company.getId(),
@@ -134,6 +129,13 @@ public class ContactServiceImpl implements ContactService {
                     HttpStatus.CONFLICT,
                     "This phone number is already used by another contact in your company"
             );
+        }
+
+        if (!Objects.equals(
+                contact.getCompany().getId(),
+                company.getId())) {
+
+            validateContactLimit(company.getId());
         }
 
         Long[] categoryIds = validateCategoryIds(dto.getCategoryIds());
@@ -283,6 +285,60 @@ public class ContactServiceImpl implements ContactService {
         }
 
         return uniqueIds.toArray(new Long[0]);
+    }
+
+    private void validateContactLimit(Long companyId) {
+
+        SubscriptionEntity subscription = subscriptionRepository
+                .findFirstByCompanyIdAndStatusAndEndDateAfterOrderByEndDateDesc(
+                        companyId,
+                        SubscriptionEntity.Status.ACTIVE,
+                        LocalDateTime.now()
+                )
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.FORBIDDEN,
+                        "You do not have an active subscription. Please subscribe to a plan."
+                ));
+
+        if (subscription.getPlan() == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.INTERNAL_SERVER_ERROR,
+                    "No plan is associated with your active subscription."
+            );
+        }
+
+        Integer contactLimit = subscription.getPlan().getContactLimit();
+
+        if (contactLimit == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.INTERNAL_SERVER_ERROR,
+                    "Contact limit is not configured for your subscription plan."
+            );
+        }
+
+        // -1 means unlimited contacts
+        if (contactLimit == -1) {
+            return;
+        }
+
+        if (contactLimit < -1) {
+            throw new ResponseStatusException(
+                    HttpStatus.INTERNAL_SERVER_ERROR,
+                    "Invalid contact limit configuration."
+            );
+        }
+
+        long currentContactCount =
+                contactRepository.countByCompany_Id(companyId);
+
+        if (currentContactCount >= contactLimit) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "You have reached your contact limit of "
+                            + contactLimit
+                            + ". Please upgrade your subscription to add more contacts."
+            );
+        }
     }
 
     private ContactResponseDto mapToResponse(ContactEntity contact) {

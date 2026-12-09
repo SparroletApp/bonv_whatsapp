@@ -80,4 +80,8 @@ public interface ContactRepository extends JpaRepository<ContactEntity, Long> {
     List<ContactEntity> findAllByCategoryId(
             @Param("categoryId") Long categoryId
     );
+
+    long countByCompany_Id(Long companyId);
+
+
 }
