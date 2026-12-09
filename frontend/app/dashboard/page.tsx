@@ -1048,7 +1048,6 @@ function Dashboard() {
 
                                             <div className="subscription-overview-heading">
                                                 <div className="these-plan">
-                                                <h3>Active Plan : </h3>
                                                 <h2>
                                                     {activeSubscription.plan?.planName || "Current Plan"}
                                                 </h2>
