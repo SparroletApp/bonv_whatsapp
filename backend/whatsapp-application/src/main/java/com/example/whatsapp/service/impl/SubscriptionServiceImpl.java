@@ -419,7 +419,6 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         return target;
     }
 
-    /** Copies the plan's limits into the company's FeaturesEntity. Usage counters are left untouched. */
     private void syncFeatures(SubscriptionEntity sub) {
 
         PlanEntity p = sub.getPlan();
@@ -441,7 +440,6 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         f.setMessageLimit(p.getMessageLimit());
         f.setCampaignLimit(p.getCampaignLimit());
         f.setTemplateLimit(p.getTemplateLimit());
-
         featuresRepository.save(f);
     }
 
