@@ -72,7 +72,6 @@ public class SubscriptionServiceImpl implements SubscriptionService {
                 ));
     }
 
-    // Activate subscription without payment
     @Override
     @Transactional
     public SubscriptionResponse activateByAdmin(Long subscriptionId) {
@@ -130,7 +129,6 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         return SubscriptionResponse.from(saved);
     }
 
-    // Activate subscription after Razorpay payment
     @Override
     @Transactional
     public SubscriptionResponse activate(
@@ -268,14 +266,12 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         );
 
         subscriptionRepository.saveAll(overdue);
-
         log.info(
                 "Expired {} overdue subscriptions",
                 overdue.size()
         );
     }
 
-    // Assign plan to company without payment
     @Override
     @Transactional
     public SubscriptionResponse assignByAdmin(Long companyId, Long planId) {
@@ -309,8 +305,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         subscription.setCurrency("INR");
 
         subscription.setStatus(Status.PENDING);
-
-        LocalDateTime start = calculateNextStartDate(companyId);
+        LocalDateTime start = LocalDateTime.now();
 
         subscription.activateByAdmin(start);
 
