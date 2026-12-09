@@ -384,4 +384,13 @@ databaseChangeLog:
             path: sql/alter_plans_and_subscriptions.sql
             relativeToChangelogFile: true
 
+  - changeSet:
+      id: alter_contact_remove_unique_phone
+      author: amrutha
+      changes:
+        - sqlFile:
+            path: sql/alter_contact_remove_unique_phone.sql
+            relativeToChangelogFile: true
+
+
 
