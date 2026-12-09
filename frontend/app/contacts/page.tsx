@@ -96,7 +96,6 @@ function Contact() {
         });
     };
 
-    // Escape HTML before displaying Excel validation errors in SweetAlert
     const escapeHtml = (value: string) => {
         return value.replace(/[&<>"']/g, (character) => {
             const entities: Record<string, string> = {
@@ -111,7 +110,6 @@ function Contact() {
         });
     };
 
-    // Fetch contacts and categories
     const fetchContacts = useCallback(async () => {
         try {
             setLoading(true);
@@ -175,7 +173,6 @@ function Contact() {
         }
     }, []);
 
-    // Check TMS connection
     const checkTmsConnection = useCallback(async (): Promise<boolean> => {
         const companyId = getCompanyId();
 
@@ -206,7 +203,6 @@ function Contact() {
         }
     }, []);
 
-    // Initial loading
     useEffect(() => {
         if (initialCheckRef.current) {
             return;
@@ -218,7 +214,6 @@ function Contact() {
         void checkTmsConnection();
     }, [fetchContacts, checkTmsConnection]);
 
-    // Filter contacts
     const filteredContacts =
         selectedCategoryId === null
             ? contacts
@@ -228,7 +223,6 @@ function Contact() {
                   )
               );
 
-    // Pagination calculations
     const totalPages = Math.ceil(filteredContacts.length / rowsPerPage);
 
     const startIndex = (currentPage - 1) * rowsPerPage;
@@ -238,12 +232,10 @@ function Contact() {
         startIndex + rowsPerPage
     );
 
-    // Edit contact
     const openEditPage = (contact: ContactResponseDto) => {
         setEditingContactId(contact.id);
     };
 
-    // Change rows per page
     const handleRowsChange = (
         event: React.ChangeEvent<HTMLSelectElement>
     ) => {
@@ -251,7 +243,6 @@ function Contact() {
         setCurrentPage(1);
     };
 
-    // Delete contact
     const handleDelete = async (id: number) => {
         const result = await Swal.fire({
             title: "Are you sure?",
@@ -299,7 +290,6 @@ function Contact() {
         }
     };
 
-    // Format date
     const formatDate = (date: string | null) => {
         if (!date) {
             return "-";
@@ -318,7 +308,6 @@ function Contact() {
         });
     };
 
-    // Download Excel template
     const downloadExcelTemplate = () => {
         const sampleData = [
             {

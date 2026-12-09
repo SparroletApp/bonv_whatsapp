@@ -10,8 +10,6 @@ export interface PlanFormValues {
     durationInDays: number;
     features: string[];
     active: boolean;
-
-    // Limits (-1 = unlimited)
     userLimit: number;
     contactLimit: number;
     tagLimit: number;
@@ -57,7 +55,6 @@ const LIMIT_FIELDS: { key: LimitKey; label: string; defaultValue: number }[] = [
     { key: "templateLimit", label: "Templates", defaultValue: 10 },
 ];
 
-// Group the limit fields two per row so they use the same .bl-row layout as price/duration
 const LIMIT_ROWS = LIMIT_FIELDS.reduce<(typeof LIMIT_FIELDS)[]>((rows, field, i) => {
     if (i % 2 === 0) rows.push([field]);
     else rows[rows.length - 1].push(field);
@@ -114,7 +111,6 @@ function PlanForm({ initial, showActive = false, submitLabel, onSubmit, onCancel
         e.preventDefault();
         setError("");
 
-        // Include a feature that was typed but not added yet
         const pending = featureInput.trim();
         const allFeatures =
             pending && !hasFeature(features, pending) ? [...features, pending] : features;

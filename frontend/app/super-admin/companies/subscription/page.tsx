@@ -602,7 +602,6 @@ function CompanySubcription() {
                                         <td>
                                             <div className="subscription-action-buttons">
 
-                                                {/* Edit */}
                                                 <button
                                                     className="subscription-edit-btn"
                                                     disabled={actionLoading !== null}
@@ -612,7 +611,6 @@ function CompanySubcription() {
                                                     <i className="bi bi-pencil-square"></i>
                                                 </button>
 
-                                                {/* Renew this plan */}
                                                 {(subscription.status === "ACTIVE" ||
                                                     subscription.status === "EXPIRED") &&
                                                     getPlanId(subscription) && (
@@ -632,7 +630,6 @@ function CompanySubcription() {
                                                         </button>
                                                     )}
 
-                                                {/* Activate */}
                                                 {(subscription.status === "PENDING" ||
                                                     subscription.status === "EXPIRED") && (
                                                         <button
@@ -650,7 +647,6 @@ function CompanySubcription() {
                                                         </button>
                                                     )}
 
-                                                {/* Cancel */}
                                                 {(subscription.status === "PENDING" ||
                                                     subscription.status === "ACTIVE") && (
                                                         <button

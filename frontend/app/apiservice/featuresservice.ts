@@ -13,7 +13,6 @@ export interface FeaturesResponseDto {
     id: number;
     companyId: number;
 
-    // Plan the limits were copied from (null if none assigned)
     planId: number | null;
     planName: string | null;
 
@@ -110,7 +109,6 @@ const featuresService = {
         );
     },
 
-    // Copies the plan's limits onto the company's features (usage counts are kept)
     assignPlan: async (
         companyId: number,
         planId: number

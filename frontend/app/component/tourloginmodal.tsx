@@ -197,7 +197,6 @@ export default function TourLogin({ onClose }: TourLoginProps) {
 
             const message = getErrorMessage(error);
 
-            // Stop the connecting state before showing SweetAlert
             setLoading(false);
 
             await Swal.fire({

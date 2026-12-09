@@ -462,11 +462,7 @@ export default function BroadcastView() {
                                             </div>
                                         </td>
 
-                                        {/* <td>
-                                            <span className="broadcast-contact-category">
-                                                {contact.categoryName || "Uncategorized"}
-                                            </span>
-                                        </td> */}
+                                       
                                     </tr>
                                 ))}
                             </tbody>
@@ -742,11 +738,7 @@ export default function BroadcastView() {
                                                         </div>
                                                     </td>
 
-                                                    {/* <td>
-                                                        <span className="broadcast-contact-category">
-                                                            {contact.categoryName || "Uncategorized"}
-                                                        </span>
-                                                    </td> */}
+                                                  
                                                 </tr>
                                             );
                                         })}

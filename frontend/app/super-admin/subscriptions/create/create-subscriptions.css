@@ -1,15 +1,9 @@
 
-/* =====================================
-   CREATE SUBSCRIPTION PAGE
-===================================== */
-
 .create-subscription-page {
     width: 100%;
     min-height: 100vh;
     padding-bottom: 45px;
 }
-
-/* Header */
 
 .create-subscription-page .bl-header {
     display: flex;
@@ -32,8 +26,6 @@
     font-size: 14px;
     line-height: 1.6;
 }
-
-/* Company Form Card */
 
 .create-subscription-page .bl-form {
     display: flex;
@@ -81,18 +73,12 @@
     color: #a2b0ab;
 }
 
-/* =====================================
-   PLAN GRID
-===================================== */
-
 .create-subscription-page .plan-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 21px;
     margin-bottom: 28px;
 }
-
-/* Plan Card */
 
 .create-subscription-page .plan-card {
     position: relative;
@@ -126,7 +112,6 @@
     box-shadow: 0 7px 23px rgba(6, 78, 69, 0.10);
 }
 
-/* Selected indicator */
 
 .create-subscription-page .plan-card-selected::after {
     content: "✓";
@@ -145,8 +130,6 @@
     font-weight: 800;
 }
 
-/* Plan Name */
-
 .create-subscription-page .plan-card-name {
     margin-bottom: 17px;
     padding-right: 25px;
@@ -156,8 +139,6 @@
     letter-spacing: -0.3px;
     line-height: 1.4;
 }
-
-/* Price */
 
 .create-subscription-page .plan-card-price {
     margin-bottom: 5px;
@@ -174,8 +155,6 @@
     font-size: 13px;
     font-weight: 550;
 }
-
-/* Features */
 
 .create-subscription-page .plan-card-features {
     display: flex;
@@ -209,10 +188,6 @@
 .create-subscription-page .plan-card-selected .plan-card-features li::before {
     color: #064e45;
 }
-
-/* =====================================
-   ACTION BUTTONS
-===================================== */
 
 .create-subscription-page .bl-actions {
     display: flex;
@@ -267,10 +242,6 @@
     cursor: not-allowed;
 }
 
-/* =====================================
-   ALERTS
-===================================== */
-
 .create-subscription-page .bl-alert {
     padding: 13px 17px;
     margin-bottom: 20px;
@@ -291,10 +262,6 @@
     border: 1px solid #cfe4f8;
 }
 
-/* =====================================
-   EMPTY / LOADING
-===================================== */
-
 .create-subscription-page .bl-empty {
     padding: 35px 20px;
     color: #87958f;
@@ -308,10 +275,6 @@
     border: 1px dashed #dce7e2;
     border-radius: 12px;
 }
-
-/* =====================================
-   RESPONSIVE DESIGN
-===================================== */
 
 @media (max-width: 1100px) {
     .create-subscription-page .plan-grid {

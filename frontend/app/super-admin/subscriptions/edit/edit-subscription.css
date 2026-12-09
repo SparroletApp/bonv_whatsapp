@@ -1,15 +1,10 @@
 
-/* =====================================
-   EDIT SUBSCRIPTION PAGE
-===================================== */
-
 .edit-subscription-page {
     width: 100%;
     min-height: 100vh;
     padding-bottom: 45px;
 }
 
-/* Header */
 
 .edit-subscription-page .bl-header {
     display: flex;
@@ -34,8 +29,6 @@
     line-height: 1.7;
 }
 
-/* Main Detail Card */
-
 .edit-subscription-page > .bl-card {
     padding: 28px;
     background: #ffffff;
@@ -43,8 +36,6 @@
     border-radius: 13px;
     box-shadow: 0 4px 16px rgba(20, 55, 45, 0.045);
 }
-
-/* Subscription Header */
 
 .edit-subscription-page .subscription-detail-head {
     display: flex;
@@ -68,8 +59,6 @@
     font-size: 13px;
     font-weight: 550;
 }
-
-/* Status Badge */
 
 .edit-subscription-page .bl-badge {
     display: inline-flex;
@@ -114,9 +103,6 @@
     border: 1px solid #f4d9c3;
 }
 
-/* =====================================
-   SUBSCRIPTION DETAILS GRID
-===================================== */
 
 .edit-subscription-page .subscription-detail-grid {
     display: grid;
@@ -157,7 +143,6 @@
     line-height: 1.5;
 }
 
-/* Amount Paid */
 
 .edit-subscription-page .subscription-detail-grid > div:first-child {
     background: linear-gradient(135deg, #edf7f1, #f8fbf9);
@@ -169,16 +154,11 @@
     font-size: 21px;
 }
 
-/* Payment ID */
 
 .edit-subscription-page .subscription-detail-grid > div:nth-child(5) dd {
     font-size: 13px;
     font-weight: 600;
 }
-
-/* =====================================
-   INCLUDED FEATURES
-===================================== */
 
 .edit-subscription-page .subscription-detail-features {
     margin-bottom: 15px;
@@ -208,10 +188,6 @@
     font-weight: 600;
     line-height: 1.5;
 }
-
-/* =====================================
-   ACTION BUTTONS
-===================================== */
 
 .edit-subscription-page .bl-actions {
     display: flex;
@@ -267,9 +243,6 @@
     cursor: not-allowed;
 }
 
-/* =====================================
-   ALERTS
-===================================== */
 
 .edit-subscription-page .bl-alert {
     padding: 13px 17px;
@@ -285,18 +258,12 @@
     border: 1px solid #f5d0cc;
 }
 
-/* Loading */
-
 .edit-subscription-page .bl-empty {
     padding: 35px 20px;
     color: #87958f;
     text-align: center;
     font-size: 14px;
 }
-
-/* =====================================
-   RESPONSIVE DESIGN
-===================================== */
 
 @media (max-width: 900px) {
     .edit-subscription-page .subscription-detail-grid {
