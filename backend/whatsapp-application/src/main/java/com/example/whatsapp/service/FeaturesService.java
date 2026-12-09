@@ -23,6 +23,6 @@ public interface FeaturesService {
             Long companyId,
             String feature
     );
-    void deleteFeatures(Long companyId);
 
+    void deleteFeatures(Long companyId);
 }

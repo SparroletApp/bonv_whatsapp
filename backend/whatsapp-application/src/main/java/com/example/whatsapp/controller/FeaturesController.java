@@ -21,7 +21,6 @@ public class FeaturesController {
     public ResponseEntity<FeaturesResponse> getFeatures(
             @RequestBody @Valid CompanyFeatureRequest request
     ) {
-
         return ResponseEntity.ok(
                 featuresService.getFeatures(request.getCompanyId())
         );
@@ -31,17 +30,15 @@ public class FeaturesController {
     public ResponseEntity<FeaturesResponse> createFeatures(
             @RequestBody @Valid CompanyFeatureRequest request
     ) {
-
         return ResponseEntity.ok(
                 featuresService.createFeatures(request.getCompanyId())
         );
     }
 
-    @PostMapping("/limits")
+    @PutMapping("/limits")
     public ResponseEntity<FeaturesResponse> updateLimits(
             @RequestBody @Valid FeaturesUpdateRequest request
     ) {
-
         return ResponseEntity.ok(
                 featuresService.updateLimits(
                         request.getCompanyId(),
@@ -50,11 +47,10 @@ public class FeaturesController {
         );
     }
 
-    @PostMapping("/usage")
+    @PutMapping("/usage")
     public ResponseEntity<FeaturesResponse> updateUsage(
             @RequestBody @Valid FeatureUsageUpdateRequest request
     ) {
-
         return ResponseEntity.ok(
                 featuresService.updateUsage(
                         request.getCompanyId(),
@@ -67,19 +63,15 @@ public class FeaturesController {
     public ResponseEntity<String> deleteFeatures(
             @RequestBody @Valid CompanyFeatureRequest request
     ) {
-
         featuresService.deleteFeatures(request.getCompanyId());
 
-        return ResponseEntity.ok(
-                "Features deleted successfully"
-        );
+        return ResponseEntity.ok("Features deleted successfully");
     }
 
     @PostMapping("/check")
     public ResponseEntity<FeatureCheckResponse> checkFeature(
             @RequestBody @Valid FeatureCheckRequest request
     ) {
-
         return ResponseEntity.ok(
                 featuresService.checkFeature(
                         request.getCompanyId(),
