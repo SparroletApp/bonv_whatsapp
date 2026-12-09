@@ -89,7 +89,6 @@ function CreateFeatures() {
         return Number(storedCompanyId);
     };
 
-    // CREATE FEATURES
     const handleCreate = async () => {
 
         const companyId = getCompanyId();
@@ -148,7 +147,6 @@ function CreateFeatures() {
         }
     };
 
-    // DELETE FEATURES
     const handleDelete = async () => {
 
         const companyId = getCompanyId();
@@ -207,7 +205,6 @@ function CreateFeatures() {
         }
     };
 
-    // FEATURE LIST
     const featureList: FeatureConfig[] = created
         ? FEATURE_FIELDS.map((field) => ({
             name: field.name,

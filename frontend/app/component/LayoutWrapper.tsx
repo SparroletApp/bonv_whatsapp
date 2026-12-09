@@ -47,7 +47,6 @@ export default function LayoutWrapper({
         pathname === "/super-admin/login" ||
         pathname === "/forget-password";
 
-    // Load available subscription plans.
     const loadPlans = useCallback(async () => {
         try {
             const activePlans = await plansService.getActive();
@@ -60,7 +59,6 @@ export default function LayoutWrapper({
         }
     }, []);
 
-    // Check company's active subscription.
     const checkSubscription = useCallback(async () => {
         const currentRole = (
             sessionStorage.getItem("role") || ""
@@ -68,13 +66,12 @@ export default function LayoutWrapper({
 
         setRole(currentRole);
 
-        // Admin does not require a subscription.
         if (currentRole === "ADMIN") {
             setStatus("ACTIVE");
             return;
         }
 
-        // Only company users require subscription validation.
+
         if (currentRole !== "MANAGER" && currentRole !== "STAFF") {
             setStatus("ACTIVE");
             return;
@@ -133,7 +130,6 @@ export default function LayoutWrapper({
         checkSubscription();
     }, [checkSubscription]);
 
-    // Verify payment after Razorpay checkout succeeds.
     const verifyPayment = async (
         payload: PaymentVerifyRequestDto
     ) => {
@@ -196,7 +192,6 @@ export default function LayoutWrapper({
         }
     };
 
-    // Start Razorpay checkout.
     const handlePayment = async () => {
         const companyId = Number(
             sessionStorage.getItem("companyId")
@@ -216,7 +211,7 @@ export default function LayoutWrapper({
             setPaymentLoading(true);
             setError("");
 
-            // Load Razorpay checkout script.
+
             const scriptLoaded = await loadRazorpayScript();
 
             if (!scriptLoaded) {
@@ -225,7 +220,6 @@ export default function LayoutWrapper({
                 );
             }
 
-            // Create subscription payment order.
             const order: PaymentOrderDto =
                 await paymentService.createOrder({
                     companyId,
@@ -238,7 +232,7 @@ export default function LayoutWrapper({
                 );
             }
 
-            // Open Razorpay checkout.
+
             paymentService.openCheckout(order, {
                 onSuccess: async (payload) => {
                     await verifyPayment(payload);
@@ -286,7 +280,6 @@ export default function LayoutWrapper({
     const shouldCheck =
         role === "MANAGER" || role === "STAFF";
 
-    // Prevent application access during subscription validation.
     if (
         (status === "CHECKING" && role !== "ADMIN") ||
         (!role && status === "CHECKING")

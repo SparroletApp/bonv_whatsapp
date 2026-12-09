@@ -1,6 +1,5 @@
 import api from "./apiservice";
 
-// Works whether your axios instance returns the AxiosResponse or already unwraps .data
 export const unwrap = <T,>(r: any): T =>
     (r && typeof r === "object" && "data" in r && "status" in r ? r.data : r) as T;
 
