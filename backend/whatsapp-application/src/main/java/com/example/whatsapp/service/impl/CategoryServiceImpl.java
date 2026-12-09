@@ -175,77 +175,64 @@ public class CategoryServiceImpl implements CategoryService {
                 .toList();
     }
 
-    /**
-     * Validate category count against the company's active subscription plan.
-     *
-     * tagLimit = -1 means unlimited.
-     */
-    private void validateCategoryLimit(
-            Long companyId,
-            Long excludeCategoryId) {
+    private void validateCategoryLimit(Long companyId, Long excludeCategoryId) {
 
         LocalDateTime now = LocalDateTime.now();
 
-        // Find the currently active subscription for this company.
-        List<SubscriptionEntity> subscriptions =
-                subscriptionRepository
-                        .findByCompany_IdAndStatusAndStartDateLessThanEqualAndEndDateGreaterThanOrderByStartDateDesc(
-                                companyId,
-                                SubscriptionEntity.Status.ACTIVE,
-                                now,
-                                now
-                        );
-
-        SubscriptionEntity activeSubscription = subscriptions.stream()
+        SubscriptionEntity subscription = subscriptionRepository
+                .findByCompany_IdAndStatusAndStartDateLessThanEqualAndEndDateGreaterThanOrderByStartDateDesc(
+                        companyId,
+                        SubscriptionEntity.Status.ACTIVE,
+                        now,
+                        now
+                )
+                .stream()
                 .findFirst()
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.FORBIDDEN,
-                        "No active subscription found for this company. Please activate a plan."
+                        "No active subscription found. Please activate a plan."
                 ));
 
-        PlanEntity plan = activeSubscription.getPlan();
+        PlanEntity plan = subscription.getPlan();
 
         if (plan == null || plan.getTagLimit() == null) {
             throw new ResponseStatusException(
                     HttpStatus.INTERNAL_SERVER_ERROR,
-                    "Category limit is not configured for this plan"
+                    "Tag limit is not configured in the active plan."
             );
         }
 
         int tagLimit = plan.getTagLimit();
 
-        if (tagLimit < 0) {
+        if (tagLimit == -1) {
             return;
         }
 
-        long categoryCount;
+        // Count categories belonging to this company
+        long existingCategoryCount;
 
         if (excludeCategoryId != null) {
-
-            categoryCount = categoryRepository
-                    .countByCompany_IdAndIdNot(
+            existingCategoryCount =
+                    categoryRepository.countByCompany_IdAndIdNot(
                             companyId,
                             excludeCategoryId
                     );
-
         } else {
-
-            categoryCount = categoryRepository
-                    .countByCompany_Id(companyId);
+            existingCategoryCount =
+                    categoryRepository.countByCompany_Id(companyId);
         }
 
-        // Check plan limit
-        if (categoryCount >= tagLimit) {
+        if (existingCategoryCount >= tagLimit) {
 
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
-                    "Category limit reached! Your "
+                    "Tag limit reached! Your "
                             + plan.getPlanName()
                             + " plan allows only "
                             + tagLimit
-                            + " categories. You have already used "
-                            + categoryCount
-                            + " categories. Please upgrade your plan."
+                            + " tags. You have already used "
+                            + existingCategoryCount
+                            + " tags. Please upgrade your plan."
             );
         }
     }
