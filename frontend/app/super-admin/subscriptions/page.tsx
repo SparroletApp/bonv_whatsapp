@@ -23,13 +23,9 @@ function SubscriptionsContent() {
     const [error, setError] = useState("");
     const [busyId, setBusyId] = useState<number | null>(null);
     const [showChange, setShowChange] = useState(false);
-
     const companyId = Number(companyParam);
     const hasCompany = companyParam !== "" && Number.isInteger(companyId) && companyId > 0;
-
-    // Queued plan (downgrade / renew). Taken from the list, so no extra API call.
     const upcoming = subs.find((s) => s.status === "UPCOMING") ?? null;
-
     const load = useCallback(async (id: number) => {
         setLoading(true);
         setError("");

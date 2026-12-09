@@ -96,8 +96,6 @@
     border-radius: 10px;
 }
 
-/* Section headings */
-
 .cp-section-heading {
     display: flex;
     justify-content: space-between;
@@ -118,8 +116,6 @@
     font-size: 12px;
     font-weight: 600;
 }
-
-/* Active subscription */
 
 .cp-active-section {
     margin-bottom: 30px;
@@ -274,8 +270,6 @@
     color: #84918a;
 }
 
-/* Upcoming plan */
-
 .cp-upcoming-card {
     margin: -9px 0 27px;
     padding: 16px 19px;
@@ -316,8 +310,6 @@
     font-weight: 800;
 }
 
-/* Plan cards */
-
 .cp-plans-section {
     margin-top: 12px;
 }
@@ -346,8 +338,6 @@
     box-shadow: 0 8px 22px rgba(6, 78, 69, 0.08);
     transform: translateY(-2px);
 }
-
-/* Green border for active plan */
 
 .cp-card-current {
     border: 1.8px solid #07875e;
@@ -528,8 +518,6 @@
     cursor: not-allowed;
 }
 
-/* Confirmation panel */
-
 .cp-confirm-panel {
     display: flex;
     gap: 15px;
@@ -624,8 +612,6 @@
     cursor: not-allowed;
 }
 
-/* Alerts, loading and empty state */
-
 .cp-alert {
     padding: 12px 15px;
     border-radius: 8px;
@@ -670,8 +656,6 @@
     animation: cpSpin 0.7s linear infinite;
 }
 
-/* Animations */
-
 @keyframes cpFadeIn {
     from {
         opacity: 0;
@@ -698,7 +682,6 @@
     }
 }
 
-/* Responsive */
 
 @media (max-width: 850px) {
     .cp-grid {

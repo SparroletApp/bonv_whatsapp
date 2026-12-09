@@ -1,8 +1,4 @@
 
-/* ================================
-   USER PLAN MODAL
-================================ */
-
 .user-plan-overlay {
     position: fixed;
     inset: 0;
@@ -39,10 +35,6 @@
         transform: translateY(0) scale(1);
     }
 }
-
-/* ================================
-   HEADER
-================================ */
 
 .user-plan-header {
     display: flex;
@@ -96,10 +88,6 @@
     cursor: not-allowed;
 }
 
-/* ================================
-   BODY
-================================ */
-
 .user-plan-body {
     padding: 25px 26px;
     overflow-y: auto;
@@ -129,10 +117,6 @@
     font-size: 14px;
 }
 
-/* ================================
-   ERROR MESSAGE
-================================ */
-
 .user-plan-error {
     padding: 13px 16px;
     margin-bottom: 16px;
@@ -143,10 +127,6 @@
     font-size: 13px;
     line-height: 1.5;
 }
-
-/* ================================
-   CURRENT PLAN - RENEW
-================================ */
 
 .user-current-plan {
     padding: 24px;
@@ -216,10 +196,6 @@
     color: #16816f;
 }
 
-/* ================================
-   RENEW PLAN SELECT BUTTON
-================================ */
-
 .user-plan-card {
     width: 100%;
     margin-top: 22px;
@@ -244,10 +220,6 @@
     background: #eaf6f1;
     color: #08745f;
 }
-
-/* ================================
-   CHANGE PLAN LIST
-================================ */
 
 .user-plan-list {
     display: flex;
@@ -318,10 +290,6 @@
     font-weight: 700;
 }
 
-/* ================================
-   PAYMENT SUMMARY
-================================ */
-
 .user-plan-payment {
     display: flex;
     align-items: center;
@@ -351,10 +319,6 @@
     font-size: 15px;
     font-weight: 700;
 }
-
-/* ================================
-   FOOTER
-================================ */
 
 .user-plan-footer {
     display: flex;
@@ -406,9 +370,39 @@
     box-shadow: none;
 }
 
-/* ================================
-   RESPONSIVE
-================================ */
+.user-plan-option.active-plan {
+    border: 2px solid #064e45;
+    background: #edf8f5;
+    position: relative;
+}
+
+.user-plan-title-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.active-plan-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 20px;
+    background: #064e45;
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+}
+
+.user-plan-option.selected {
+    border: 2px solid #064e45;
+    background: #e3f3ee;
+}
+
+.user-plan-option:hover {
+    border-color: #064e45;
+}
 
 @media (max-width: 600px) {
     .user-plan-overlay {

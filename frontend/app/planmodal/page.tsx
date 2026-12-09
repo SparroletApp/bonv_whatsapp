@@ -148,16 +148,10 @@ function PlanModal({
                             result?.status === "ACTIVE" ||
                             result?.status === "UPCOMING"
                         ) {
-                            // Stop processing
+
                             setBusy(false);
-
-                            // Refresh subscription data
                             onChanged?.();
-
-                            // Close modal
                             onClose();
-
-                            // Show success message
                             await Swal.fire({
                                 icon: "success",
                                 title: "Payment successful!",
@@ -308,37 +302,54 @@ function PlanModal({
                                 </div>
                             )}
 
-                            {mode === "CHANGE" && (
-                                <div className="user-plan-list">
-                                    {plans.map((plan) => (
-                                        <button
-                                            key={plan.id}
-                                            className={`user-plan-option ${selectedPlan?.id === plan.id
-                                                    ? "selected"
-                                                    : ""
-                                                }`}
-                                            onClick={() => setSelectedPlan(plan)}
-                                        >
-                                            <div className="user-plan-option-top">
-                                                <div>
-                                                    <h3>{plan.planName}</h3>
-                                                    <p>{plan.durationInDays} days subscription</p>
-                                                </div>
+                           {mode === "CHANGE" && (
+    <div className="user-plan-list">
+        {plans.map((plan) => {
+            const isActivePlan =
+                activeSubscription?.plan?.id === plan.id;
 
-                                                <div className="user-plan-option-price">
-                                                    {formatPrice(plan.price, "INR")}
-                                                </div>
-                                            </div>
+            const isSelected =
+                selectedPlan?.id === plan.id;
 
-                                            {selectedPlan?.id === plan.id && (
-                                                <span className="user-plan-selected">
-                                                    Selected
-                                                </span>
-                                            )}
-                                        </button>
-                                    ))}
-                                </div>
-                            )}
+            return (
+                <button
+                    key={plan.id}
+                    className={`user-plan-option
+                        ${isActivePlan ? "active-plan" : ""}
+                        ${isSelected ? "selected" : ""}
+                    `}
+                    onClick={() => setSelectedPlan(plan)}
+                >
+                    <div className="user-plan-option-top">
+                        <div>
+                            <div className="user-plan-title-row">
+                                <h3>{plan.planName}</h3>
+
+                                {isActivePlan && (
+                                    <span className="active-plan-badge">
+                                        ACTIVE PLAN
+                                    </span>
+                                )}
+                            </div>
+
+                            <p>{plan.durationInDays} days subscription</p>
+                        </div>
+
+                        <div className="user-plan-option-price">
+                            {formatPrice(plan.price, "INR")}
+                        </div>
+                    </div>
+
+                    {isSelected && (
+                        <span className="user-plan-selected">
+                            Selected
+                        </span>
+                    )}
+                </button>
+            );
+        })}
+    </div>
+)}
 
                             {selectedPlan && (
                                 <div className="user-plan-payment">
