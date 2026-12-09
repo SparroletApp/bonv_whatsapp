@@ -47,6 +47,15 @@ function EditPlans() {
                 durationInDays: values.durationInDays,
                 features: values.features,
                 active: values.active,
+
+                userLimit: values.userLimit,
+                contactLimit: values.contactLimit,
+                tagLimit: values.tagLimit,
+                botFlowLimit: values.botFlowLimit,
+                botReplyLimit: values.botReplyLimit,
+                messageLimit: values.messageLimit,
+                campaignLimit: values.campaignLimit,
+                templateLimit: values.templateLimit,
             });
 
             localStorage.removeItem("plans_edit_id");
@@ -77,8 +86,17 @@ function EditPlans() {
                         planName: plan.planName,
                         price: plan.price,
                         durationInDays: plan.durationInDays,
-                        features: plan.features,
+                        features: plan.features ?? [],
                         active: plan.active,
+
+                        userLimit: plan.userLimit,
+                        contactLimit: plan.contactLimit,
+                        tagLimit: plan.tagLimit,
+                        botFlowLimit: plan.botFlowLimit,
+                        botReplyLimit: plan.botReplyLimit,
+                        messageLimit: plan.messageLimit,
+                        campaignLimit: plan.campaignLimit,
+                        templateLimit: plan.templateLimit,
                     }}
                     showActive
                     submitLabel="Save changes"
