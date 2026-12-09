@@ -45,6 +45,12 @@ const subscriptionService = {
         api.post<SubscriptionResponseDto>(
             `/subscriptions/${id}/admin-activate`
         ),
+
+    assignByAdmin: (companyId: number, planId: number) =>
+        api.post<SubscriptionResponseDto>(
+            `/subscriptions/company/${companyId}/admin-assign`,
+            { planId }
+        ),
 };
 
 export default subscriptionService;
