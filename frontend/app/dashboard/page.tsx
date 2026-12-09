@@ -1048,457 +1048,430 @@ function Dashboard() {
 
                                             <div className="subscription-overview-heading">
                                                 <div className="these-plan">
-                                                <h2>
-                                                    {activeSubscription.plan?.planName || "Current Plan"}
-                                                </h2>
+                                                    <h2>
+                                                        {activeSubscription.plan?.planName || "Current Plan"}
+                                                    </h2>
+                                                </div>
+                                                <span className="subscription-status-active">
+                                                    ACTIVE
+                                                </span>
                                             </div>
-                                            <span className="subscription-status-active">
-                                                ACTIVE
-                                            </span>
+                                            <div className="subscription-days-left">
+                                                <strong>
+                                                    {getRemainingDays(activeSubscription.endDate)}
+                                                </strong>
+                                                <span>days remaining</span>
+                                            </div>
+
                                         </div>
-
-
-
-
-
-                                        <div className="subscription-days-left">
-                                            <strong>
-                                                {getRemainingDays(activeSubscription.endDate)}
-                                            </strong>
-                                            <span>days remaining</span>
-                                        </div>
-
                                     </div>
-                                    </div>
-                        )}
-
-                        {upcomingSubscription && (
-                            <div className="subscription-overview-card upcoming-subscription-card">
-
-                                <div className="subscription-overview-icon upcoming-icon">
-                                    <i className="bi bi-calendar2-plus-fill"></i>
-                                </div>
-
-                                <div className="subscription-overview-content">
-
-                                    <div className="subscription-overview-heading">
-                                        <h3>Upcoming Plan</h3>
-                                        <span className="subscription-status-upcoming">
-                                            UPCOMING
-                                        </span>
-                                    </div>
-
-                                    <h2>
-                                        {upcomingSubscription.plan?.planName || "Upcoming Plan"}
-                                    </h2>
-
-
-
-                                    <div className="upcoming-start-info">
-                                        <i className="bi bi-info-circle"></i>
-                                        This plan will activate after your current
-                                        subscription ends.
-                                    </div>
-
-                                </div>
-                            </div>
-                        )}
-
-                    </div>
-                )}
-
-            {error && (
-                <div className="dashboard-error">
-                    {error}
-                </div>
-            )}
-
-            <div className="dashboard-stats">
-                {stats.map((item) => (
-                    <div
-                        className="stat-card"
-                        key={item.title}
-                    >
-                        <div className="stat-card-top">
-
-                            <div className={`stat-icon ${item.type}`}>
-                                <i className={`bi ${item.icon}`}></i>
-                            </div>
-
-                            <span className="stat-change">
-                                {item.badge}
-                            </span>
-
-                        </div>
-
-                        <div className="stat-info">
-                            <p>{item.title}</p>
-
-                            <h2>
-                                {loading ? "…" : item.value}
-                            </h2>
-
-                            <span>{item.description}</span>
-                        </div>
-                    </div>
-                ))}
-            </div>
-
-            <div className="dashboard-middle">
-
-                <div className="dashboard-panel analytics-panel">
-
-                    <div className="panel-header">
-                        <div>
-                            <h3>Get Started</h3>
-                            <p>
-                                Create something new for your customers
-                            </p>
-                        </div>
-                    </div>
-
-                    <div className="create-actions">
-
-                        <button
-                            className="create-card campaign"
-                            onClick={() =>
-                                nav.push(ROUTES.createCampaign)
-                            }
-                        >
-                            <div className="create-card-icon">
-                                <i className="bi bi-megaphone"></i>
-                            </div>
-
-                            <h4>Create Campaign</h4>
-
-                            <p>
-                                Send an approved template to a group
-                                of contacts.
-                            </p>
-
-                            <span className="create-card-meta">
-                                {campaigns.length} campaign
-                                {campaigns.length === 1 ? "" : "s"} so far
-                            </span>
-
-                            <span className="create-card-cta">
-                                + New campaign{" "}
-                                <i className="bi bi-arrow-right"></i>
-                            </span>
-                        </button>
-
-                        <button
-                            className="create-card template"
-                            onClick={() =>
-                                nav.push(ROUTES.templates)
-                            }
-                        >
-                            <div className="create-card-icon">
-                                <i className="bi bi-file-earmark-plus"></i>
-                            </div>
-
-                            <h4>Create Template</h4>
-
-                            <p>
-                                Design a message and submit it to Meta
-                                for approval.
-                            </p>
-
-                            <span className="create-card-meta">
-                                {templates.length} total · {approved}{" "}
-                                approved · {pendingTpl} pending
-                            </span>
-
-                            <span className="create-card-cta">
-                                + New template{" "}
-                                <i className="bi bi-arrow-right"></i>
-                            </span>
-                        </button>
-
-                    </div>
-                </div>
-
-                <div className="dashboard-panel quick-actions-panel">
-
-                    <div className="panel-header">
-                        <div>
-                            <h3>Quick Actions</h3>
-                            <p>Manage your WhatsApp easily</p>
-                        </div>
-                    </div>
-
-                    <div className="quick-actions-list">
-
-                        <button
-                            className="quick-action"
-                            onClick={() =>
-                                nav.push(ROUTES.contacts)
-                            }
-                        >
-                            <div className="quick-action-icon green">
-                                <i className="bi bi-person-plus"></i>
-                            </div>
-
-                            <div>
-                                <h4>Contacts</h4>
-                                <p>{num(contacts)} saved contacts</p>
-                            </div>
-
-                            <i className="bi bi-arrow-up-right action-arrow"></i>
-                        </button>
-
-                        <button
-                            className="quick-action"
-                            onClick={() =>
-                                nav.push(ROUTES.campaigns)
-                            }
-                        >
-                            <div className="quick-action-icon blue">
-                                <i className="bi bi-megaphone"></i>
-                            </div>
-
-                            <div>
-                                <h4>All Campaigns</h4>
-                                <p>View counts and recipients</p>
-                            </div>
-
-                            <i className="bi bi-arrow-up-right action-arrow"></i>
-                        </button>
-
-                        <button
-                            className="quick-action"
-                            onClick={() =>
-                                nav.push(ROUTES.templates)
-                            }
-                        >
-                            <div className="quick-action-icon purple">
-                                <i className="bi bi-file-earmark-text"></i>
-                            </div>
-
-                            <div>
-                                <h4>All Templates</h4>
-                                <p>
-                                    {templates.length} in your account
-                                </p>
-                            </div>
-
-                            <i className="bi bi-arrow-up-right action-arrow"></i>
-                        </button>
-
-                        <button
-                            className="quick-action"
-                            onClick={() =>
-                                nav.push(ROUTES.inbox)
-                            }
-                        >
-                            <div className="quick-action-icon orange">
-                                <i className="bi bi-chat-left-text"></i>
-                            </div>
-
-                            <div>
-                                <h4>Open Inbox</h4>
-
-                                <p>
-                                    {unread} unread message
-                                    {unread === 1 ? "" : "s"}
-                                </p>
-                            </div>
-
-                            <i className="bi bi-arrow-up-right action-arrow"></i>
-                        </button>
-
-                    </div>
-                </div>
-            </div>
-
-            <div className="dashboard-bottom">
-                <div className="dashboard-panel recent-activity-panel">
-                    <div className="panel-header">
-                        <div>
-                            <h3>Recent Activity</h3>
-                            <p>Latest campaigns</p>
-                        </div>
-                        <button
-                            className="view-all-btn"
-                            onClick={() =>
-                                nav.push(ROUTES.campaigns)
-                            }
-                        >
-                            View All{" "}
-                            <i className="bi bi-arrow-right"></i>
-                        </button>
-                    </div>
-
-                    <div className="activity-table-wrapper">
-
-                        <table className="activity-table">
-
-                            <thead>
-                                <tr>
-                                    <th>NAME</th>
-                                    <th>TEMPLATE</th>
-                                    <th>DATE</th>
-                                    <th>MESSAGES</th>
-                                    <th>STATUS</th>
-                                </tr>
-                            </thead>
-
-                            <tbody>
-
-                                {!loading && recent.length === 0 && (
-                                    <tr>
-                                        <td
-                                            colSpan={5}
-                                            className="activity-empty"
-                                        >
-                                            No campaigns yet. Create
-                                            your first campaign above.
-                                        </td>
-                                    </tr>
                                 )}
 
-                                {recent.map((item) => (
-                                    <tr
-                                        key={item.id}
-                                        className="activity-row"
+                                {upcomingSubscription && (
+                                    <div className="subscription-overview-card upcoming-subscription-card">
+
+                                        <div className="subscription-overview-icon upcoming-icon">
+                                            <i className="bi bi-calendar2-plus-fill"></i>
+                                        </div>
+
+                                        <div className="subscription-overview-content">
+
+                                            <div className="subscription-overview-heading">
+                                                <h3>Upcoming Plan</h3>
+                                                <span className="subscription-status-upcoming">
+                                                    UPCOMING
+                                                </span>
+                                            </div>
+
+                                            <h2>
+                                                {upcomingSubscription.plan?.planName || "Upcoming Plan"}
+                                            </h2>
+
+                                            <div className="upcoming-start-info">
+                                                <i className="bi bi-info-circle"></i>
+                                                This plan will activate after your current
+                                                subscription ends.
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                        {error && (
+                            <div className="dashboard-error">
+                                {error}
+                            </div>
+                        )}
+                        <div className="dashboard-stats">
+                            {stats.map((item) => (
+                                <div
+                                    className="stat-card"
+                                    key={item.title}>
+                                    <div className="stat-card-top">
+                                        <div className={`stat-icon ${item.type}`}>
+                                            <i className={`bi ${item.icon}`}></i>
+                                        </div>
+                                        <span className="stat-change">
+                                            {item.badge}
+                                        </span>
+                                    </div>
+                                    <div className="stat-info">
+                                        <p>{item.title}</p>
+                                        <h2>
+                                            {loading ? "…" : item.value}
+                                        </h2>
+                                        <span>{item.description}</span>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                        <div className="dashboard-middle">
+                            <div className="dashboard-panel analytics-panel">
+                                <div className="panel-header">
+                                    <div>
+                                        <h3>Get Started</h3>
+                                        <p>
+                                            Create something new for your customers
+                                        </p>
+                                    </div>
+                                </div>
+                                <div className="create-actions">
+                                    <button
+                                        className="create-card campaign"
+                                        onClick={() =>
+                                            nav.push(ROUTES.createCampaign)
+                                        }>
+                                        <div className="create-card-icon">
+                                            <i className="bi bi-megaphone"></i>
+                                        </div>
+                                        <h4>Create Campaign</h4>
+                                        <p>
+                                            Send an approved template to a group
+                                            of contacts.
+                                        </p>
+                                        <span className="create-card-meta">
+                                            {campaigns.length} campaign
+                                            {campaigns.length === 1 ? "" : "s"} so far
+                                        </span>
+
+                                        <span className="create-card-cta">
+                                            + New campaign{" "}
+                                            <i className="bi bi-arrow-right"></i>
+                                        </span>
+                                    </button>
+
+                                    <button
+                                        className="create-card template"
+                                        onClick={() =>
+                                            nav.push(ROUTES.templates)
+                                        }
+                                    >
+                                        <div className="create-card-icon">
+                                            <i className="bi bi-file-earmark-plus"></i>
+                                        </div>
+
+                                        <h4>Create Template</h4>
+
+                                        <p>
+                                            Design a message and submit it to Meta
+                                            for approval.
+                                        </p>
+
+                                        <span className="create-card-meta">
+                                            {templates.length} total · {approved}{" "}
+                                            approved · {pendingTpl} pending
+                                        </span>
+
+                                        <span className="create-card-cta">
+                                            + New template{" "}
+                                            <i className="bi bi-arrow-right"></i>
+                                        </span>
+                                    </button>
+
+                                </div>
+                            </div>
+
+                            <div className="dashboard-panel quick-actions-panel">
+
+                                <div className="panel-header">
+                                    <div>
+                                        <h3>Quick Actions</h3>
+                                        <p>Manage your WhatsApp easily</p>
+                                    </div>
+                                </div>
+
+                                <div className="quick-actions-list">
+
+                                    <button
+                                        className="quick-action"
+                                        onClick={() =>
+                                            nav.push(ROUTES.contacts)
+                                        }
+                                    >
+                                        <div className="quick-action-icon green">
+                                            <i className="bi bi-person-plus"></i>
+                                        </div>
+
+                                        <div>
+                                            <h4>Contacts</h4>
+                                            <p>{num(contacts)} saved contacts</p>
+                                        </div>
+
+                                        <i className="bi bi-arrow-up-right action-arrow"></i>
+                                    </button>
+
+                                    <button
+                                        className="quick-action"
                                         onClick={() =>
                                             nav.push(ROUTES.campaigns)
                                         }
                                     >
-                                        <td>
-                                            <div className="activity-name">
+                                        <div className="quick-action-icon blue">
+                                            <i className="bi bi-megaphone"></i>
+                                        </div>
 
-                                                <div className="activity-icon">
-                                                    <i className="bi bi-whatsapp"></i>
-                                                </div>
+                                        <div>
+                                            <h4>All Campaigns</h4>
+                                            <p>View counts and recipients</p>
+                                        </div>
 
-                                                <strong>
-                                                    {item.name}
-                                                </strong>
+                                        <i className="bi bi-arrow-up-right action-arrow"></i>
+                                    </button>
 
-                                            </div>
-                                        </td>
+                                    <button
+                                        className="quick-action"
+                                        onClick={() =>
+                                            nav.push(ROUTES.templates)
+                                        }
+                                    >
+                                        <div className="quick-action-icon purple">
+                                            <i className="bi bi-file-earmark-text"></i>
+                                        </div>
 
-                                        <td>{item.templateName}</td>
+                                        <div>
+                                            <h4>All Templates</h4>
+                                            <p>
+                                                {templates.length} in your account
+                                            </p>
+                                        </div>
 
-                                        <td>
-                                            {fmtDate(item.createdAt)}
-                                        </td>
+                                        <i className="bi bi-arrow-up-right action-arrow"></i>
+                                    </button>
 
-                                        <td>
-                                            {num(item.sent)} /{" "}
-                                            {num(item.total)}
-                                        </td>
+                                    <button
+                                        className="quick-action"
+                                        onClick={() =>
+                                            nav.push(ROUTES.inbox)
+                                        }
+                                    >
+                                        <div className="quick-action-icon orange">
+                                            <i className="bi bi-chat-left-text"></i>
+                                        </div>
 
-                                        <td>
-                                            <span
-                                                className={`activity-status ${item.status === "COMPLETED"
-                                                    ? "completed"
-                                                    : item.status === "FAILED"
-                                                        ? "failed"
-                                                        : "progress"
-                                                    }`}
-                                            >
-                                                {item.status === "COMPLETED"
-                                                    ? "Completed"
-                                                    : item.status === "FAILED"
-                                                        ? "Failed"
-                                                        : "In Progress"}
-                                            </span>
-                                        </td>
-                                    </tr>
-                                ))}
+                                        <div>
+                                            <h4>Open Inbox</h4>
 
-                            </tbody>
-                        </table>
+                                            <p>
+                                                {unread} unread message
+                                                {unread === 1 ? "" : "s"}
+                                            </p>
+                                        </div>
 
-                    </div>
-                </div>
+                                        <i className="bi bi-arrow-up-right action-arrow"></i>
+                                    </button>
 
-                <div className="dashboard-panel delivery-panel">
-
-                    <div className="panel-header">
-                        <div>
-                            <h3>Delivery Overview</h3>
-                            <p>Message delivery performance</p>
-                        </div>
-                    </div>
-
-                    <div className="delivery-chart">
-
-                        <div
-                            className="delivery-circle"
-                            style={{
-                                background: `conic-gradient(#25d366 ${circlePct * 3.6
-                                    }deg, #fde2e2 0deg)`,
-                            }}
-                        >
-                            <div className="delivery-circle-inner">
-                                <h2>{circlePct}%</h2>
-                                <span>Delivered</span>
+                                </div>
                             </div>
                         </div>
 
-                    </div>
+                        <div className="dashboard-bottom">
+                            <div className="dashboard-panel recent-activity-panel">
+                                <div className="panel-header">
+                                    <div>
+                                        <h3>Recent Activity</h3>
+                                        <p>Latest campaigns</p>
+                                    </div>
+                                    <button
+                                        className="view-all-btn"
+                                        onClick={() =>
+                                            nav.push(ROUTES.campaigns)
+                                        }
+                                    >
+                                        View All{" "}
+                                        <i className="bi bi-arrow-right"></i>
+                                    </button>
+                                </div>
 
-                    <div className="delivery-details">
+                                <div className="activity-table-wrapper">
 
-                        <div>
-                            <span>
-                                <i className="legend-dot sent-dot"></i>{" "}
-                                Delivered
-                            </span>
+                                    <table className="activity-table">
 
-                            <strong>
-                                {num(totals.delivered)}
-                            </strong>
+                                        <thead>
+                                            <tr>
+                                                <th>NAME</th>
+                                                <th>TEMPLATE</th>
+                                                <th>DATE</th>
+                                                <th>MESSAGES</th>
+                                                <th>STATUS</th>
+                                            </tr>
+                                        </thead>
+
+                                        <tbody>
+
+                                            {!loading && recent.length === 0 && (
+                                                <tr>
+                                                    <td
+                                                        colSpan={5}
+                                                        className="activity-empty"
+                                                    >
+                                                        No campaigns yet. Create
+                                                        your first campaign above.
+                                                    </td>
+                                                </tr>
+                                            )}
+
+                                            {recent.map((item) => (
+                                                <tr
+                                                    key={item.id}
+                                                    className="activity-row"
+                                                    onClick={() =>
+                                                        nav.push(ROUTES.campaigns)
+                                                    }
+                                                >
+                                                    <td>
+                                                        <div className="activity-name">
+
+                                                            <div className="activity-icon">
+                                                                <i className="bi bi-whatsapp"></i>
+                                                            </div>
+
+                                                            <strong>
+                                                                {item.name}
+                                                            </strong>
+
+                                                        </div>
+                                                    </td>
+
+                                                    <td>{item.templateName}</td>
+
+                                                    <td>
+                                                        {fmtDate(item.createdAt)}
+                                                    </td>
+
+                                                    <td>
+                                                        {num(item.sent)} /{" "}
+                                                        {num(item.total)}
+                                                    </td>
+
+                                                    <td>
+                                                        <span
+                                                            className={`activity-status ${item.status === "COMPLETED"
+                                                                ? "completed"
+                                                                : item.status === "FAILED"
+                                                                    ? "failed"
+                                                                    : "progress"
+                                                                }`}
+                                                        >
+                                                            {item.status === "COMPLETED"
+                                                                ? "Completed"
+                                                                : item.status === "FAILED"
+                                                                    ? "Failed"
+                                                                    : "In Progress"}
+                                                        </span>
+                                                    </td>
+                                                </tr>
+                                            ))}
+
+                                        </tbody>
+                                    </table>
+
+                                </div>
+                            </div>
+
+                            <div className="dashboard-panel delivery-panel">
+
+                                <div className="panel-header">
+                                    <div>
+                                        <h3>Delivery Overview</h3>
+                                        <p>Message delivery performance</p>
+                                    </div>
+                                </div>
+
+                                <div className="delivery-chart">
+
+                                    <div
+                                        className="delivery-circle"
+                                        style={{
+                                            background: `conic-gradient(#25d366 ${circlePct * 3.6
+                                                }deg, #fde2e2 0deg)`,
+                                        }}
+                                    >
+                                        <div className="delivery-circle-inner">
+                                            <h2>{circlePct}%</h2>
+                                            <span>Delivered</span>
+                                        </div>
+                                    </div>
+
+                                </div>
+
+                                <div className="delivery-details">
+
+                                    <div>
+                                        <span>
+                                            <i className="legend-dot sent-dot"></i>{" "}
+                                            Delivered
+                                        </span>
+
+                                        <strong>
+                                            {num(totals.delivered)}
+                                        </strong>
+                                    </div>
+
+                                    <div>
+                                        <span>
+                                            <i className="legend-dot failed-dot"></i>{" "}
+                                            Failed ({failedPct}%)
+                                        </span>
+
+                                        <strong>
+                                            {num(totals.failed)}
+                                        </strong>
+                                    </div>
+
+                                </div>
+                            </div>
                         </div>
 
-                        <div>
-                            <span>
-                                <i className="legend-dot failed-dot"></i>{" "}
-                                Failed ({failedPct}%)
-                            </span>
-
-                            <strong>
-                                {num(totals.failed)}
-                            </strong>
-                        </div>
-
-                    </div>
-                </div>
-            </div>
-
-        </section >
+                    </section >
                 )
-}
+            }
 
-{
-    userRole === "MANAGER" && showWhatsAppModal && (
-        <WhatsAppModal
-            onClose={() => setShowWhatsAppModal(false)}
-            onConnected={async () => {
-                setShowWhatsAppModal(false);
-                await load();
-            }}
-        />
-    )
-}
+            {
+                userRole === "MANAGER" && showWhatsAppModal && (
+                    <WhatsAppModal
+                        onClose={() => setShowWhatsAppModal(false)}
+                        onConnected={async () => {
+                            setShowWhatsAppModal(false);
+                            await load();
+                        }}
+                    />
+                )
+            }
 
-{
-    showPlanModal && (
-        <PlanModal
-            open={showPlanModal}
-            companyId={companyId}
-            mode={planModalMode}
-            onClose={() => setShowPlanModal(false)}
-            onChanged={async () => {
-                setShowPlanModal(false);
-                await load();
-            }}
-        />
-    )
-}
+            {
+                showPlanModal && (
+                    <PlanModal
+                        open={showPlanModal}
+                        companyId={companyId}
+                        mode={planModalMode}
+                        onClose={() => setShowPlanModal(false)}
+                        onChanged={async () => {
+                            setShowPlanModal(false);
+                            await load();
+                        }}
+                    />
+                )
+            }
         </>
     );
 }
