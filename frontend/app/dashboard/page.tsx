@@ -33,6 +33,7 @@ import Swal from "sweetalert2";
 import companyService from "../apiservice/companyservice";
 import WhatsAppModal from "../WhatsappModal/page";
 import PlanModal from "../planmodal/page";
+import subscriptionService, { SubscriptionResponseDto } from "../apiservice/subscriptionservice";
 
 const ROUTES = {
     campaigns: "/campaign",
@@ -103,6 +104,12 @@ function Dashboard() {
     const [refreshing, setRefreshing] = useState(false);
     const [error, setError] = useState("");
 
+    const [activeSubscription, setActiveSubscription] =
+        useState<SubscriptionResponseDto | null>(null);
+
+    const [upcomingSubscription, setUpcomingSubscription] =
+        useState<SubscriptionResponseDto | null>(null);
+
     const [days, setDays] = useState(30);
     const [showWhatsAppModal, setShowWhatsAppModal] = useState(false);
 
@@ -149,13 +156,15 @@ function Dashboard() {
                 return;
             }
 
-            const [c, t, i, k, company] = await Promise.allSettled([
-                campaignService.getByCompanyId(companyId),
-                templateService.list(),
-                inboxService.conversations(),
-                categoryInsightService.list(),
-                companyService.getCompanyById({ id: companyId }),
-            ]);
+            const [c, t, i, k, company, subscriptions] =
+                await Promise.allSettled([
+                    campaignService.getByCompanyId(companyId),
+                    templateService.list(),
+                    inboxService.conversations(),
+                    categoryInsightService.list(),
+                    companyService.getCompanyById({ id: companyId }),
+                    subscriptionService.getByCompany(companyId),
+                ]);
 
             if (c.status === "fulfilled") {
                 setCampaigns(c.value || []);
@@ -185,19 +194,40 @@ function Dashboard() {
                 setCategories([]);
             }
 
-            if (company.status === "fulfilled") {
-                const connected =
-                    Boolean(company.value?.whatsappBusinessAccountId) &&
-                    Boolean(company.value?.whatsappPhoneNumberId);
+            // LOAD ACTIVE AND UPCOMING SUBSCRIPTIONS
+            if (subscriptions.status === "fulfilled") {
+                const subscriptionList = subscriptions.value || [];
 
-                setWhatsappConnected(connected);
-                setWhatsappConnectionChecked(true);
+                const active = subscriptionList
+                    .filter((sub) => sub.status === "ACTIVE")
+                    .sort(
+                        (a, b) =>
+                            new Date(b.endDate).getTime() -
+                            new Date(a.endDate).getTime()
+                    )[0] || null;
+
+                const upcoming = subscriptionList
+                    .filter(
+                        (sub) =>
+                            sub.status === "UPCOMING" &&
+                            new Date(sub.endDate).getTime() > Date.now()
+                    )
+                    .sort(
+                        (a, b) =>
+                            new Date(a.startDate).getTime() -
+                            new Date(b.startDate).getTime()
+                    )[0] || null;
+
+                setActiveSubscription(active);
+                setUpcomingSubscription(upcoming);
             } else {
-                console.error("Company loading error:", company.reason);
-
-                setError(
-                    "Unable to verify WhatsApp connection. Please refresh and try again."
+                console.error(
+                    "Subscription loading error:",
+                    subscriptions.reason
                 );
+
+                setActiveSubscription(null);
+                setUpcomingSubscription(null);
             }
 
             const failed = [c, t, i, k, company].filter(
@@ -685,6 +715,28 @@ function Dashboard() {
         [campaigns]
     );
 
+    const getRemainingDays = (endDate?: string | null) => {
+        if (!endDate) return 0;
+
+        const remaining =
+            new Date(endDate).getTime() - Date.now();
+
+        return Math.max(
+            0,
+            Math.ceil(remaining / (1000 * 60 * 60 * 24))
+        );
+    };
+
+    const formatSubscriptionDate = (date?: string | null) => {
+        if (!date) return "-";
+
+        return new Date(date).toLocaleDateString("en-IN", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+        });
+    };
+
     const stats = [
 
         {
@@ -840,6 +892,108 @@ function Dashboard() {
                 whatsappConnectionChecked &&
                 whatsappConnected && (
                     <section className="dashboard">
+
+                        {/* SUBSCRIPTION OVERVIEW */}
+                        {(activeSubscription || upcomingSubscription) && (
+                            <div className="dashboard-subscription-overview">
+
+                                {/* ACTIVE SUBSCRIPTION */}
+                                {activeSubscription && (
+                                    <div className="subscription-overview-card active-subscription-card">
+
+                                        <div className="subscription-overview-icon">
+                                            <i className="bi bi-patch-check-fill"></i>
+                                        </div>
+
+                                        <div className="subscription-overview-content">
+
+                                            <div className="subscription-overview-heading">
+                                                <h3>Active Plan</h3>
+                                                <span className="subscription-status-active">
+                                                    ACTIVE
+                                                </span>
+                                            </div>
+
+                                            <h2>
+                                                {activeSubscription.plan?.planName || "Current Plan" }
+                                            </h2>
+
+                                            <div className="subscription-overview-details">
+                                                <span>
+                                                    <i className="bi bi-calendar-check"></i>
+                                                    Started: {formatSubscriptionDate(
+                                                        activeSubscription.startDate
+                                                    )}
+                                                </span>
+
+                                                <span>
+                                                    <i className="bi bi-calendar-x"></i>
+                                                    Expires: {formatSubscriptionDate(
+                                                        activeSubscription.endDate
+                                                    )}
+                                                </span>
+                                            </div>
+
+                                            <div className="subscription-days-left">
+                                                <strong>
+                                                    {getRemainingDays(activeSubscription.endDate)}
+                                                </strong>
+                                                <span>days remaining</span>
+                                            </div>
+
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* UPCOMING SUBSCRIPTION */}
+                                {upcomingSubscription && (
+                                    <div className="subscription-overview-card upcoming-subscription-card">
+
+                                        <div className="subscription-overview-icon upcoming-icon">
+                                            <i className="bi bi-calendar2-plus-fill"></i>
+                                        </div>
+
+                                        <div className="subscription-overview-content">
+
+                                            <div className="subscription-overview-heading">
+                                                <h3>Upcoming Plan</h3>
+                                                <span className="subscription-status-upcoming">
+                                                    UPCOMING
+                                                </span>
+                                            </div>
+
+                                            <h2>
+                                                {upcomingSubscription.plan?.planName || "Upcoming Plan" }
+                                            </h2>
+
+                                            <div className="subscription-overview-details">
+                                                <span>
+                                                    <i className="bi bi-calendar-check"></i>
+                                                    Starts: {formatSubscriptionDate(
+                                                        upcomingSubscription.startDate
+                                                    )}
+                                                </span>
+
+                                                <span>
+                                                    <i className="bi bi-calendar-x"></i>
+                                                    Expires: {formatSubscriptionDate(
+                                                        upcomingSubscription.endDate
+                                                    )}
+                                                </span>
+                                            </div>
+
+                                            <div className="upcoming-start-info">
+                                                <i className="bi bi-info-circle"></i>
+                                                This plan will activate after your current
+                                                subscription ends.
+                                            </div>
+
+                                        </div>
+                                    </div>
+                                )}
+
+                            </div>
+                        )}
 
                         <div className="dashboard-header">
                             <div>
