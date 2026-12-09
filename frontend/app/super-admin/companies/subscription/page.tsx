@@ -211,9 +211,6 @@ function CompanySubcription() {
     const getPlanId = (subscription?: SubscriptionResponseDto | null) =>
         (subscription?.plan as any)?.id as number | undefined;
 
-    /* ---------- Renew / Change plan (admin, no payment) ---------- */
-
-    // backend returns newest first
     const latestSubscription = subscriptions[0] ?? null;
     const assignPlan = async (
         planId: number,
@@ -326,7 +323,6 @@ function CompanySubcription() {
       const handleRenew = async () => {
         if (!companyId) return;
 
-        // Pick the plan to renew: active one first, then the newest non-cancelled one
         const existing =
             subscriptions.find(item => item.status === "ACTIVE") ??
             subscriptions.find(item => item.status !== "CANCELLED");

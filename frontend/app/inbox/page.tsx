@@ -835,7 +835,6 @@ export default function InboxPage() {
 
             if (cancelled) return;
 
-            // Refresh conversations only while WhatsApp is connected.
             interval = setInterval(() => {
                 loadConvs();
             }, 5000);

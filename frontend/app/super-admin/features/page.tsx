@@ -8,6 +8,7 @@ import Swal from "sweetalert2";
 
 import "./features.css";
 import featuresService, { FeaturesResponseDto } from "@/app/apiservice/featuresservice";
+import { useRouter } from "next/router";
 
 interface FeatureConfig {
     name: string;
@@ -18,8 +19,8 @@ interface FeatureConfig {
 function Features() {
     const [features, setFeatures] = useState<FeaturesResponseDto | null>(null);
     const [loading, setLoading] = useState(true);
+    const router = useRouter();
     const [refreshing, setRefreshing] = useState(false);
-
     const loadFeatures = useCallback(async (refresh = false) => {
         const companyId = Number(sessionStorage.getItem("companyId"));
 
@@ -122,16 +123,25 @@ function Features() {
                     <p>Monitor your company's feature limits and usage.</p>
                 </div>
 
-                <button
-                    className="features-refresh-btn"
-                    onClick={() => loadFeatures(true)}
-                    disabled={refreshing}
-                >
-                    <i className={`bi bi-arrow-clockwise ${refreshing ? "features-spin" : ""}`} />
-                    {refreshing ? "Refreshing..." : "Refresh"}
-                </button>
-            </div>
+                <div className="features-header-actions">
+                    <button
+                        className="features-create-btn"
+                        onClick={() => router.push("/super-admin/features/create")}
+                    >
+                        <i className="bi bi-plus-circle" />
+                        Create Features
+                    </button>
 
+                    <button
+                        className="features-refresh-btn"
+                        onClick={() => loadFeatures(true)}
+                        disabled={refreshing}
+                    >
+                        <i className={`bi bi-arrow-clockwise ${refreshing ? "features-spin" : ""}`} />
+                        {refreshing ? "Refreshing..." : "Refresh"}
+                    </button>
+                </div>
+            </div>
             {!features ? (
                 <div className="features-empty">
                     <i className="bi bi-exclamation-circle" />
@@ -200,9 +210,8 @@ function Features() {
                                             <i className="bi bi-bar-chart-line" />
                                         </div>
 
-                                        <span className={`feature-status ${
-                                            unlimited ? "unlimited" : status.className
-                                        }`}>
+                                        <span className={`feature-status ${unlimited ? "unlimited" : status.className
+                                            }`}>
                                             {unlimited ? "Unlimited" : status.label}
                                         </span>
                                     </div>
@@ -238,13 +247,12 @@ function Features() {
                                         <>
                                             <div className="feature-progress">
                                                 <div
-                                                    className={`feature-progress-fill ${
-                                                        percentage >= 100
+                                                    className={`feature-progress-fill ${percentage >= 100
                                                             ? "danger"
                                                             : percentage >= 80
-                                                            ? "warning"
-                                                            : "success"
-                                                    }`}
+                                                                ? "warning"
+                                                                : "success"
+                                                        }`}
                                                     style={{
                                                         width: `${percentage}%`,
                                                     }}

@@ -36,13 +36,11 @@ function Contact() {
     const fileInputRef = useRef<HTMLInputElement>(null);
     const initialCheckRef = useRef(false);
 
-    // TMS states
     const [checkingTms, setCheckingTms] = useState(true);
     const [disconnectingTms, setDisconnectingTms] = useState(false);
     const [tmsConnected, setTmsConnected] = useState(false);
     const [tmsError, setTmsError] = useState("");
 
-    // Contact and category states
     const [contacts, setContacts] = useState<ContactResponseDto[]>([]);
     const [categories, setCategories] = useState<CategoryResponseDto[]>([]);
 
@@ -50,22 +48,19 @@ function Contact() {
         Record<number, string>
     >({});
 
-    // TMS modal states
     const [showTourList, setShowTourList] = useState(false);
     const [selectedTour, setSelectedTour] = useState<Tour | null>(null);
     const [showTmsLogin, setShowTmsLogin] = useState(false);
     const [showFormSubmissions, setShowFormSubmissions] = useState(false);
 
-    // Loading and error states
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [bulkUploading, setBulkUploading] = useState(false);
 
-    // Pagination states
+
     const [currentPage, setCurrentPage] = useState(1);
     const [rowsPerPage, setRowsPerPage] = useState(20);
 
-    // Edit and filter states
     const [editingContactId, setEditingContactId] = useState<number | null>(
         null
     );
@@ -74,7 +69,6 @@ function Contact() {
         null
     );
 
-    // Get logged-in company ID
     const getCompanyId = (): number | null => {
         const storedCompanyId = sessionStorage.getItem("companyId");
 
@@ -87,7 +81,6 @@ function Contact() {
         return Number.isSafeInteger(id) && id > 0 ? id : null;
     };
 
-    // Toast notification
     const showToast = (
         icon: "success" | "error" | "warning",
         title: string
@@ -357,7 +350,6 @@ function Contact() {
         );
     };
 
-    // Bulk Excel upload
     const handleBulkUpload = async (
         event: React.ChangeEvent<HTMLInputElement>
     ) => {
@@ -513,7 +505,6 @@ function Contact() {
                 });
             });
 
-            // No valid contacts
             if (validContacts.length === 0) {
                 await Swal.fire({
                     icon: "error",
@@ -535,7 +526,6 @@ function Contact() {
                 return;
             }
 
-            // Upload confirmation
             const confirmation = await Swal.fire({
                 title: "Confirm Bulk Upload",
                 html: `
@@ -560,7 +550,6 @@ function Contact() {
 
             const uploadErrors = [...errors];
 
-            // Upload contacts one by one
             for (const contact of validContacts) {
                 try {
                     await contactService.createContact({
@@ -586,7 +575,6 @@ function Contact() {
 
             await fetchContacts();
 
-            // Upload result
             await Swal.fire({
                 icon: successCount > 0 ? "success" : "error",
                 title: "Bulk Upload Completed",
@@ -636,7 +624,6 @@ function Contact() {
         }
     };
 
-    // Select tours or connect TMS
     const handleTmsClick = () => {
         if (checkingTms || disconnectingTms) {
             return;
@@ -649,7 +636,6 @@ function Contact() {
         }
     };
 
-    // Disconnect TMS
     const handleTmsDisconnect = async () => {
         const companyId = getCompanyId();
 
