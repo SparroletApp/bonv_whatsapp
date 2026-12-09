@@ -192,7 +192,6 @@ export default function ChangePlanModal({
                 aria-labelledby="cp-modal-title"
                 onClick={(e) => e.stopPropagation()}
             >
-                {/* HEADER */}
                 <div className="cp-modal-header">
                     <div>
                         <div className="cp-eyebrow">SUBSCRIPTION MANAGEMENT</div>
@@ -236,7 +235,6 @@ export default function ChangePlanModal({
                         </div>
                     ) : (
                         <>
-                            {/* ACTIVE SUBSCRIPTION */}
                             <section className="cp-active-section">
                                 <div className="cp-section-heading">
                                     <div>
@@ -324,7 +322,6 @@ export default function ChangePlanModal({
                                 )}
                             </section>
 
-                            {/* UPCOMING PLAN */}
                             {upcoming && (
                                 <div className="cp-upcoming-card">
                                     <div>
@@ -342,7 +339,6 @@ export default function ChangePlanModal({
                                 </div>
                             )}
 
-                            {/* AVAILABLE PLANS */}
                             <section className="cp-plans-section">
                                 <div className="cp-section-heading">
                                     <div>
@@ -470,7 +466,6 @@ export default function ChangePlanModal({
                                 )}
                             </section>
 
-                            {/* CUSTOM CONFIRMATION */}
                             {selectedPlan && selectedKind && (
                                 <div className="cp-confirm-panel">
                                     <div className="cp-confirm-icon">?</div>

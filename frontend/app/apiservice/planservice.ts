@@ -1,6 +1,5 @@
 import api from "./apiservice";
 
-// -1 = Unlimited
 export interface PlanLimitsDto {
     userLimit: number;
     contactLimit: number;
