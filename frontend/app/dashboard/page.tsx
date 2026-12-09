@@ -182,7 +182,6 @@ const load = useCallback(async () => {
             subscriptionService.getByCompany(storedCompanyId)
         ]);
 
-        // CAMPAIGNS
         if (c.status === "fulfilled") {
             setCampaigns(c.value || []);
         } else {
@@ -190,7 +189,6 @@ const load = useCallback(async () => {
             setCampaigns([]);
         }
 
-        // TEMPLATES
         if (t.status === "fulfilled") {
             setTemplates(t.value || []);
         } else {
@@ -198,7 +196,6 @@ const load = useCallback(async () => {
             setTemplates([]);
         }
 
-        // INBOX
         if (i.status === "fulfilled") {
             setConversations(i.value || []);
         } else {
@@ -206,7 +203,6 @@ const load = useCallback(async () => {
             setConversations([]);
         }
 
-        // CATEGORY INSIGHTS
         if (k.status === "fulfilled") {
             setCategories(k.value || []);
         } else {
@@ -214,7 +210,6 @@ const load = useCallback(async () => {
             setCategories([]);
         }
 
-        // WHATSAPP CONNECTION CHECK
         if (company.status === "fulfilled") {
             const companyData: any =
                 (company.value as any)?.data ??
@@ -231,7 +226,6 @@ const load = useCallback(async () => {
 
             setWhatsappConnected(connected);
 
-            // IMPORTANT: Mark connection check as completed.
             setWhatsappConnectionChecked(true);
         } else {
             console.error(
@@ -253,7 +247,6 @@ const load = useCallback(async () => {
             );
         }
 
-        // SUBSCRIPTIONS
         if (subscriptions.status === "fulfilled") {
             const subscriptionList = subscriptions.value || [];
 
@@ -289,7 +282,6 @@ const load = useCallback(async () => {
             setUpcomingSubscription(null);
         }
 
-        // OTHER DASHBOARD API ERRORS
         const failed = [c, t, i, k].filter(
             (result) => result.status === "rejected"
         ).length;
@@ -955,107 +947,7 @@ const load = useCallback(async () => {
                 whatsappConnected && (
                     <section className="dashboard">
 
-                        {/* SUBSCRIPTION OVERVIEW */}
-                        {(activeSubscription || upcomingSubscription) && (
-                            <div className="dashboard-subscription-overview">
-
-                                {/* ACTIVE SUBSCRIPTION */}
-                                {activeSubscription && (
-                                    <div className="subscription-overview-card active-subscription-card">
-
-                                        <div className="subscription-overview-icon">
-                                            <i className="bi bi-patch-check-fill"></i>
-                                        </div>
-
-                                        <div className="subscription-overview-content">
-
-                                            <div className="subscription-overview-heading">
-                                                <h3>Active Plan</h3>
-                                                <span className="subscription-status-active">
-                                                    ACTIVE
-                                                </span>
-                                            </div>
-
-                                            <h2>
-                                                {activeSubscription.plan?.planName || "Current Plan" }
-                                            </h2>
-
-                                            <div className="subscription-overview-details">
-                                                <span>
-                                                    <i className="bi bi-calendar-check"></i>
-                                                    Started: {formatSubscriptionDate(
-                                                        activeSubscription.startDate
-                                                    )}
-                                                </span>
-
-                                                <span>
-                                                    <i className="bi bi-calendar-x"></i>
-                                                    Expires: {formatSubscriptionDate(
-                                                        activeSubscription.endDate
-                                                    )}
-                                                </span>
-                                            </div>
-
-                                            <div className="subscription-days-left">
-                                                <strong>
-                                                    {getRemainingDays(activeSubscription.endDate)}
-                                                </strong>
-                                                <span>days remaining</span>
-                                            </div>
-
-                                        </div>
-                                    </div>
-                                )}
-
-                                {/* UPCOMING SUBSCRIPTION */}
-                                {upcomingSubscription && (
-                                    <div className="subscription-overview-card upcoming-subscription-card">
-
-                                        <div className="subscription-overview-icon upcoming-icon">
-                                            <i className="bi bi-calendar2-plus-fill"></i>
-                                        </div>
-
-                                        <div className="subscription-overview-content">
-
-                                            <div className="subscription-overview-heading">
-                                                <h3>Upcoming Plan</h3>
-                                                <span className="subscription-status-upcoming">
-                                                    UPCOMING
-                                                </span>
-                                            </div>
-
-                                            <h2>
-                                                {upcomingSubscription.plan?.planName || "Upcoming Plan" }
-                                            </h2>
-
-                                            <div className="subscription-overview-details">
-                                                <span>
-                                                    <i className="bi bi-calendar-check"></i>
-                                                    Starts: {formatSubscriptionDate(
-                                                        upcomingSubscription.startDate
-                                                    )}
-                                                </span>
-
-                                                <span>
-                                                    <i className="bi bi-calendar-x"></i>
-                                                    Expires: {formatSubscriptionDate(
-                                                        upcomingSubscription.endDate
-                                                    )}
-                                                </span>
-                                            </div>
-
-                                            <div className="upcoming-start-info">
-                                                <i className="bi bi-info-circle"></i>
-                                                This plan will activate after your current
-                                                subscription ends.
-                                            </div>
-
-                                        </div>
-                                    </div>
-                                )}
-
-                            </div>
-                        )}
+                        
 
                         <div className="dashboard-header">
                             <div>
@@ -1141,6 +1033,77 @@ const load = useCallback(async () => {
 
                             </div>
                         </div>
+
+                        {(activeSubscription || upcomingSubscription) && (
+                            <div className="dashboard-subscription-overview">
+
+                                {activeSubscription && (
+                                    <div className="subscription-overview-card active-subscription-card">
+
+                                        <div className="subscription-overview-icon">
+                                            <i className="bi bi-patch-check-fill"></i>
+                                        </div>
+
+                                        <div className="subscription-overview-content">
+
+                                            <div className="subscription-overview-heading">
+                                                <h3>Active Plan</h3>
+                                                <span className="subscription-status-active">
+                                                    ACTIVE
+                                                </span>
+                                            </div>
+
+                                            <h2>
+                                                {activeSubscription.plan?.planName || "Current Plan" }
+                                            </h2>
+
+                                           
+
+                                            <div className="subscription-days-left">
+                                                <strong>
+                                                    {getRemainingDays(activeSubscription.endDate)}
+                                                </strong>
+                                                <span>days remaining</span>
+                                            </div>
+
+                                        </div>
+                                    </div>
+                                )}
+
+                                {upcomingSubscription && (
+                                    <div className="subscription-overview-card upcoming-subscription-card">
+
+                                        <div className="subscription-overview-icon upcoming-icon">
+                                            <i className="bi bi-calendar2-plus-fill"></i>
+                                        </div>
+
+                                        <div className="subscription-overview-content">
+
+                                            <div className="subscription-overview-heading">
+                                                <h3>Upcoming Plan</h3>
+                                                <span className="subscription-status-upcoming">
+                                                    UPCOMING
+                                                </span>
+                                            </div>
+
+                                            <h2>
+                                                {upcomingSubscription.plan?.planName || "Upcoming Plan" }
+                                            </h2>
+
+                                           
+
+                                            <div className="upcoming-start-info">
+                                                <i className="bi bi-info-circle"></i>
+                                                This plan will activate after your current
+                                                subscription ends.
+                                            </div>
+
+                                        </div>
+                                    </div>
+                                )}
+
+                            </div>
+                        )}
 
                         {error && (
                             <div className="dashboard-error">
