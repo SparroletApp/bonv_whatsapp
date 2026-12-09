@@ -403,7 +403,6 @@
 .subscription-renew-btn:disabled,
 .subscription-change-btn:disabled { opacity: .6; cursor: not-allowed; }
 
-/* Popup (rendered by SweetAlert outside the component, so keep these global) */
 .plan-options-list {
     display: flex;
     flex-direction: column;

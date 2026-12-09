@@ -15,8 +15,6 @@ function CreatePlans() {
             price: values.price,
             durationInDays: values.durationInDays,
             features: values.features,
-
-            // Limits (-1 = unlimited)
             userLimit: values.userLimit,
             contactLimit: values.contactLimit,
             tagLimit: values.tagLimit,

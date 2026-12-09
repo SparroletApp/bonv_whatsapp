@@ -1,15 +1,11 @@
 
-/* ================================
-   SUBSCRIPTIONS PAGE
-================================ */
-
 .subscriptions-page {
     width: 100%;
     min-height: 100vh;
     padding-bottom: 40px;
 }
 
-/* Header */
+
 
 .subscriptions-page .bl-header {
     display: flex;
@@ -182,8 +178,6 @@
     font-size: 14px;
 }
 
-/* Feature chips */
-
 .subscriptions-page .bl-chips {
     display: flex;
     flex-wrap: wrap;
@@ -204,8 +198,6 @@
     font-size: 12px;
     font-weight: 600;
 }
-
-/* Table wrapper */
 
 .subscriptions-page .bl-table-wrap {
     overflow-x: auto;
@@ -263,16 +255,12 @@
     text-align: right;
 }
 
-/* Actions */
-
 .subscriptions-page .bl-row-actions {
     display: flex;
     align-items: center;
     justify-content: flex-end;
     gap: 8px;
 }
-
-/* Status badges */
 
 .subscriptions-page .bl-badge {
     display: inline-flex;
@@ -310,8 +298,6 @@
     color: #bd641f;
 }
 
-/* Alerts */
-
 .subscriptions-page .bl-alert {
     padding: 13px 17px;
     margin-bottom: 20px;
@@ -326,8 +312,6 @@
     border: 1px solid #f5d0cc;
 }
 
-/* Empty / Loading */
-
 .subscriptions-page .bl-empty {
     padding: 35px 20px;
     color: #87958f;
@@ -341,8 +325,6 @@
     border: 1px dashed #dce7e2;
     border-radius: 12px;
 }
-
-/* Responsive */
 
 @media (max-width: 768px) {
     .subscriptions-page .bl-header {

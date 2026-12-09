@@ -24,6 +24,9 @@ function SubscriptionsContent() {
     const companyId = Number(companyParam);
     const hasCompany = companyParam !== "" && Number.isInteger(companyId) && companyId > 0;
 
+    // Queued plan (downgrade / renew). Taken from the list, so no extra API call.
+    const upcoming = subs.find((s) => s.status === "UPCOMING") ?? null;
+
     const load = useCallback(async (id: number) => {
         setLoading(true);
         setError("");
@@ -34,7 +37,7 @@ function SubscriptionsContent() {
                 const current = await subscriptionService.getActive(id);
                 setActive(current);
             } catch {
-                setActive(null); 
+                setActive(null);
             }
         } catch (err) {
             setSubs([]);
@@ -61,7 +64,12 @@ function SubscriptionsContent() {
     };
 
     const handleCancel = async (sub: SubscriptionResponseDto) => {
-        if (!window.confirm(`Cancel the "${sub.plan.planName}" subscription?`)) return;
+        const message =
+            sub.status === "UPCOMING"
+                ? `Cancel the upcoming "${sub.plan.planName}" plan? It will not start after the current plan ends.`
+                : `Cancel the "${sub.plan.planName}" subscription?`;
+
+        if (!window.confirm(message)) return;
         setBusyId(sub.id);
         try {
             await subscriptionService.cancel(sub.id);
@@ -144,6 +152,26 @@ function SubscriptionsContent() {
                         )}
                     </div>
 
+                    {upcoming && (
+                        <div className="bl-card subscriptions-current subscriptions-upcoming">
+                            <div className="subscriptions-current-label">Upcoming plan</div>
+                            <div className="subscriptions-current-name">{upcoming.plan.planName}</div>
+                            <div className="subscriptions-current-meta">
+                                Starts {formatDate(upcoming.startDate)} – ends {formatDate(upcoming.endDate)} ·{" "}
+                                {formatPrice(upcoming.pricePaid, upcoming.currency)}
+                            </div>
+                            <div className="bl-row-actions">
+                                <button
+                                    className="bl-btn bl-btn-danger bl-btn-sm"
+                                    disabled={busyId === upcoming.id}
+                                    onClick={() => handleCancel(upcoming)}
+                                >
+                                    Cancel upcoming plan
+                                </button>
+                            </div>
+                        </div>
+                    )}
+
                     {subs.length === 0 ? (
                         <div className="bl-card bl-empty">No subscriptions for this company yet.</div>
                     ) : (
@@ -179,7 +207,9 @@ function SubscriptionsContent() {
                                                     >
                                                         View
                                                     </button>
-                                                    {(sub.status === "ACTIVE" || sub.status === "PENDING") && (
+                                                    {(sub.status === "ACTIVE" ||
+                                                        sub.status === "PENDING" ||
+                                                        sub.status === "UPCOMING") && (
                                                         <button
                                                             className="bl-btn bl-btn-danger bl-btn-sm"
                                                             disabled={busyId === sub.id}

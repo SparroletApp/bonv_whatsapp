@@ -16,6 +16,8 @@ public interface SubscriptionService {
     SubscriptionResponse activateByAdmin(Long subscriptionId);
     SubscriptionResponse assignByAdmin(Long companyId, Long planId);
     SubscriptionResponse activate(String razorpayOrderId, String razorpayPaymentId);
-
+    SubscriptionResponse changePlanByAdmin(Long companyId, Long planId);
+    SubscriptionResponse initiatePlanChange(Long companyId, Long planId);
+    SubscriptionResponse getUpcomingSubscription(Long companyId);
     void expireOverdueSubscriptions();
 }

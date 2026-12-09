@@ -20,9 +20,7 @@ import java.time.LocalDateTime;
 @Setter
 public class SubscriptionEntity extends BaseEntity {
 
-    public enum Status {
-        PENDING, ACTIVE, EXPIRED, CANCELLED
-    }
+    public enum Status { PENDING, ACTIVE, UPCOMING, EXPIRED, CANCELLED }
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "company_id", nullable = false)
@@ -89,6 +87,27 @@ public class SubscriptionEntity extends BaseEntity {
         this.startDate = start;
         this.endDate = start.plusDays(plan.getDurationInDays());
 
+        this.status = Status.ACTIVE;
+    }
+
+    private void applyDates(LocalDateTime start) {
+        this.startDate = start;
+        this.endDate = start.plusDays(plan.getDurationInDays());
+    }
+
+    public void activateNow(String paymentId, LocalDateTime start) {
+        this.paymentId = paymentId;
+        applyDates(start);
+        this.status = Status.ACTIVE;
+    }
+
+    public void schedule(String paymentId, LocalDateTime start) {
+        this.paymentId = paymentId;
+        applyDates(start);
+        this.status = Status.UPCOMING;
+    }
+
+    public void promote() {
         this.status = Status.ACTIVE;
     }
 }
