@@ -8,6 +8,8 @@ import subscriptionService, {
 } from "@/app/apiservice/subscriptionservice";
 import { getErrorMessage } from "@/app/component/errorMessage";
 import { formatDate, formatPrice } from "@/app/component/formatters";
+import ChangePlanModal from "../plans/changeplan/page";
+
 
 function SubscriptionsContent() {
     const router = useRouter();
@@ -20,6 +22,7 @@ function SubscriptionsContent() {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
     const [busyId, setBusyId] = useState<number | null>(null);
+    const [showChange, setShowChange] = useState(false);
 
     const companyId = Number(companyParam);
     const hasCompany = companyParam !== "" && Number.isInteger(companyId) && companyId > 0;
@@ -88,14 +91,28 @@ function SubscriptionsContent() {
                     <h1 className="bl-title">Subscriptions</h1>
                     <p className="bl-subtitle">View a company's current plan and subscription history.</p>
                 </div>
-                <button
-                    className="bl-btn bl-btn-primary"
-                    onClick={() =>
-                        router.push(hasCompany ? `/super-admin/subscriptions/create?companyId=${companyId}` : "/super-admin/subscriptions/create")
-                    }
-                >
-                    + New subscription
-                </button>
+                <div className="bl-inline">
+                    {hasCompany && (
+                        <button
+                            className="bl-btn bl-btn-primary"
+                            onClick={() => setShowChange(true)}
+                        >
+                            Change plan
+                        </button>
+                    )}
+                    <button
+                        className="bl-btn bl-btn-secondary"
+                        onClick={() =>
+                            router.push(
+                                hasCompany
+                                    ? `/super-admin/subscriptions/create?companyId=${companyId}`
+                                    : "/super-admin/subscriptions/create"
+                            )
+                        }
+                    >
+                        + New subscription
+                    </button>
+                </div>
             </div>
 
             <form className="bl-card subscriptions-search" onSubmit={handleSearch}>
@@ -146,9 +163,27 @@ function SubscriptionsContent() {
                                         <li key={`${f}-${i}`} className="bl-chip">{f}</li>
                                     ))}
                                 </ul>
+                                <div className="bl-row-actions">
+                                    <button
+                                        className="bl-btn bl-btn-secondary bl-btn-sm"
+                                        onClick={() => setShowChange(true)}
+                                    >
+                                        Change plan
+                                    </button>
+                                </div>
                             </>
                         ) : (
-                            <div className="subscriptions-current-none">No active subscription.</div>
+                            <>
+                                <div className="subscriptions-current-none">No active subscription.</div>
+                                <div className="bl-row-actions">
+                                    <button
+                                        className="bl-btn bl-btn-primary bl-btn-sm"
+                                        onClick={() => setShowChange(true)}
+                                    >
+                                        Activate a plan
+                                    </button>
+                                </div>
+                            </>
                         )}
                     </div>
 
@@ -227,6 +262,15 @@ function SubscriptionsContent() {
                         </div>
                     )}
                 </>
+            )}
+
+            {hasCompany && (
+                <ChangePlanModal
+                    open={showChange}
+                    companyId={companyId}
+                    onClose={() => setShowChange(false)}
+                    onChanged={() => load(companyId)}
+                />
             )}
         </div>
     );
