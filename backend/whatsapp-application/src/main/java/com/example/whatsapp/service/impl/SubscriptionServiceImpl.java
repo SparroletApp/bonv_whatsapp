@@ -37,9 +37,6 @@ public class SubscriptionServiceImpl implements SubscriptionService {
     private final PlanRepository planRepository;
     private final FeaturesRepository featuresRepository;
 
-    // ------------------------------------------------------------------
-    // Queries
-    // ------------------------------------------------------------------
 
     @Override
     @Transactional(readOnly = true)
@@ -94,14 +91,6 @@ public class SubscriptionServiceImpl implements SubscriptionService {
                 ));
     }
 
-    // ------------------------------------------------------------------
-    // Admin flows (no payment)
-    // ------------------------------------------------------------------
-
-    /**
-     * Admin activates an existing PENDING / EXPIRED subscription without payment.
-     * The plan-change rules (upgrade / downgrade / renew) still apply.
-     */
     @Override
     @Transactional
     public SubscriptionResponse activateByAdmin(Long subscriptionId) {
@@ -130,18 +119,12 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         return SubscriptionResponse.from(saved);
     }
 
-    /** Kept for existing controller. Delegates to changePlanByAdmin. */
     @Override
     @Transactional
     public SubscriptionResponse assignByAdmin(Long companyId, Long planId) {
         return changePlanByAdmin(companyId, planId);
     }
 
-    /**
-     * Admin changes a company's plan without payment.
-     * Upgrade  -> new plan ACTIVE now, current plan CANCELLED.
-     * Downgrade / renew -> new plan UPCOMING, starts when the current plan ends.
-     */
     @Override
     @Transactional
     public SubscriptionResponse changePlanByAdmin(Long companyId, Long planId) {
@@ -174,15 +157,6 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         return SubscriptionResponse.from(saved);
     }
 
-    // ------------------------------------------------------------------
-    // User flow (payment required)
-    // ------------------------------------------------------------------
-
-    /**
-     * Step 1 of a paid plan change. Creates a PENDING subscription only;
-     * nothing about the current plan changes until payment is verified.
-     * The payment service must attach the razorpayOrderId to this record.
-     */
     @Override
     @Transactional
     public SubscriptionResponse initiatePlanChange(Long companyId, Long planId) {
@@ -215,10 +189,6 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         return SubscriptionResponse.from(saved);
     }
 
-    /**
-     * Step 2 of a paid plan change (Razorpay verify / webhook).
-     * Rules are applied at activation time, after payment is confirmed.
-     */
     @Override
     @Transactional
     public SubscriptionResponse activate(
@@ -247,7 +217,6 @@ public class SubscriptionServiceImpl implements SubscriptionService {
                         "Subscription not found for Razorpay order"
                 ));
 
-        // idempotent: webhook retries / double verify calls
         if (subscription.getStatus() == Status.ACTIVE
                 || subscription.getStatus() == Status.UPCOMING) {
             return SubscriptionResponse.from(subscription);
@@ -282,10 +251,6 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         return SubscriptionResponse.from(saved);
     }
 
-    // ------------------------------------------------------------------
-    // Cancel
-    // ------------------------------------------------------------------
-
     @Override
     @Transactional
     public SubscriptionResponse cancelSubscription(Long id) {
@@ -315,10 +280,6 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         return SubscriptionResponse.from(saved);
     }
 
-    // ------------------------------------------------------------------
-    // Scheduler: expire overdue, then promote queued plans
-    // ------------------------------------------------------------------
-
     @Override
     @Scheduled(cron = "0 */5 * * * *")
     @Transactional
@@ -326,14 +287,12 @@ public class SubscriptionServiceImpl implements SubscriptionService {
 
         LocalDateTime now = LocalDateTime.now();
 
-        // 1) expire ACTIVE plans whose end date has passed
         List<SubscriptionEntity> overdue =
                 subscriptionRepository.findByStatusAndEndDateBefore(Status.ACTIVE, now);
 
         overdue.forEach(s -> s.setStatus(Status.EXPIRED));
         subscriptionRepository.saveAll(overdue);
 
-        // 2) promote UPCOMING plans whose start time has arrived
         List<SubscriptionEntity> due = subscriptionRepository
                 .findByStatusAndStartDateLessThanEqualOrderByStartDateAsc(Status.UPCOMING, now);
 
@@ -363,23 +322,11 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         }
     }
 
-    // ------------------------------------------------------------------
-    // Core rule engine
-    // ------------------------------------------------------------------
-
-    /**
-     * Applies the plan-change rules to the target subscription:
-     *  - no current ACTIVE plan      -> target ACTIVE now
-     *  - target price > current      -> UPGRADE: current CANCELLED, target ACTIVE now
-     *  - target price <= current     -> DOWNGRADE / RENEW: target UPCOMING, starts when current ends
-     * A company never keeps more than one UPCOMING subscription.
-     */
     private SubscriptionEntity applyPlanChange(SubscriptionEntity target, String paymentId) {
 
         Long companyId = target.getCompany().getId();
         LocalDateTime now = LocalDateTime.now();
 
-        // only one UPCOMING allowed: cancel any older queued plan
         subscriptionRepository.findByCompanyIdAndStatus(companyId, Status.UPCOMING)
                 .stream()
                 .filter(s -> !Objects.equals(s.getId(), target.getId()))
@@ -392,7 +339,6 @@ public class SubscriptionServiceImpl implements SubscriptionService {
                         now
                 );
 
-        // no active plan: start immediately
         if (current.isEmpty()) {
             target.activateNow(paymentId, now);
             syncFeatures(target);
@@ -405,14 +351,12 @@ public class SubscriptionServiceImpl implements SubscriptionService {
                 .compareTo(active.getPlan().getPrice());
 
         if (cmp > 0) {
-            // UPGRADE: highest plan wins, replace current immediately
             active.setStatus(Status.CANCELLED);
             subscriptionRepository.save(active);
 
             target.activateNow(paymentId, now);
             syncFeatures(target);
         } else {
-            // DOWNGRADE or RENEW: start after the current plan ends
             target.schedule(paymentId, active.getEndDate());
         }
 

@@ -140,7 +140,7 @@ public class CampaignService {
                 params.add(resolve(mapping.get(i), contact));
             }
             WhatsappEntity message = new WhatsappEntity();
-            message.setCompany(company);                       // <-- ADDED
+            message.setCompany(company);
             message.setRecipientName(contact.getName());
             message.setRecipientPhone(phones.get(idx));
             message.setTemplateName(tpl.getName());
@@ -439,7 +439,6 @@ public class CampaignService {
 
         int campaignLimit = plan.getCampaignLimit();
 
-        // Unlimited campaigns
         if (campaignLimit == -1) {
             return;
         }

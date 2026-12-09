@@ -136,7 +136,6 @@ public class PaymentServiceImpl implements PaymentService {
         JSONObject body = new JSONObject(payload);
         String event = body.optString("event");
 
-        // Both events carry payload.payment.entity
         if (!"payment.captured".equals(event) && !"order.paid".equals(event)) {
             return;
         }
@@ -150,7 +149,6 @@ public class PaymentServiceImpl implements PaymentService {
         try {
             subscriptionService.activate(orderId, paymentId);
         } catch (ResponseStatusException e) {
-            // Unknown order or cancelled subscription: acknowledge so Razorpay stops retrying
             log.warn("Webhook for order {} not applied: {}", orderId, e.getReason());
         }
     }
@@ -169,7 +167,6 @@ public class PaymentServiceImpl implements PaymentService {
         return value;
     }
 
-    // 499.00 -> 49900 (paise)
     private long toSubunits(BigDecimal price) {
         return price.multiply(BigDecimal.valueOf(100)).setScale(0, RoundingMode.HALF_UP).longValueExact();
     }

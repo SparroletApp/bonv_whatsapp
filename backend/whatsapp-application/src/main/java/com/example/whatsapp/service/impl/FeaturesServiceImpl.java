@@ -61,12 +61,6 @@ public class FeaturesServiceImpl implements FeaturesService {
         return toResponse(featuresRepository.save(entity));
     }
 
-    /**
-     * Assigns a plan to a company.
-     * - Creates the company's features row if it does not exist yet.
-     * - Copies every limit from the plan.
-     * - Keeps the existing usage counts.
-     */
     @Override
     public FeaturesResponse assignPlan(Long companyId, Long planId) {
 
@@ -289,10 +283,6 @@ public class FeaturesServiceImpl implements FeaturesService {
 
         featuresRepository.delete(entity);
     }
-
-    // ------------------------------------------------------------------
-    // Helpers
-    // ------------------------------------------------------------------
 
     private FeaturesEntity getEntity(Long companyId) {
 
