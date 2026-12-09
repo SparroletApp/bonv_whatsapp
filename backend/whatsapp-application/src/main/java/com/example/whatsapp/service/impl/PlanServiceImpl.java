@@ -24,7 +24,7 @@ public class PlanServiceImpl implements PlanService {
     @Override
     @Transactional
     public PlanResponse createPlan(PlanCreateRequest request) {
-        if (planRepository.existsByPlanNameIgnoreCase(request.getPlanName())) {
+        if (planRepository.existsByPlanNameIgnoreCase(request.getPlanName().trim())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Plan name already exists");
         }
 
@@ -34,6 +34,15 @@ public class PlanServiceImpl implements PlanService {
         plan.setDurationInDays(request.getDurationInDays());
         plan.setFeatures(new ArrayList<>(request.getFeatures()));
         plan.setActive(true);
+
+        plan.setUserLimit(request.getUserLimit());
+        plan.setContactLimit(request.getContactLimit());
+        plan.setTagLimit(request.getTagLimit());
+        plan.setBotFlowLimit(request.getBotFlowLimit());
+        plan.setBotReplyLimit(request.getBotReplyLimit());
+        plan.setMessageLimit(request.getMessageLimit());
+        plan.setCampaignLimit(request.getCampaignLimit());
+        plan.setTemplateLimit(request.getTemplateLimit());
 
         return PlanResponse.from(planRepository.save(plan));
     }
@@ -60,6 +69,31 @@ public class PlanServiceImpl implements PlanService {
         }
         if (request.getActive() != null) {
             plan.setActive(request.getActive());
+        }
+
+        if (request.getUserLimit() != null) {
+            plan.setUserLimit(request.getUserLimit());
+        }
+        if (request.getContactLimit() != null) {
+            plan.setContactLimit(request.getContactLimit());
+        }
+        if (request.getTagLimit() != null) {
+            plan.setTagLimit(request.getTagLimit());
+        }
+        if (request.getBotFlowLimit() != null) {
+            plan.setBotFlowLimit(request.getBotFlowLimit());
+        }
+        if (request.getBotReplyLimit() != null) {
+            plan.setBotReplyLimit(request.getBotReplyLimit());
+        }
+        if (request.getMessageLimit() != null) {
+            plan.setMessageLimit(request.getMessageLimit());
+        }
+        if (request.getCampaignLimit() != null) {
+            plan.setCampaignLimit(request.getCampaignLimit());
+        }
+        if (request.getTemplateLimit() != null) {
+            plan.setTemplateLimit(request.getTemplateLimit());
         }
 
         return PlanResponse.from(planRepository.save(plan));

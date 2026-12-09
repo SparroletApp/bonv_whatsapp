@@ -2,7 +2,6 @@ package com.example.whatsapp.dto.plandto;
 
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -13,7 +12,6 @@ import java.util.List;
 @Setter
 public class PlanUpdateRequest {
 
-    @Size(max = 100)
     private String planName;
 
     @DecimalMin(value = "0.0", message = "Price cannot be negative")
@@ -25,4 +23,13 @@ public class PlanUpdateRequest {
     private List<String> features;
 
     private Boolean active;
+
+    @Min(-1) private Integer userLimit;
+    @Min(-1) private Integer contactLimit;
+    @Min(-1) private Integer tagLimit;
+    @Min(-1) private Integer botFlowLimit;
+    @Min(-1) private Integer botReplyLimit;
+    @Min(-1) private Integer messageLimit;
+    @Min(-1) private Integer campaignLimit;
+    @Min(-1) private Integer templateLimit;
 }

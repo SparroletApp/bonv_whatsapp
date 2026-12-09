@@ -1,4 +1,3 @@
-
 package com.example.whatsapp.entity;
 
 import jakarta.persistence.*;
@@ -25,6 +24,11 @@ public class FeaturesEntity {
     @OneToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "company_id", nullable = false, unique = true)
     private Company company;
+
+    // The plan these limits were copied from (null = no plan assigned yet)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "plan_id")
+    private PlanEntity plan;
 
     // -1 = Unlimited
 

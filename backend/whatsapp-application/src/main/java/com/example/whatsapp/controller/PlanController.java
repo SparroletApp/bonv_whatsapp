@@ -26,13 +26,11 @@ public class PlanController {
 
     private final PlanService planService;
 
-    // Plans shown to companies on the pricing page
     @GetMapping
     public ResponseEntity<List<PlanResponse>> getActivePlans() {
         return ResponseEntity.ok(planService.getActivePlans());
     }
 
-    // Admin: includes inactive plans
     @GetMapping("/all")
     public ResponseEntity<List<PlanResponse>> getAllPlans() {
         return ResponseEntity.ok(planService.getAllPlans());
@@ -43,20 +41,17 @@ public class PlanController {
         return ResponseEntity.ok(planService.getPlan(id));
     }
 
-    // Admin
     @PostMapping
     public ResponseEntity<PlanResponse> createPlan(@Valid @RequestBody PlanCreateRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(planService.createPlan(request));
     }
 
-    // Admin
     @PutMapping("/{id}")
     public ResponseEntity<PlanResponse> updatePlan(@PathVariable Long id,
                                                    @Valid @RequestBody PlanUpdateRequest request) {
         return ResponseEntity.ok(planService.updatePlan(id, request));
     }
 
-    // Admin: soft delete
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deactivatePlan(@PathVariable Long id) {
         planService.deactivatePlan(id);

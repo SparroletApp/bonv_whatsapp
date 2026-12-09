@@ -3,9 +3,7 @@ package com.example.whatsapp.dto.plandto;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -17,7 +15,6 @@ import java.util.List;
 public class PlanCreateRequest {
 
     @NotBlank(message = "Plan name is required")
-    @Size(max = 100)
     private String planName;
 
     @NotNull(message = "Price is required")
@@ -28,6 +25,15 @@ public class PlanCreateRequest {
     @Min(value = 1, message = "Duration must be at least 1 day")
     private Integer durationInDays;
 
-    @NotEmpty(message = "At least one feature is required")
+    @NotNull(message = "Features are required")
     private List<String> features;
+
+    @NotNull @Min(-1) private Integer userLimit;
+    @NotNull @Min(-1) private Integer contactLimit;
+    @NotNull @Min(-1) private Integer tagLimit;
+    @NotNull @Min(-1) private Integer botFlowLimit;
+    @NotNull @Min(-1) private Integer botReplyLimit;
+    @NotNull @Min(-1) private Integer messageLimit;
+    @NotNull @Min(-1) private Integer campaignLimit;
+    @NotNull @Min(-1) private Integer templateLimit;
 }

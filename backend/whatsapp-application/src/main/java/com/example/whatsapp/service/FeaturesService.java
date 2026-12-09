@@ -1,4 +1,3 @@
-
 package com.example.whatsapp.service;
 
 import com.example.whatsapp.dto.featuredto.*;
@@ -8,6 +7,9 @@ public interface FeaturesService {
     FeaturesResponse getFeatures(Long companyId);
 
     FeaturesResponse createFeatures(Long companyId);
+
+    // Copies the plan's limits onto the company's features (usage counts are kept)
+    FeaturesResponse assignPlan(Long companyId, Long planId);
 
     FeaturesResponse updateLimits(
             Long companyId,

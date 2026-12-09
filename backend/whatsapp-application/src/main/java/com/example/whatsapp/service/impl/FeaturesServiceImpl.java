@@ -1,11 +1,12 @@
-
 package com.example.whatsapp.service.impl;
 
 import com.example.whatsapp.dto.featuredto.*;
 import com.example.whatsapp.entity.Company;
 import com.example.whatsapp.entity.FeaturesEntity;
+import com.example.whatsapp.entity.PlanEntity;
 import com.example.whatsapp.repository.CompanyRepository;
 import com.example.whatsapp.repository.FeaturesRepository;
+import com.example.whatsapp.repository.PlanRepository;
 import com.example.whatsapp.service.FeaturesService;
 
 import lombok.RequiredArgsConstructor;
@@ -22,6 +23,7 @@ public class FeaturesServiceImpl implements FeaturesService {
 
     private final FeaturesRepository featuresRepository;
     private final CompanyRepository companyRepository;
+    private final PlanRepository planRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -55,6 +57,53 @@ public class FeaturesServiceImpl implements FeaturesService {
 
         FeaturesEntity entity = new FeaturesEntity();
         entity.setCompany(company);
+
+        return toResponse(featuresRepository.save(entity));
+    }
+
+    /**
+     * Assigns a plan to a company.
+     * - Creates the company's features row if it does not exist yet.
+     * - Copies every limit from the plan.
+     * - Keeps the existing usage counts.
+     */
+    @Override
+    public FeaturesResponse assignPlan(Long companyId, Long planId) {
+
+        if (companyId == null || planId == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Company ID and Plan ID are required"
+            );
+        }
+
+        PlanEntity plan = planRepository.findById(planId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Plan not found: " + planId
+                ));
+
+        if (!Boolean.TRUE.equals(plan.getActive())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Plan is not active"
+            );
+        }
+
+        FeaturesEntity entity = featuresRepository.findByCompanyId(companyId)
+                .orElseGet(() -> {
+                    Company company = companyRepository.findById(companyId)
+                            .orElseThrow(() -> new ResponseStatusException(
+                                    HttpStatus.NOT_FOUND,
+                                    "Company not found: " + companyId
+                            ));
+
+                    FeaturesEntity created = new FeaturesEntity();
+                    created.setCompany(company);
+                    return created;
+                });
+
+        applyPlan(entity, plan);
 
         return toResponse(featuresRepository.save(entity));
     }
@@ -241,6 +290,10 @@ public class FeaturesServiceImpl implements FeaturesService {
         featuresRepository.delete(entity);
     }
 
+    // ------------------------------------------------------------------
+    // Helpers
+    // ------------------------------------------------------------------
+
     private FeaturesEntity getEntity(Long companyId) {
 
         if (companyId == null) {
@@ -255,6 +308,20 @@ public class FeaturesServiceImpl implements FeaturesService {
                         HttpStatus.NOT_FOUND,
                         "Features not found for company: " + companyId
                 ));
+    }
+
+    private void applyPlan(FeaturesEntity entity, PlanEntity plan) {
+
+        entity.setPlan(plan);
+
+        entity.setUserLimit(plan.getUserLimit());
+        entity.setContactLimit(plan.getContactLimit());
+        entity.setTagLimit(plan.getTagLimit());
+        entity.setBotFlowLimit(plan.getBotFlowLimit());
+        entity.setBotReplyLimit(plan.getBotReplyLimit());
+        entity.setMessageLimit(plan.getMessageLimit());
+        entity.setCampaignLimit(plan.getCampaignLimit());
+        entity.setTemplateLimit(plan.getTemplateLimit());
     }
 
     private void validateLimit(Integer value, String name) {
@@ -283,6 +350,11 @@ public class FeaturesServiceImpl implements FeaturesService {
 
         response.setId(entity.getId());
         response.setCompanyId(entity.getCompany().getId());
+
+        if (entity.getPlan() != null) {
+            response.setPlanId(entity.getPlan().getId());
+            response.setPlanName(entity.getPlan().getPlanName());
+        }
 
         response.setUserLimit(entity.getUserLimit());
         response.setUserCount(entity.getUserCount());

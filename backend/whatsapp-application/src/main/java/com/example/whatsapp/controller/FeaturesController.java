@@ -1,4 +1,3 @@
-
 package com.example.whatsapp.controller;
 
 import com.example.whatsapp.dto.featuredto.*;
@@ -32,6 +31,19 @@ public class FeaturesController {
     ) {
         return ResponseEntity.ok(
                 featuresService.createFeatures(request.getCompanyId())
+        );
+    }
+
+    // Assign a plan to a company: copies the plan's limits into the company's features
+    @PostMapping("/assign-plan")
+    public ResponseEntity<FeaturesResponse> assignPlan(
+            @RequestBody @Valid AssignPlanRequest request
+    ) {
+        return ResponseEntity.ok(
+                featuresService.assignPlan(
+                        request.getCompanyId(),
+                        request.getPlanId()
+                )
         );
     }
 

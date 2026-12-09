@@ -10,7 +10,27 @@ export interface PlanFormValues {
     durationInDays: number;
     features: string[];
     active: boolean;
+
+    // Limits (-1 = unlimited)
+    userLimit: number;
+    contactLimit: number;
+    tagLimit: number;
+    botFlowLimit: number;
+    botReplyLimit: number;
+    messageLimit: number;
+    campaignLimit: number;
+    templateLimit: number;
 }
+
+type LimitKey =
+    | "userLimit"
+    | "contactLimit"
+    | "tagLimit"
+    | "botFlowLimit"
+    | "botReplyLimit"
+    | "messageLimit"
+    | "campaignLimit"
+    | "templateLimit";
 
 interface PlanFormProps {
     initial?: Partial<PlanFormValues>;
@@ -26,6 +46,24 @@ const PRESETS = [
     { label: "Yearly", days: 365 },
 ];
 
+const LIMIT_FIELDS: { key: LimitKey; label: string; defaultValue: number }[] = [
+    { key: "userLimit", label: "Users", defaultValue: 1 },
+    { key: "contactLimit", label: "Contacts", defaultValue: 1000 },
+    { key: "tagLimit", label: "Tags", defaultValue: 20 },
+    { key: "botFlowLimit", label: "Bot flows", defaultValue: 5 },
+    { key: "botReplyLimit", label: "Bot replies", defaultValue: 1000 },
+    { key: "messageLimit", label: "Messages", defaultValue: 10000 },
+    { key: "campaignLimit", label: "Campaigns", defaultValue: 10 },
+    { key: "templateLimit", label: "Templates", defaultValue: 10 },
+];
+
+// Group the limit fields two per row so they use the same .bl-row layout as price/duration
+const LIMIT_ROWS = LIMIT_FIELDS.reduce<(typeof LIMIT_FIELDS)[]>((rows, field, i) => {
+    if (i % 2 === 0) rows.push([field]);
+    else rows[rows.length - 1].push(field);
+    return rows;
+}, []);
+
 function PlanForm({ initial, showActive = false, submitLabel, onSubmit, onCancel }: PlanFormProps) {
     const [planName, setPlanName] = useState(initial?.planName ?? "");
     const [price, setPrice] = useState(initial?.price !== undefined ? String(initial.price) : "");
@@ -35,8 +73,19 @@ function PlanForm({ initial, showActive = false, submitLabel, onSubmit, onCancel
     const [features, setFeatures] = useState<string[]>(initial?.features ?? []);
     const [featureInput, setFeatureInput] = useState("");
     const [active, setActive] = useState(initial?.active ?? true);
+    const [limits, setLimits] = useState<Record<LimitKey, string>>(() => {
+        const state = {} as Record<LimitKey, string>;
+        for (const { key, defaultValue } of LIMIT_FIELDS) {
+            const value = initial?.[key];
+            state[key] = String(value !== undefined ? value : defaultValue);
+        }
+        return state;
+    });
     const [error, setError] = useState("");
     const [submitting, setSubmitting] = useState(false);
+
+    const setLimit = (key: LimitKey, value: string) =>
+        setLimits((prev) => ({ ...prev, [key]: value }));
 
     const hasFeature = (list: string[], value: string) =>
         list.some((f) => f.toLowerCase() === value.toLowerCase());
@@ -85,6 +134,18 @@ function PlanForm({ initial, showActive = false, submitLabel, onSubmit, onCancel
             setError("Duration must be a whole number of days (1 or more)");
             return;
         }
+
+        const parsedLimits = {} as Record<LimitKey, number>;
+        for (const { key, label } of LIMIT_FIELDS) {
+            const raw = limits[key].trim();
+            const num = Number(raw);
+            if (raw === "" || !Number.isInteger(num) || num < -1) {
+                setError(`${label} limit must be a whole number, -1 (unlimited) or higher`);
+                return;
+            }
+            parsedLimits[key] = num;
+        }
+
         if (allFeatures.length === 0) {
             setError("Add at least one feature");
             return;
@@ -98,6 +159,7 @@ function PlanForm({ initial, showActive = false, submitLabel, onSubmit, onCancel
                 durationInDays: durationNum,
                 features: allFeatures,
                 active,
+                ...parsedLimits,
             });
         } catch (err) {
             setError(getErrorMessage(err, "Could not save the plan"));
@@ -162,6 +224,32 @@ function PlanForm({ initial, showActive = false, submitLabel, onSubmit, onCancel
                     </div>
                 </div>
             </div>
+
+            <div className="bl-field">
+                <span className="bl-label">Limits</span>
+                <span style={{ fontSize: 12, opacity: 0.7 }}>
+                    Applied to a company when this plan is assigned. Use -1 for unlimited.
+                </span>
+            </div>
+
+            {LIMIT_ROWS.map((row) => (
+                <div className="bl-row" key={row[0].key}>
+                    {row.map(({ key, label }) => (
+                        <div className="bl-field" key={key}>
+                            <label className="bl-label" htmlFor={key}>{label}</label>
+                            <input
+                                id={key}
+                                className="bl-input"
+                                type="number"
+                                min={-1}
+                                step={1}
+                                value={limits[key]}
+                                onChange={(e) => setLimit(key, e.target.value)}
+                            />
+                        </div>
+                    ))}
+                </div>
+            ))}
 
             <div className="bl-field">
                 <label className="bl-label" htmlFor="feature">Features</label>

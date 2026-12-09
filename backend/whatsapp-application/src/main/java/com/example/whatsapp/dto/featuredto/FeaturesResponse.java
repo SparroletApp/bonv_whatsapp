@@ -1,7 +1,5 @@
 package com.example.whatsapp.dto.featuredto;
 
-
-
 import lombok.Getter;
 import lombok.Setter;
 
@@ -13,6 +11,10 @@ public class FeaturesResponse {
 
     private Long id;
     private Long companyId;
+
+    // Plan these limits came from (null if no plan assigned)
+    private Long planId;
+    private String planName;
 
     private Integer userLimit;
     private Integer userCount;
