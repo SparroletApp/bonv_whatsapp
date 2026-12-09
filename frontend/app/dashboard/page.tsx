@@ -144,115 +144,177 @@ function Dashboard() {
         setCurrentTime(Date.now());
     }, []);
 
-    const load = useCallback(async () => {
-        setRefreshing(true);
-        setError("");
+    
+const load = useCallback(async () => {
+    setRefreshing(true);
+    setError("");
 
-        try {
-            const companyId = Number(sessionStorage.getItem("companyId"));
+    try {
+        const storedCompanyId = Number(
+            sessionStorage.getItem("companyId")
+        );
 
-            if (!companyId || !Number.isFinite(companyId) || companyId <= 0) {
-                setError("Company ID not found. Please login again.");
-                return;
-            }
+        if (
+            !storedCompanyId ||
+            !Number.isFinite(storedCompanyId) ||
+            storedCompanyId <= 0
+        ) {
+            setWhatsappConnectionChecked(false);
+            setError("Company ID not found. Please login again.");
+            return;
+        }
 
-            const [c, t, i, k, company, subscriptions] =
-                await Promise.allSettled([
-                    campaignService.getByCompanyId(companyId),
-                    templateService.list(),
-                    inboxService.conversations(),
-                    categoryInsightService.list(),
-                    companyService.getCompanyById({ id: companyId }),
-                    subscriptionService.getByCompany(companyId),
-                ]);
+        const [
+            c,
+            t,
+            i,
+            k,
+            company,
+            subscriptions
+        ] = await Promise.allSettled([
+            campaignService.getByCompanyId(storedCompanyId),
+            templateService.list(),
+            inboxService.conversations(),
+            categoryInsightService.list(),
+            companyService.getCompanyById({
+                id: storedCompanyId
+            }),
+            subscriptionService.getByCompany(storedCompanyId)
+        ]);
 
-            if (c.status === "fulfilled") {
-                setCampaigns(c.value || []);
-            } else {
-                console.error("Campaign loading error:", c.reason);
-                setCampaigns([]);
-            }
+        // CAMPAIGNS
+        if (c.status === "fulfilled") {
+            setCampaigns(c.value || []);
+        } else {
+            console.error("Campaign loading error:", c.reason);
+            setCampaigns([]);
+        }
 
-            if (t.status === "fulfilled") {
-                setTemplates(t.value || []);
-            } else {
-                console.error("Template loading error:", t.reason);
-                setTemplates([]);
-            }
+        // TEMPLATES
+        if (t.status === "fulfilled") {
+            setTemplates(t.value || []);
+        } else {
+            console.error("Template loading error:", t.reason);
+            setTemplates([]);
+        }
 
-            if (i.status === "fulfilled") {
-                setConversations(i.value || []);
-            } else {
-                console.error("Inbox loading error:", i.reason);
-                setConversations([]);
-            }
+        // INBOX
+        if (i.status === "fulfilled") {
+            setConversations(i.value || []);
+        } else {
+            console.error("Inbox loading error:", i.reason);
+            setConversations([]);
+        }
 
-            if (k.status === "fulfilled") {
-                setCategories(k.value || []);
-            } else {
-                console.error("Category loading error:", k.reason);
-                setCategories([]);
-            }
+        // CATEGORY INSIGHTS
+        if (k.status === "fulfilled") {
+            setCategories(k.value || []);
+        } else {
+            console.error("Category loading error:", k.reason);
+            setCategories([]);
+        }
 
-            // LOAD ACTIVE AND UPCOMING SUBSCRIPTIONS
-            if (subscriptions.status === "fulfilled") {
-                const subscriptionList = subscriptions.value || [];
+        // WHATSAPP CONNECTION CHECK
+        if (company.status === "fulfilled") {
+            const companyData: any =
+                (company.value as any)?.data ??
+                company.value;
 
-                const active = subscriptionList
-                    .filter((sub) => sub.status === "ACTIVE")
-                    .sort(
-                        (a, b) =>
-                            new Date(b.endDate).getTime() -
-                            new Date(a.endDate).getTime()
-                    )[0] || null;
+            console.log(
+                "Company WhatsApp connection response:",
+                companyData
+            );
 
-                const upcoming = subscriptionList
-                    .filter(
-                        (sub) =>
-                            sub.status === "UPCOMING" &&
-                            new Date(sub.endDate).getTime() > Date.now()
-                    )
-                    .sort(
-                        (a, b) =>
-                            new Date(a.startDate).getTime() -
-                            new Date(b.startDate).getTime()
-                    )[0] || null;
+            const connected =
+                Boolean(companyData?.whatsappBusinessAccountId) &&
+                Boolean(companyData?.whatsappPhoneNumberId);
 
-                setActiveSubscription(active);
-                setUpcomingSubscription(upcoming);
-            } else {
-                console.error(
-                    "Subscription loading error:",
-                    subscriptions.reason
-                );
+            setWhatsappConnected(connected);
 
-                setActiveSubscription(null);
-                setUpcomingSubscription(null);
-            }
+            // IMPORTANT: Mark connection check as completed.
+            setWhatsappConnectionChecked(true);
+        } else {
+            console.error(
+                "Company connection check failed:",
+                company.reason
+            );
 
-            const failed = [c, t, i, k, company].filter(
-                (result) => result.status === "rejected"
-            ).length;
+            setWhatsappConnected(false);
+            setWhatsappConnectionChecked(false);
 
-            if (failed && company.status === "fulfilled") {
-                setError(
-                    `${failed} of 5 dashboard data sources could not be loaded.`
-                );
-            }
-        } catch (err: any) {
-            console.error("Dashboard loading error:", err);
+            const responseData =
+                (company.reason as any)?.response?.data;
 
             setError(
-                err?.response?.data?.message ||
-                err?.response?.data?.error ||
-                err?.message ||
-                "Unable to load dashboard data."
+                responseData?.message ||
+                responseData?.error ||
+                (company.reason as any)?.message ||
+                "Unable to verify your company's WhatsApp connection."
             );
-        } finally {
-            setLoading(false);
-            setRefreshing(false);
         }
-    }, []);
+
+        // SUBSCRIPTIONS
+        if (subscriptions.status === "fulfilled") {
+            const subscriptionList = subscriptions.value || [];
+
+            const active = subscriptionList
+                .filter((sub) => sub.status === "ACTIVE")
+                .sort(
+                    (a, b) =>
+                        new Date(b.endDate).getTime() -
+                        new Date(a.endDate).getTime()
+                )[0] || null;
+
+            const upcoming = subscriptionList
+                .filter(
+                    (sub) =>
+                        sub.status === "UPCOMING" &&
+                        new Date(sub.endDate).getTime() > Date.now()
+                )
+                .sort(
+                    (a, b) =>
+                        new Date(a.startDate).getTime() -
+                        new Date(b.startDate).getTime()
+                )[0] || null;
+
+            setActiveSubscription(active);
+            setUpcomingSubscription(upcoming);
+        } else {
+            console.error(
+                "Subscription loading error:",
+                subscriptions.reason
+            );
+
+            setActiveSubscription(null);
+            setUpcomingSubscription(null);
+        }
+
+        // OTHER DASHBOARD API ERRORS
+        const failed = [c, t, i, k].filter(
+            (result) => result.status === "rejected"
+        ).length;
+
+        if (failed > 0) {
+            console.error(
+                `${failed} dashboard data sources failed.`
+            );
+        }
+
+    } catch (err: any) {
+        console.error("Dashboard loading error:", err);
+
+        setError(
+            err?.response?.data?.message ||
+            err?.response?.data?.error ||
+            err?.message ||
+            "Unable to load dashboard data."
+        );
+    } finally {
+        setLoading(false);
+        setRefreshing(false);
+    }
+}, []);
+
 
     const handleDisconnectWhatsApp = async () => {
         const result = await Swal.fire({
