@@ -376,4 +376,12 @@ databaseChangeLog:
             path: sql/create_company_features.sql
             relativeToChangelogFile: true
 
+  - changeSet:
+      id: alter_plans_and_subscriptions
+      author: amrutha
+      changes:
+        - sqlFile:
+            path: sql/alter_plans_and_subscriptions.sql
+            relativeToChangelogFile: true
+
 
