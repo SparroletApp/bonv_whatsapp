@@ -6,10 +6,10 @@ import com.example.whatsapp.dto.subscriptiondto.SubscriptionResponse;
 import com.example.whatsapp.service.SubscriptionService;
 
 import jakarta.validation.Valid;
+
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -58,7 +58,6 @@ public class SubscriptionController {
     }
 
     @PostMapping("/{id}/admin-activate")
-    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<SubscriptionResponse> activateByAdmin(
             @PathVariable Long id) {
 
@@ -68,13 +67,15 @@ public class SubscriptionController {
     }
 
     @PostMapping("/company/{companyId}/admin-assign")
-    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<SubscriptionResponse> assignByAdmin(
             @PathVariable Long companyId,
             @RequestBody @Valid AdminAssignPlanRequest request) {
 
         return ResponseEntity.ok(
-                subscriptionService.assignByAdmin(companyId, request.planId())
+                subscriptionService.assignByAdmin(
+                        companyId,
+                        request.planId()
+                )
         );
     }
 }
