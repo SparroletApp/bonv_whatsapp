@@ -26,7 +26,7 @@ public class CampaignService {
     private final WhatsappRepository messageRepo;
     private final ObjectMapper mapper;
     private final CompanyRepository companyRepo;
-
+    private final SubscriptionRepository subscriptionRepo;
     @Transactional
     public CampaignResponse create(CampaignCreateRequest req) {
         if (req == null) {
@@ -48,6 +48,8 @@ public class CampaignService {
         Company company = companyRepo.findById(req.companyId())
                 .orElseThrow(() ->
                         new IllegalArgumentException("Company not found"));
+
+        validateCampaignLimit(company.getId());
 
         validateCompanyWhatsapp(company);
 
@@ -408,6 +410,54 @@ public class CampaignService {
         }
 
         return result;
+    }
+
+    private void validateCampaignLimit(Long companyId) {
+
+        LocalDateTime now = AppTime.now();
+
+        SubscriptionEntity subscription = subscriptionRepo
+                .findByCompany_IdAndStatusAndStartDateLessThanEqualAndEndDateGreaterThanOrderByStartDateDesc(
+                        companyId,
+                        SubscriptionEntity.Status.ACTIVE,
+                        now,
+                        now
+                )
+                .stream()
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "No active subscription found. Please activate a plan."
+                ));
+
+        PlanEntity plan = subscription.getPlan();
+
+        if (plan == null || plan.getCampaignLimit() == null) {
+            throw new IllegalStateException(
+                    "Campaign limit is not configured in the active plan."
+            );
+        }
+
+        int campaignLimit = plan.getCampaignLimit();
+
+        // Unlimited campaigns
+        if (campaignLimit == -1) {
+            return;
+        }
+
+        long existingCampaignCount =
+                campaignRepo.countByCompany_Id(companyId);
+
+        if (existingCampaignCount >= campaignLimit) {
+            throw new IllegalArgumentException(
+                    "Campaign limit reached! Your "
+                            + plan.getPlanName()
+                            + " plan allows only "
+                            + campaignLimit
+                            + " campaigns. You have already used "
+                            + existingCampaignCount
+                            + " campaigns. Please upgrade your plan."
+            );
+        }
     }
 
     private String toJson(Object value) {
