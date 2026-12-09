@@ -18,12 +18,12 @@ export interface PlanCreateRequestDto extends PlanLimitsDto {
     features: string[];
 }
 
-export interface PlanUpdateRequestDto extends Partial<PlanLimitsDto> {
-    planName?: string;
-    price?: number;
-    durationInDays?: number;
-    features?: string[];
-    active?: boolean;
+export interface PlanUpdateRequestDto extends PlanLimitsDto {
+    planName: string;
+    price: number;
+    durationInDays: number;
+    features: string[];
+    active: boolean;
 }
 
 export interface PlanResponseDto extends PlanLimitsDto {
