@@ -1,13 +1,25 @@
 import api from "./apiservice";
 
-export interface PlanCreateRequestDto {
+// -1 = Unlimited
+export interface PlanLimitsDto {
+    userLimit: number;
+    contactLimit: number;
+    tagLimit: number;
+    botFlowLimit: number;
+    botReplyLimit: number;
+    messageLimit: number;
+    campaignLimit: number;
+    templateLimit: number;
+}
+
+export interface PlanCreateRequestDto extends PlanLimitsDto {
     planName: string;
     price: number;
     durationInDays: number;
     features: string[];
 }
 
-export interface PlanUpdateRequestDto {
+export interface PlanUpdateRequestDto extends Partial<PlanLimitsDto> {
     planName?: string;
     price?: number;
     durationInDays?: number;
@@ -15,7 +27,7 @@ export interface PlanUpdateRequestDto {
     active?: boolean;
 }
 
-export interface PlanResponseDto {
+export interface PlanResponseDto extends PlanLimitsDto {
     id: number;
     planName: string;
     price: number;

@@ -1,14 +1,15 @@
 package com.example.whatsapp.dto.plandto;
 
 import com.example.whatsapp.entity.PlanEntity;
-import lombok.Builder;
 import lombok.Getter;
+import lombok.Setter;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 
 @Getter
-@Builder
+@Setter
 public class PlanResponse {
 
     private Long id;
@@ -18,14 +19,34 @@ public class PlanResponse {
     private List<String> features;
     private Boolean active;
 
+    private Integer userLimit;
+    private Integer contactLimit;
+    private Integer tagLimit;
+    private Integer botFlowLimit;
+    private Integer botReplyLimit;
+    private Integer messageLimit;
+    private Integer campaignLimit;
+    private Integer templateLimit;
+
     public static PlanResponse from(PlanEntity plan) {
-        return PlanResponse.builder()
-                .id(plan.getId())
-                .planName(plan.getPlanName())
-                .price(plan.getPrice())
-                .durationInDays(plan.getDurationInDays())
-                .features(plan.getFeatures())
-                .active(plan.getActive())
-                .build();
+        PlanResponse r = new PlanResponse();
+
+        r.setId(plan.getId());
+        r.setPlanName(plan.getPlanName());
+        r.setPrice(plan.getPrice());
+        r.setDurationInDays(plan.getDurationInDays());
+        r.setFeatures(new ArrayList<>(plan.getFeatures()));
+        r.setActive(plan.getActive());
+
+        r.setUserLimit(plan.getUserLimit());
+        r.setContactLimit(plan.getContactLimit());
+        r.setTagLimit(plan.getTagLimit());
+        r.setBotFlowLimit(plan.getBotFlowLimit());
+        r.setBotReplyLimit(plan.getBotReplyLimit());
+        r.setMessageLimit(plan.getMessageLimit());
+        r.setCampaignLimit(plan.getCampaignLimit());
+        r.setTemplateLimit(plan.getTemplateLimit());
+
+        return r;
     }
 }

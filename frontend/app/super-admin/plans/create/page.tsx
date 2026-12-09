@@ -15,6 +15,16 @@ function CreatePlans() {
             price: values.price,
             durationInDays: values.durationInDays,
             features: values.features,
+
+            // Limits (-1 = unlimited)
+            userLimit: values.userLimit,
+            contactLimit: values.contactLimit,
+            tagLimit: values.tagLimit,
+            botFlowLimit: values.botFlowLimit,
+            botReplyLimit: values.botReplyLimit,
+            messageLimit: values.messageLimit,
+            campaignLimit: values.campaignLimit,
+            templateLimit: values.templateLimit,
         });
         router.push("/super-admin/plans");
     };
@@ -24,14 +34,16 @@ function CreatePlans() {
             <div className="bl-header">
                 <div>
                     <h1 className="bl-title">Create plan</h1>
-                    <p className="bl-subtitle">Set the price, duration and features of a new plan.</p>
+                    <p className="bl-subtitle">
+                        Set the price, duration, limits and features of a new plan.
+                    </p>
                 </div>
             </div>
 
             <PlanForm
                 submitLabel="Create plan"
                 onSubmit={handleSubmit}
-                onCancel={() => router.push("/plans")}
+                onCancel={() => router.push("/super-admin/plans")}
             />
         </div>
     );

@@ -46,11 +46,7 @@ function Sidebar() {
             icon: "bi-file-earmark-binary",
             path: "/super-admin/plans"
         },
-        {
-            name: "Features",
-            icon: "bi-card-list",
-            path: "/super-admin/features"
-        },
+      
        
     ];
 

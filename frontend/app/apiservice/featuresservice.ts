@@ -1,13 +1,21 @@
-
 import api from "./apiservice";
 
 export interface CompanyFeatureRequestDto {
     companyId: number;
 }
 
+export interface AssignPlanRequestDto {
+    companyId: number;
+    planId: number;
+}
+
 export interface FeaturesResponseDto {
     id: number;
     companyId: number;
+
+    // Plan the limits were copied from (null if none assigned)
+    planId: number | null;
+    planName: string | null;
 
     userLimit: number;
     userCount: number;
@@ -59,6 +67,16 @@ export interface FeatureUsageUpdateRequestDto {
     templateCount?: number;
 }
 
+export type FeatureType =
+    | "user"
+    | "contact"
+    | "tag"
+    | "botflow"
+    | "botreply"
+    | "message"
+    | "campaign"
+    | "template";
+
 export interface FeatureCheckRequestDto {
     companyId: number;
     feature: FeatureType;
@@ -72,16 +90,6 @@ export interface FeatureCheckResponseDto {
     allowed: boolean;
 }
 
-export type FeatureType =
-    | "user"
-    | "contact"
-    | "tag"
-    | "botflow"
-    | "botreply"
-    | "message"
-    | "campaign"
-    | "template";
-
 const featuresService = {
 
     getFeatures: async (
@@ -93,7 +101,6 @@ const featuresService = {
         );
     },
 
-
     createFeatures: async (
         companyId: number
     ): Promise<FeaturesResponseDto> => {
@@ -103,6 +110,16 @@ const featuresService = {
         );
     },
 
+    // Copies the plan's limits onto the company's features (usage counts are kept)
+    assignPlan: async (
+        companyId: number,
+        planId: number
+    ): Promise<FeaturesResponseDto> => {
+        return api.post<FeaturesResponseDto>(
+            "/features/assign-plan",
+            { companyId, planId }
+        );
+    },
 
     updateLimits: async (
         companyId: number,
@@ -142,7 +159,6 @@ const featuresService = {
             }
         );
     },
-
 
     deleteFeatures: async (
         companyId: number
