@@ -1291,6 +1291,12 @@
     z-index: 1;
 }
 
+.these-plan{
+    display: flex;
+    justify-content: center;
+    gap: 20px;
+}
+
 .upcoming-icon {
     background: #fef3c7;
     color: #b45309;
