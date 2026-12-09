@@ -1,9 +1,11 @@
 
 package com.example.whatsapp.controller;
 
+import com.example.whatsapp.dto.subscriptiondto.AdminAssignPlanRequest;
 import com.example.whatsapp.dto.subscriptiondto.SubscriptionResponse;
 import com.example.whatsapp.service.SubscriptionService;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.http.ResponseEntity;
@@ -19,10 +21,6 @@ public class SubscriptionController {
 
     private final SubscriptionService subscriptionService;
 
-    // ------------------------------------------
-    // GET SUBSCRIPTION BY ID
-    // ------------------------------------------
-
     @GetMapping("/{id}")
     public ResponseEntity<SubscriptionResponse> getSubscription(
             @PathVariable Long id) {
@@ -31,10 +29,6 @@ public class SubscriptionController {
                 subscriptionService.getSubscription(id)
         );
     }
-
-    // ------------------------------------------
-    // GET ALL COMPANY SUBSCRIPTIONS
-    // ------------------------------------------
 
     @GetMapping("/company/{companyId}")
     public ResponseEntity<List<SubscriptionResponse>> getCompanySubscriptions(
@@ -45,10 +39,6 @@ public class SubscriptionController {
         );
     }
 
-    // ------------------------------------------
-    // GET ACTIVE SUBSCRIPTION
-    // ------------------------------------------
-
     @GetMapping("/company/{companyId}/active")
     public ResponseEntity<SubscriptionResponse> getActiveSubscription(
             @PathVariable Long companyId) {
@@ -57,10 +47,6 @@ public class SubscriptionController {
                 subscriptionService.getActiveSubscription(companyId)
         );
     }
-
-    // ------------------------------------------
-    // CANCEL SUBSCRIPTION
-    // ------------------------------------------
 
     @PostMapping("/{id}/cancel")
     public ResponseEntity<SubscriptionResponse> cancelSubscription(
@@ -71,10 +57,6 @@ public class SubscriptionController {
         );
     }
 
-    // ------------------------------------------
-    // ADMIN ACTIVATE WITHOUT PAYMENT
-    // ------------------------------------------
-
     @PostMapping("/{id}/admin-activate")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<SubscriptionResponse> activateByAdmin(
@@ -82,6 +64,17 @@ public class SubscriptionController {
 
         return ResponseEntity.ok(
                 subscriptionService.activateByAdmin(id)
+        );
+    }
+
+    @PostMapping("/company/{companyId}/admin-assign")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<SubscriptionResponse> assignByAdmin(
+            @PathVariable Long companyId,
+            @RequestBody @Valid AdminAssignPlanRequest request) {
+
+        return ResponseEntity.ok(
+                subscriptionService.assignByAdmin(companyId, request.planId())
         );
     }
 }

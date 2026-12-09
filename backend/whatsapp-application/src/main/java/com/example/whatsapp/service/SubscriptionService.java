@@ -14,7 +14,7 @@ public interface SubscriptionService {
 
     SubscriptionResponse cancelSubscription(Long id);
     SubscriptionResponse activateByAdmin(Long subscriptionId);
-
+    SubscriptionResponse assignByAdmin(Long companyId, Long planId);
     SubscriptionResponse activate(String razorpayOrderId, String razorpayPaymentId);
 
     void expireOverdueSubscriptions();

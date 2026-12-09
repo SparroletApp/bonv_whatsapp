@@ -385,6 +385,55 @@
     background: #064e45;
     color: #ffffff;
 }
+.subscription-renew-btn,
+.subscription-change-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 9px 16px;
+    border: none;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    color: #fff;
+}
+.subscription-renew-btn { background: #064e45; }
+.subscription-change-btn { background: #0d6efd; }
+.subscription-renew-btn.small { padding: 7px 10px; }
+.subscription-renew-btn:disabled,
+.subscription-change-btn:disabled { opacity: .6; cursor: not-allowed; }
+
+/* Popup (rendered by SweetAlert outside the component, so keep these global) */
+.plan-options-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    text-align: left;
+    max-height: 320px;
+    overflow-y: auto;
+}
+.plan-option {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid #dfe5e3;
+    border-radius: 10px;
+    cursor: pointer;
+}
+.plan-option:has(input:checked) {
+    border-color: #064e45;
+    background: #f0f7f5;
+}
+.plan-option small { display: block; color: #6c757d; }
+.plan-current {
+    margin-left: 8px;
+    padding: 2px 8px;
+    font-size: 11px;
+    border-radius: 20px;
+    background: #064e45;
+    color: #fff;
+}
 
 .subscription-edit-btn:disabled {
     opacity: 0.5;

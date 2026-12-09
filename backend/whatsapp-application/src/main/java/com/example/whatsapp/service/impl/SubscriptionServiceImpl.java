@@ -2,8 +2,12 @@
 package com.example.whatsapp.service.impl;
 
 import com.example.whatsapp.dto.subscriptiondto.SubscriptionResponse;
+import com.example.whatsapp.entity.Company;
+import com.example.whatsapp.entity.PlanEntity;
 import com.example.whatsapp.entity.SubscriptionEntity;
 import com.example.whatsapp.entity.SubscriptionEntity.Status;
+import com.example.whatsapp.repository.CompanyRepository;
+import com.example.whatsapp.repository.PlanRepository;
 import com.example.whatsapp.repository.SubscriptionRepository;
 import com.example.whatsapp.service.SubscriptionService;
 
@@ -28,7 +32,8 @@ import java.util.Optional;
 public class SubscriptionServiceImpl implements SubscriptionService {
 
     private final SubscriptionRepository subscriptionRepository;
-
+    private final CompanyRepository companyRepository;   // ASSUMED
+    private final PlanRepository planRepository;         // ASSUMED
     @Override
     @Transactional(readOnly = true)
     public SubscriptionResponse getSubscription(Long id) {
@@ -286,6 +291,54 @@ public class SubscriptionServiceImpl implements SubscriptionService {
                 "Expired {} overdue subscriptions",
                 overdue.size()
         );
+    }
+
+    @Override
+    @Transactional
+    public SubscriptionResponse assignByAdmin(Long companyId, Long planId) {
+
+        validateCompanyId(companyId);
+
+        Authentication authentication =
+                SecurityContextHolder.getContext().getAuthentication();
+
+        boolean isAdmin = authentication != null
+                && authentication.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN")
+                        || a.getAuthority().equals("ADMIN"));
+
+        if (!isAdmin) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Only ADMIN can assign subscriptions without payment"
+            );
+        }
+
+        Company company = companyRepository.findById(companyId)      // ASSUMED
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Company not found"));
+
+        PlanEntity plan = planRepository.findById(planId)                  // ASSUMED
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Plan not found"));
+
+        SubscriptionEntity subscription = new SubscriptionEntity();
+        subscription.setCompany(company);
+        subscription.setPlan(plan);
+        subscription.setPricePaid(java.math.BigDecimal.ZERO);              // ASSUMED type: use 0.0 if double
+        subscription.setCurrency("INR");
+        subscription.setStatus(Status.PENDING);
+
+        LocalDateTime start = calculateNextStartDate(companyId);
+
+        subscription.activateByAdmin(start);
+
+        SubscriptionEntity saved = subscriptionRepository.save(subscription);
+
+        log.info("Admin assigned plan {} to company {}. Subscription {} starts {}",
+                planId, companyId, saved.getId(), start);
+
+        return SubscriptionResponse.from(saved);
     }
 
     private SubscriptionEntity findSubscription(Long id) {
