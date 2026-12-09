@@ -1,14 +1,17 @@
+
 package com.example.whatsapp.dto.featuredto;
 
-
-
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
 
 @Getter
 @Setter
 public class FeatureUsageUpdateRequest {
+
+    @NotNull(message = "Company ID is required")
+    private Long companyId;
 
     @Min(0)
     private Integer userCount;

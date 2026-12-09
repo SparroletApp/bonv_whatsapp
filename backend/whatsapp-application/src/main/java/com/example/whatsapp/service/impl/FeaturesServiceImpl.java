@@ -10,8 +10,10 @@ import com.example.whatsapp.service.FeaturesService;
 
 import lombok.RequiredArgsConstructor;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 @RequiredArgsConstructor
@@ -25,24 +27,31 @@ public class FeaturesServiceImpl implements FeaturesService {
     @Transactional(readOnly = true)
     public FeaturesResponse getFeatures(Long companyId) {
 
-        FeaturesEntity entity = getEntity(companyId);
-
-        return toResponse(entity);
+        return toResponse(getEntity(companyId));
     }
 
     @Override
     public FeaturesResponse createFeatures(Long companyId) {
 
+        if (companyId == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Company ID is required"
+            );
+        }
+
         if (featuresRepository.existsByCompanyId(companyId)) {
-            throw new RuntimeException(
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
                     "Features already exist for this company"
             );
         }
 
         Company company = companyRepository.findById(companyId)
-                .orElseThrow(() ->
-                        new RuntimeException("Company not found")
-                );
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Company not found: " + companyId
+                ));
 
         FeaturesEntity entity = new FeaturesEntity();
         entity.setCompany(company);
@@ -57,6 +66,15 @@ public class FeaturesServiceImpl implements FeaturesService {
     ) {
 
         FeaturesEntity entity = getEntity(companyId);
+
+        validateLimit(request.getUserLimit(), "User");
+        validateLimit(request.getContactLimit(), "Contact");
+        validateLimit(request.getTagLimit(), "Tag");
+        validateLimit(request.getBotFlowLimit(), "Bot flow");
+        validateLimit(request.getBotReplyLimit(), "Bot reply");
+        validateLimit(request.getMessageLimit(), "Message");
+        validateLimit(request.getCampaignLimit(), "Campaign");
+        validateLimit(request.getTemplateLimit(), "Template");
 
         if (request.getUserLimit() != null)
             entity.setUserLimit(request.getUserLimit());
@@ -93,6 +111,15 @@ public class FeaturesServiceImpl implements FeaturesService {
 
         FeaturesEntity entity = getEntity(companyId);
 
+        validateUsage(request.getUserCount(), "User");
+        validateUsage(request.getContactCount(), "Contact");
+        validateUsage(request.getTagCount(), "Tag");
+        validateUsage(request.getBotFlowCount(), "Bot flow");
+        validateUsage(request.getBotReplyCount(), "Bot reply");
+        validateUsage(request.getMessageCount(), "Message");
+        validateUsage(request.getCampaignCount(), "Campaign");
+        validateUsage(request.getTemplateCount(), "Template");
+
         if (request.getUserCount() != null)
             entity.setUserCount(request.getUserCount());
 
@@ -127,12 +154,19 @@ public class FeaturesServiceImpl implements FeaturesService {
             String feature
     ) {
 
+        if (feature == null || feature.isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Feature name is required"
+            );
+        }
+
         FeaturesEntity entity = getEntity(companyId);
 
         Integer count;
         Integer limit;
 
-        switch (feature.toLowerCase()) {
+        switch (feature.trim().toLowerCase()) {
 
             case "user" -> {
                 count = entity.getUserCount();
@@ -174,8 +208,16 @@ public class FeaturesServiceImpl implements FeaturesService {
                 limit = entity.getTemplateLimit();
             }
 
-            default -> throw new IllegalArgumentException(
+            default -> throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
                     "Invalid feature: " + feature
+            );
+        }
+
+        if (count == null || limit == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.INTERNAL_SERVER_ERROR,
+                    "Feature count or limit is not configured: " + feature
             );
         }
 
@@ -183,7 +225,7 @@ public class FeaturesServiceImpl implements FeaturesService {
         boolean allowed = unlimited || count < limit;
 
         return new FeatureCheckResponse(
-                feature,
+                feature.trim(),
                 count,
                 limit,
                 unlimited,
@@ -191,14 +233,48 @@ public class FeaturesServiceImpl implements FeaturesService {
         );
     }
 
+    @Override
+    public void deleteFeatures(Long companyId) {
+
+        FeaturesEntity entity = getEntity(companyId);
+
+        featuresRepository.delete(entity);
+    }
+
     private FeaturesEntity getEntity(Long companyId) {
 
+        if (companyId == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Company ID is required"
+            );
+        }
+
         return featuresRepository.findByCompanyId(companyId)
-                .orElseThrow(() ->
-                        new RuntimeException(
-                                "Features not found for company: " + companyId
-                        )
-                );
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Features not found for company: " + companyId
+                ));
+    }
+
+    private void validateLimit(Integer value, String name) {
+
+        if (value != null && value < -1) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    name + " limit cannot be less than -1"
+            );
+        }
+    }
+
+    private void validateUsage(Integer value, String name) {
+
+        if (value != null && value < 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    name + " usage cannot be negative"
+            );
+        }
     }
 
     private FeaturesResponse toResponse(FeaturesEntity entity) {

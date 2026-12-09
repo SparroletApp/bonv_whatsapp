@@ -1,7 +1,7 @@
+
 package com.example.whatsapp.service;
 
 import com.example.whatsapp.dto.featuredto.*;
-import com.example.whatsapp.entity.FeaturesEntity;
 
 public interface FeaturesService {
 
@@ -23,4 +23,6 @@ public interface FeaturesService {
             Long companyId,
             String feature
     );
+    void deleteFeatures(Long companyId);
+
 }

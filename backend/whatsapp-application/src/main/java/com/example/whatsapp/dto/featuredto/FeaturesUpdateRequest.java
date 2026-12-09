@@ -1,7 +1,7 @@
+
 package com.example.whatsapp.dto.featuredto;
 
-
-import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -9,28 +9,15 @@ import lombok.Setter;
 @Setter
 public class FeaturesUpdateRequest {
 
+    @NotNull(message = "Company ID is required")
+    private Long companyId;
 
-    @Min(-1)
     private Integer userLimit;
-
-    @Min(-1)
     private Integer contactLimit;
-
-    @Min(-1)
     private Integer tagLimit;
-
-    @Min(-1)
     private Integer botFlowLimit;
-
-    @Min(-1)
     private Integer botReplyLimit;
-
-    @Min(-1)
     private Integer messageLimit;
-
-    @Min(-1)
     private Integer campaignLimit;
-
-    @Min(-1)
     private Integer templateLimit;
 }
