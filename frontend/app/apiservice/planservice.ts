@@ -1,3 +1,4 @@
+
 import api from "./apiservice";
 
 export interface PlanLimitsDto {
@@ -50,6 +51,15 @@ const plansService = {
 
     update: (id: number, data: PlanUpdateRequestDto) =>
         api.put<PlanResponseDto>(`/plans/${id}`, data),
+
+    activate: (plan: PlanResponseDto) => {
+        const { id, ...planData } = plan;
+
+        return api.put<PlanResponseDto>(`/plans/${id}`, {
+            ...planData,
+            active: true,
+        });
+    },
 
     deactivate: (id: number) =>
         api.delete<void>(`/plans/${id}`),

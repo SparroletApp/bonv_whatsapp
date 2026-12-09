@@ -46,8 +46,24 @@ function Plans() {
 
     const handleActivate = async (plan: PlanResponseDto) => {
         setBusyId(plan.id);
+
         try {
-            await plansService.update(plan.id, { active: true });
+            await plansService.update(plan.id, {
+                planName: plan.planName,
+                price: plan.price,
+                durationInDays: plan.durationInDays,
+                features: plan.features,
+                userLimit: plan.userLimit,
+                contactLimit: plan.contactLimit,
+                tagLimit: plan.tagLimit,
+                botFlowLimit: plan.botFlowLimit,
+                botReplyLimit: plan.botReplyLimit,
+                messageLimit: plan.messageLimit,
+                campaignLimit: plan.campaignLimit,
+                templateLimit: plan.templateLimit,
+                active: true,
+            });
+
             await load();
         } catch (err) {
             setError(getErrorMessage(err, "Could not activate the plan"));
