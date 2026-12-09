@@ -15,11 +15,13 @@ export default function ProtectedRoute({
     const [isChecking, setIsChecking] = useState(true);
 
     useEffect(() => {
-
         const token = sessionStorage.getItem("access_token");
+
         const role = (
             sessionStorage.getItem("role") || ""
         ).toUpperCase();
+
+        const companyId = sessionStorage.getItem("companyId");
 
         const isAdmin = role === "ADMIN";
         const isManager = role === "MANAGER";
@@ -36,19 +38,23 @@ export default function ProtectedRoute({
             return;
         }
 
+        // Login pages
         if (
             pathname === "/" ||
             pathname === "/super-admin/login"
         ) {
-
             if (token && isValidRole) {
-
                 if (isAdmin) {
                     router.replace("/super-admin/dashboard");
                 } else {
+                    if (!companyId || !/^[1-9]\d*$/.test(companyId)) {
+                        sessionStorage.clear();
+                        setIsChecking(false);
+                        return;
+                    }
+
                     router.replace("/dashboard");
                 }
-
                 return;
             }
 
@@ -60,8 +66,8 @@ export default function ProtectedRoute({
             return;
         }
 
+        // Token validation
         if (!token) {
-
             sessionStorage.clear();
 
             router.replace(
@@ -69,20 +75,18 @@ export default function ProtectedRoute({
                     ? "/super-admin/login"
                     : "/"
             );
-
             return;
         }
 
+        // Role validation
         if (!isValidRole) {
-
             sessionStorage.clear();
             router.replace("/");
-
             return;
         }
 
+        // ADMIN - companyId not required
         if (isAdmin) {
-
             if (!isSuperAdminRoute) {
                 router.replace("/super-admin/dashboard");
                 return;
@@ -92,7 +96,13 @@ export default function ProtectedRoute({
             return;
         }
 
+        // MANAGER / STAFF - companyId required
         if (isManager || isStaff) {
+            if (!companyId || !/^[1-9]\d*$/.test(companyId)) {
+                sessionStorage.clear();
+                router.replace("/");
+                return;
+            }
 
             if (isSuperAdminRoute) {
                 router.replace("/dashboard");

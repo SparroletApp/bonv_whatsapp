@@ -19,6 +19,7 @@ public interface CampaignRepository extends JpaRepository<CampaignEntity, Long> 
     @Query("update CampaignEntity c set c.status = 'RUNNING', c.startedAt = :now " +
             "where c.id = :id and c.status = 'SCHEDULED'")
     int claim(@Param("id") Long id, @Param("now") LocalDateTime now);
+    long countByCompany_Id(Long companyId);
 
 
     List<CampaignEntity> findAllByCompany_IdOrderByCreatedAtDesc(Long companyId);
