@@ -1,0 +1,175 @@
+/* ---------- popup ---------- */
+.cp-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(17, 24, 39, 0.55);
+}
+
+.cp-modal {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 980px;
+    max-height: 90vh;
+    background: #fff;
+    border-radius: 16px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.3);
+    overflow: hidden;
+}
+
+.cp-modal-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 20px 24px;
+    border-bottom: 1px solid #e5e7eb;
+}
+
+.cp-modal-title {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.cp-modal-subtitle {
+    margin: 4px 0 0;
+    font-size: 13px;
+    color: #6b7280;
+}
+
+.cp-close {
+    flex-shrink: 0;
+    width: 32px;
+    height: 32px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    font-size: 24px;
+    line-height: 1;
+    color: #6b7280;
+    cursor: pointer;
+}
+
+.cp-close:hover:not(:disabled) {
+    background: #f3f4f6;
+    color: #111827;
+}
+
+.cp-close:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.cp-modal-body {
+    padding: 20px 24px 24px;
+    overflow-y: auto;
+}
+
+@media (max-width: 600px) {
+    .cp-overlay {
+        padding: 0;
+        align-items: flex-end;
+    }
+
+    .cp-modal {
+        max-height: 95vh;
+        border-radius: 16px 16px 0 0;
+    }
+}
+
+/* ---------- plan cards ---------- */
+.cp-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 20px;
+}
+
+.cp-card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 20px;
+    background: #fff;
+    border: 2px solid #e5e7eb;
+    border-radius: 14px;
+    transition: box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.cp-card:hover {
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+}
+
+/* active plan: green, "selected" look */
+.cp-card-current {
+    border-color: #16a34a;
+    background: #f0fdf4;
+    box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.15);
+}
+
+.cp-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.cp-name {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.cp-badge {
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.cp-badge-current {
+    background: #16a34a;
+    color: #fff;
+}
+
+.cp-badge-upcoming {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.cp-price {
+    font-size: 26px;
+    font-weight: 800;
+}
+
+.cp-duration {
+    font-size: 14px;
+    font-weight: 500;
+    color: #6b7280;
+}
+
+.cp-features {
+    margin: 0;
+    padding-left: 18px;
+    display: grid;
+    gap: 4px;
+    font-size: 14px;
+    color: #374151;
+    flex: 1;
+}
+
+.cp-hint {
+    font-size: 13px;
+    color: #6b7280;
+    min-height: 18px;
+}
+
+.cp-btn {
+    width: 100%;
+}
