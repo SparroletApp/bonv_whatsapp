@@ -20,15 +20,17 @@ import WhatsAppModal from "../WhatsappModal/page";
 const STATUSES = ["ALL", "RUNNING", "COMPLETED", "FAILED"];
 const MSG_FILTERS = ["ALL", "PENDING", "SENT", "DELIVERED", "READ", "FAILED"];
 
+const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
+
 const fmt = (d: string | null) =>
     d
         ? new Date(d).toLocaleString(undefined, {
-            day: "numeric",
-            month: "short",
-            year: "numeric",
-            hour: "2-digit",
-            minute: "2-digit",
-        })
+              day: "numeric",
+              month: "short",
+              year: "numeric",
+              hour: "2-digit",
+              minute: "2-digit",
+          })
         : "-";
 
 export default function CampaignsPage() {
@@ -42,20 +44,23 @@ export default function CampaignsPage() {
     const [msgFilter, setMsgFilter] = useState("ALL");
     const [resuming, setResuming] = useState(false);
 
-
-
-   
-    const getCompanyId = (): number | null => {
-        const storedCompanyId = sessionStorage.getItem("companyId");
-        if (!storedCompanyId) return null;
-
-        const id = Number(storedCompanyId);
-        return Number.isInteger(id) && id > 0 ? id : null;
-    };
+    // Pagination states
+    const [currentPage, setCurrentPage] = useState(1);
+    const [rowsPerPage, setRowsPerPage] = useState(10);
 
     const [whatsappConnected, setWhatsappConnected] = useState(false);
     const [checkingWhatsApp, setCheckingWhatsApp] = useState(true);
     const [showWhatsAppModal, setShowWhatsAppModal] = useState(false);
+
+    const getCompanyId = (): number | null => {
+        const storedCompanyId = sessionStorage.getItem("companyId");
+
+        if (!storedCompanyId) return null;
+
+        const id = Number(storedCompanyId);
+
+        return Number.isInteger(id) && id > 0 ? id : null;
+    };
 
     const checkWhatsAppConnection = async (): Promise<boolean> => {
         const companyId = getCompanyId();
@@ -95,38 +100,6 @@ export default function CampaignsPage() {
         void checkWhatsAppConnection();
     }, []);
 
-    const handleWhatsAppConnected = async () => {
-        setShowWhatsAppModal(false);
-        setError("");
-
-        try {
-            const company = await companyService.getCompanyById({
-                id: getCompanyId()!,
-            });
-
-            const connected = Boolean(
-                company?.whatsappBusinessAccountId &&
-                company?.whatsappPhoneNumberId
-            );
-
-            setWhatsappConnected(connected);
-
-            if (connected) {
-                await loadList();
-
-                await Swal.fire({
-                    title: "WhatsApp Connected!",
-                    text: "Your WhatsApp account is connected successfully.",
-                    icon: "success",
-                    confirmButtonColor: "#064e45",
-                });
-            }
-        } catch (e) {
-            setError(apiError(e));
-        }
-    };
-  
-
     const loadList = async () => {
         try {
             const companyId = getCompanyId();
@@ -156,6 +129,44 @@ export default function CampaignsPage() {
         return () => clearInterval(interval);
     }, []);
 
+    const handleWhatsAppConnected = async () => {
+        setShowWhatsAppModal(false);
+        setError("");
+
+        try {
+            const companyId = getCompanyId();
+
+            if (!companyId) {
+                setError("Company ID not found. Please login again.");
+                return;
+            }
+
+            const company = await companyService.getCompanyById({
+                id: companyId,
+            });
+
+            const connected = Boolean(
+                company?.whatsappBusinessAccountId &&
+                company?.whatsappPhoneNumberId
+            );
+
+            setWhatsappConnected(connected);
+
+            if (connected) {
+                await loadList();
+
+                await Swal.fire({
+                    title: "WhatsApp Connected!",
+                    text: "Your WhatsApp account is connected successfully.",
+                    icon: "success",
+                    confirmButtonColor: "#064e45",
+                });
+            }
+        } catch (e) {
+            setError(apiError(e));
+        }
+    };
+
     useEffect(() => {
         if (selectedId == null) return;
 
@@ -163,7 +174,7 @@ export default function CampaignsPage() {
             campaignService
                 .messages(selectedId)
                 .then(setMsgs)
-                .catch(() => { });
+                .catch(() => {});
         };
 
         loadMessages();
@@ -263,6 +274,7 @@ export default function CampaignsPage() {
         },
     ];
 
+    // Search and status filtering
     const shown = useMemo(() => {
         const search = q.trim().toLowerCase();
 
@@ -279,6 +291,69 @@ export default function CampaignsPage() {
             );
     }, [items, q, status]);
 
+    // ==============================
+    // FRONTEND PAGINATION
+    // ==============================
+
+    const totalPages = Math.ceil(shown.length / rowsPerPage);
+
+    const paginatedItems = useMemo(() => {
+        const startIndex = (currentPage - 1) * rowsPerPage;
+
+        return shown.slice(startIndex, startIndex + rowsPerPage);
+    }, [shown, currentPage, rowsPerPage]);
+
+    const startRow =
+        shown.length === 0
+            ? 0
+            : (currentPage - 1) * rowsPerPage + 1;
+
+    const endRow = Math.min(
+        currentPage * rowsPerPage,
+        shown.length
+    );
+
+    // Display a maximum of 5 page buttons at a time
+    const pageNumbers = useMemo(() => {
+        const maxVisiblePages = 5;
+
+        let startPage = Math.max(
+            1,
+            currentPage - Math.floor(maxVisiblePages / 2)
+        );
+
+        let endPage = Math.min(
+            totalPages,
+            startPage + maxVisiblePages - 1
+        );
+
+        if (endPage - startPage + 1 < maxVisiblePages) {
+            startPage = Math.max(
+                1,
+                endPage - maxVisiblePages + 1
+            );
+        }
+
+        return Array.from(
+            { length: Math.max(0, endPage - startPage + 1) },
+            (_, i) => startPage + i
+        );
+    }, [currentPage, totalPages]);
+
+    // Reset page when filters or page size change
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [q, status, rowsPerPage]);
+
+    // Keep page valid when campaigns are refreshed or removed
+    useEffect(() => {
+        if (totalPages === 0) {
+            if (currentPage !== 1) setCurrentPage(1);
+        } else if (currentPage > totalPages) {
+            setCurrentPage(totalPages);
+        }
+    }, [currentPage, totalPages]);
+
     const shownMsgs =
         msgFilter === "ALL"
             ? msgs
@@ -287,9 +362,10 @@ export default function CampaignsPage() {
     const pct = (c: CampaignResponse) =>
         c.total
             ? Math.round(
-                ((c.total - c.pending) / c.total) * 100
-            )
+                  ((c.total - c.pending) / c.total) * 100
+              )
             : 0;
+
     if (checkingWhatsApp) {
         return (
             <div className="cmp-page">
@@ -305,7 +381,6 @@ export default function CampaignsPage() {
         return (
             <div className="cmp-page">
                 <div className="cmp-whatsapp-connect">
-
                     <div className="cmp-whatsapp-icon">
                         <i className="bi bi-whatsapp"></i>
                     </div>
@@ -369,16 +444,14 @@ export default function CampaignsPage() {
             </div>
         );
     }
+
     return (
         <>
-
-
             <div className="cmp-page">
                 <div className="cmp-top">
                     <h1 style={{ margin: 0 }}>Campaigns</h1>
 
                     <div className="cmp-top-actions">
-                        
                         <Link href="/campaign/create" className="cmp-btn">
                             + Create campaign
                         </Link>
@@ -466,58 +539,125 @@ export default function CampaignsPage() {
                                 </tr>
                             )}
 
-                            {shown.map((c) => (
-                                <tr
-                                    key={c.id}
-                                    className={`cmp-row ${selectedId === c.id ? "on" : ""
+                            {!loading &&
+                                paginatedItems.map((c) => (
+                                    <tr
+                                        key={c.id}
+                                        className={`cmp-row ${
+                                            selectedId === c.id ? "on" : ""
                                         }`}
-                                    onClick={() => open(c)}
-                                >
-                                    <td>
-                                        <strong>{c.name}</strong>
-                                    </td>
+                                        onClick={() => open(c)}
+                                    >
+                                        <td>
+                                            <strong>{c.name}</strong>
+                                        </td>
 
-                                    <td className="cmp-mono">
-                                        {c.templateName}
-                                    </td>
+                                        <td className="cmp-mono">
+                                            {c.templateName}
+                                        </td>
 
-                                    <td>
-                                        <span
-                                            className={`cmp-badge cmp-${c.status.toLowerCase()}`}
-                                        >
-                                            {c.status}
-                                        </span>
-                                    </td>
+                                        <td>
+                                            <span
+                                                className={`cmp-badge cmp-${c.status.toLowerCase()}`}
+                                            >
+                                                {c.status}
+                                            </span>
+                                        </td>
 
-                                    <td>
-                                        <div className="cmp-mini">
-                                            <div
-                                                style={{
-                                                    width: `${pct(c)}%`,
-                                                }}
-                                            />
-                                        </div>
-                                        <small>{pct(c)}%</small>
-                                    </td>
+                                        <td>
+                                            <div className="cmp-mini">
+                                                <div
+                                                    style={{
+                                                        width: `${pct(c)}%`,
+                                                    }}
+                                                />
+                                            </div>
+                                            <small>{pct(c)}%</small>
+                                        </td>
 
-                                    <td>{c.total}</td>
-                                    <td>{c.sent}</td>
-                                    <td>{c.sent - c.read}</td>
-                                    <td>{c.read}</td>
-                                    <td>{c.replied}</td>
+                                        <td>{c.total}</td>
+                                        <td>{c.sent}</td>
+                                        <td>{c.sent - c.read}</td>
+                                        <td>{c.read}</td>
+                                        <td>{c.replied}</td>
 
-                                    <td className={c.failed ? "cmp-err" : ""}>
-                                        {c.failed}
-                                    </td>
+                                        <td className={c.failed ? "cmp-err" : ""}>
+                                            {c.failed}
+                                        </td>
 
-                                    <td className="cmp-mono">
-                                        {fmt(c.createdAt)}
-                                    </td>
-                                </tr>
-                            ))}
+                                        <td className="cmp-mono">
+                                            {fmt(c.createdAt)}
+                                        </td>
+                                    </tr>
+                                ))}
                         </tbody>
                     </table>
                 </div>
+
+                {/* Pagination */}
+                {!loading && shown.length > 0 && (
+                    <div className="cmp-pagination">
+                        <div className="cmp-pagination-info">
+                            Showing <strong>{startRow}-{endRow}</strong> of{" "}
+                            <strong>{shown.length}</strong> campaigns
+                        </div>
+
+                        <div className="cmp-pagination-controls">
+                            <select
+                                className="cmp-page-size"
+                                value={rowsPerPage}
+                                onChange={(e) =>
+                                    setRowsPerPage(Number(e.target.value))
+                                }
+                            >
+                                {PAGE_SIZE_OPTIONS.map((size) => (
+                                    <option key={size} value={size}>
+                                        {size} rows
+                                    </option>
+                                ))}
+                            </select>
+
+                            <button
+                                type="button"
+                                className="cmp-page-btn"
+                                disabled={currentPage === 1}
+                                onClick={() =>
+                                    setCurrentPage((p) => Math.max(1, p - 1))
+                                }
+                                aria-label="Previous page"
+                            >
+                                <i className="bi bi-chevron-left"></i>
+                            </button>
+
+                            {pageNumbers.map((page) => (
+                                <button
+                                    type="button"
+                                    key={page}
+                                    className={`cmp-page-btn ${
+                                        currentPage === page ? "active" : ""
+                                    }`}
+                                    onClick={() => setCurrentPage(page)}
+                                >
+                                    {page}
+                                </button>
+                            ))}
+
+                            <button
+                                type="button"
+                                className="cmp-page-btn"
+                                disabled={currentPage >= totalPages}
+                                onClick={() =>
+                                    setCurrentPage((p) =>
+                                        Math.min(totalPages, p + 1)
+                                    )
+                                }
+                                aria-label="Next page"
+                            >
+                                <i className="bi bi-chevron-right"></i>
+                            </button>
+                        </div>
+                    </div>
+                )}
 
                 {selected && (
                     <>
@@ -676,8 +816,8 @@ export default function CampaignsPage() {
                                                     <td>
                                                         {m.sentAt
                                                             ? new Date(
-                                                                m.sentAt
-                                                            ).toLocaleTimeString()
+                                                                  m.sentAt
+                                                              ).toLocaleTimeString()
                                                             : "-"}
                                                     </td>
 
@@ -694,7 +834,6 @@ export default function CampaignsPage() {
                     </>
                 )}
             </div>
-          
         </>
     );
 }
