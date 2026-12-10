@@ -413,9 +413,7 @@ public class CampaignService {
     }
 
     private void validateCampaignLimit(Long companyId) {
-
         LocalDateTime now = AppTime.now();
-
         SubscriptionEntity subscription = subscriptionRepo
                 .findByCompany_IdAndStatusAndStartDateLessThanEqualAndEndDateGreaterThanOrderByStartDateDesc(
                         companyId,
@@ -428,33 +426,35 @@ public class CampaignService {
                 .orElseThrow(() -> new IllegalArgumentException(
                         "No active subscription found. Please activate a plan."
                 ));
-
         PlanEntity plan = subscription.getPlan();
-
         if (plan == null || plan.getCampaignLimit() == null) {
             throw new IllegalStateException(
                     "Campaign limit is not configured in the active plan."
             );
         }
-
         int campaignLimit = plan.getCampaignLimit();
-
         if (campaignLimit == -1) {
             return;
         }
-
-        long existingCampaignCount =
-                campaignRepo.countByCompany_Id(companyId);
-
-        if (existingCampaignCount >= campaignLimit) {
+        long usedInPeriod = campaignRepo
+                .countByCompany_IdAndCreatedAtBetween(
+                        companyId,
+                        subscription.getStartDate(),
+                        subscription.getEndDate()
+                );
+        if (usedInPeriod >= campaignLimit) {
             throw new IllegalArgumentException(
                     "Campaign limit reached! Your "
                             + plan.getPlanName()
-                            + " plan allows only "
+                            + " plan allows "
                             + campaignLimit
-                            + " campaigns. You have already used "
-                            + existingCampaignCount
-                            + " campaigns. Please upgrade your plan."
+                            + " campaigns between "
+                            + subscription.getStartDate().toLocalDate()
+                            + " and "
+                            + subscription.getEndDate().toLocalDate()
+                            + ". You have used "
+                            + usedInPeriod
+                            + ". Please upgrade your plan or wait for your next plan period."
             );
         }
     }

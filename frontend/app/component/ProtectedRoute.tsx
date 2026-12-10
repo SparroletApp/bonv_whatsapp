@@ -87,7 +87,6 @@ export default function ProtectedRoute({
                 router.replace("/super-admin/dashboard");
                 return;
             }
-
             setIsChecking(false);
             return;
         }
