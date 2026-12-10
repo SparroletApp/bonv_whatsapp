@@ -39,7 +39,6 @@ public class PlanServiceImpl implements PlanService {
         plan.setContactLimit(request.getContactLimit());
         plan.setTagLimit(request.getTagLimit());
         plan.setBotFlowLimit(request.getBotFlowLimit());
-        plan.setBotReplyLimit(request.getBotReplyLimit());
         plan.setMessageLimit(request.getMessageLimit());
         plan.setCampaignLimit(request.getCampaignLimit());
         plan.setTemplateLimit(request.getTemplateLimit());
@@ -82,9 +81,6 @@ public class PlanServiceImpl implements PlanService {
         }
         if (request.getBotFlowLimit() != null) {
             plan.setBotFlowLimit(request.getBotFlowLimit());
-        }
-        if (request.getBotReplyLimit() != null) {
-            plan.setBotReplyLimit(request.getBotReplyLimit());
         }
         if (request.getMessageLimit() != null) {
             plan.setMessageLimit(request.getMessageLimit());
