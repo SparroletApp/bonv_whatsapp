@@ -42,9 +42,7 @@ public class PlanResponse {
         r.setContactLimit(plan.getContactLimit());
         r.setTagLimit(plan.getTagLimit());
         r.setBotFlowLimit(plan.getBotFlowLimit());
-        r.setMessageLimit(plan.getMessageLimit());
         r.setCampaignLimit(plan.getCampaignLimit());
-        r.setTemplateLimit(plan.getTemplateLimit());
 
         return r;
     }

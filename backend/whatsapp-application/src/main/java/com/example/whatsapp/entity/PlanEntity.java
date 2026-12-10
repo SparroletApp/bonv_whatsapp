@@ -51,12 +51,7 @@ public class PlanEntity extends BaseEntity {
     @Column(name = "bot_flow_limit", nullable = false)
     private Integer botFlowLimit = 5;
 
-    @Column(name = "message_limit", nullable = false)
-    private Integer messageLimit = 10000;
-
     @Column(name = "campaign_limit", nullable = false)
     private Integer campaignLimit = 10;
 
-    @Column(name = "template_limit", nullable = false)
-    private Integer templateLimit = 10;
 }
