@@ -6,9 +6,6 @@ import lombok.Setter;
 
 import java.time.LocalDateTime;
 
-/**
- * One bot flow = one trigger template + a visual graph (nodes/edges as JSON).
- */
 @Entity
 @Table(name = "bot_flows")
 @Getter

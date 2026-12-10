@@ -57,7 +57,6 @@ function Plans() {
                 contactLimit: plan.contactLimit,
                 tagLimit: plan.tagLimit,
                 botFlowLimit: plan.botFlowLimit,
-                botReplyLimit: plan.botReplyLimit,
                 messageLimit: plan.messageLimit,
                 campaignLimit: plan.campaignLimit,
                 templateLimit: plan.templateLimit,
