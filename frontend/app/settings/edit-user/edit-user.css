@@ -1,0 +1,147 @@
+
+@import "../add-user/add-user.css";
+
+/* Edit User Modal */
+.user-modal {
+    background: #ffffff;
+    width: 100%;
+    max-width: 510px;
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 15px 60px rgba(0, 0, 0, 0.16);
+    max-height: 92vh;
+    overflow-y: auto;
+}
+
+.user-modal-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    padding: 22px 24px;
+    border-bottom: 1px solid #edf0ef;
+}
+
+.user-modal-header h3 {
+    font-size: 19px;
+    font-weight: 700;
+    color: #173c38;
+    margin: 0 0 6px;
+}
+
+.user-modal-header p {
+    font-size: 13px;
+    color: #8a9692;
+    margin: 0;
+}
+
+.user-form-body {
+    padding: 22px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 17px;
+}
+
+.user-form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.user-form-group label {
+    font-size: 13px;
+    font-weight: 600;
+    color: #354943;
+}
+
+.user-form-group input,
+.user-form-group select {
+    width: 100%;
+    height: 43px;
+    border: 1px solid #e0e7e4;
+    border-radius: 8px;
+    padding: 0 12px;
+    outline: none;
+    font-size: 13px;
+    color: #344943;
+    background: #fff;
+    transition: 0.2s;
+}
+
+.user-form-group input:focus,
+.user-form-group select:focus {
+    border-color: #064e45;
+    box-shadow: 0 0 0 3px rgba(6, 78, 69, 0.08);
+}
+
+.user-form-group input::placeholder {
+    color: #a9b2af;
+}
+
+.user-modal-footer {
+    padding: 17px 24px;
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    border-top: 1px solid #edf0ef;
+}
+
+.user-cancel-btn,
+.user-submit-btn {
+    border: none;
+    border-radius: 8px;
+    padding: 10px 19px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.user-cancel-btn {
+    background: #f0f3f2;
+    color: #5b6964;
+}
+
+.user-cancel-btn:hover {
+    background: #e4e9e7;
+}
+
+.user-submit-btn {
+    background: #064e45;
+    color: #fff;
+}
+
+.user-submit-btn:hover {
+    background: #043c35;
+}
+
+.user-submit-btn:disabled,
+.user-cancel-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.user-modal-close {
+    width: 32px;
+    height: 32px;
+    border: none;
+    border-radius: 7px;
+    background: #f3f5f4;
+    color: #65736e;
+    cursor: pointer;
+}
+
+.user-modal-close:hover {
+    background: #e8eeeb;
+    color: #064e45;
+}
+
+@media (max-width: 480px) {
+    .user-modal-header,
+    .user-form-body {
+        padding: 18px;
+    }
+
+    .user-modal-footer {
+        padding: 15px 18px;
+    }
+}
