@@ -33,6 +33,14 @@ function Pricing() {
     const [planModalMode, setPlanModalMode] =
         useState<"RENEW" | "CHANGE">("CHANGE");
 
+
+    const formatLimit = (limit: number) => {
+        return limit === -1
+            ? "Unlimited"
+            : limit.toLocaleString("en-IN");
+    };
+
+
     const loadPricing = useCallback(async () => {
         try {
             setRefreshing(true);
@@ -411,9 +419,8 @@ function Pricing() {
 
                             return (
                                 <div
-                                    className={`pricing-plan-card ${
-                                        isCurrent ? "selected-plan-card" : ""
-                                    }`}
+                                    className={`pricing-plan-card ${isCurrent ? "selected-plan-card" : ""
+                                        }`}
                                     key={plan.id}
                                 >
                                     {isCurrent && (
@@ -458,34 +465,33 @@ function Pricing() {
                                         <div>
                                             <i className="bi bi-people"></i>
                                             <span>Users</span>
-                                            <strong>{plan.userLimit}</strong>
+                                            <strong>{formatLimit(plan.userLimit)}</strong>
                                         </div>
 
                                         <div>
                                             <i className="bi bi-person-lines-fill"></i>
                                             <span>Contacts</span>
-                                            <strong>{plan.contactLimit.toLocaleString("en-IN")}</strong>
+                                            <strong>{formatLimit(plan.contactLimit)}</strong>
                                         </div>
 
                                         <div>
                                             <i className="bi bi-tags"></i>
                                             <span>Tags</span>
-                                            <strong>{plan.tagLimit}</strong>
+                                            <strong>{formatLimit(plan.tagLimit)}</strong>
                                         </div>
 
                                         <div>
                                             <i className="bi bi-diagram-3"></i>
                                             <span>Bot Flows</span>
-                                            <strong>{plan.botFlowLimit}</strong>
+                                            <strong>{formatLimit(plan.botFlowLimit)}</strong>
                                         </div>
 
                                         <div>
                                             <i className="bi bi-megaphone"></i>
                                             <span>Campaigns</span>
-                                            <strong>{plan.campaignLimit}</strong>
+                                            <strong>{formatLimit(plan.campaignLimit)}</strong>
                                         </div>
                                     </div>
-
                                     {plan.features?.length > 0 && (
                                         <div className="pricing-features">
                                             <h4>Features</h4>
@@ -501,9 +507,8 @@ function Pricing() {
 
                                     <button
                                         type="button"
-                                        className={`pricing-plan-action ${
-                                            isCurrent ? "current-plan-action" : ""
-                                        }`}
+                                        className={`pricing-plan-action ${isCurrent ? "current-plan-action" : ""
+                                            }`}
                                         onClick={() => {
                                             if (isCurrent) {
                                                 openPlanModal("RENEW");
