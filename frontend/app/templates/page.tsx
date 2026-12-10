@@ -15,7 +15,6 @@ import Modal from "@/app/component/Modal";
 import TemplatePreview from "@/app/component/TemplatePreview";
 import TemplateForm from "@/app/templatepage/form/page";
 
-
 import { apiError } from "@/app/utils/apiError";
 import WhatsAppModal from "../WhatsappModal/page";
 
@@ -41,19 +40,20 @@ const LANG: Record<string, string> = {
 const fmtDate = (d: string) =>
     d
         ? new Date(d).toLocaleDateString(undefined, {
-            day: "numeric",
-            month: "short",
-            year: "numeric",
-        })
+              day: "numeric",
+              month: "short",
+              year: "numeric",
+          })
         : "—";
 
 export default function Template() {
     const [items, setItems] = useState<TemplateResponse[]>([]);
+
     const [currentPage, setCurrentPage] = useState(1);
     const [rowsPerPage, setRowsPerPage] = useState(10);
+
     const [loading, setLoading] = useState(true);
     const [checkingConnection, setCheckingConnection] = useState(true);
-
     const [syncing, setSyncing] = useState(false);
 
     const [error, setError] = useState("");
@@ -68,7 +68,6 @@ export default function Template() {
 
     const [whatsappConnected, setWhatsappConnected] = useState(false);
     const [showWhatsAppModal, setShowWhatsAppModal] = useState(false);
-
     const load = useCallback(async () => {
         const result = await templateService.list();
         setItems(result);
@@ -78,9 +77,7 @@ export default function Template() {
         const companyId = Number(sessionStorage.getItem("companyId"));
 
         if (!companyId || !Number.isFinite(companyId) || companyId <= 0) {
-            throw new Error(
-                "Company ID not found. Please login again."
-            );
+            throw new Error("Company ID not found. Please login again.");
         }
 
         const company = await companyService.getCompanyById({
@@ -110,9 +107,7 @@ export default function Template() {
                     setInfo("Templates refreshed from Meta.");
                 }
             } catch (e) {
-                setError(
-                    "Could not refresh from Meta: " + apiError(e)
-                );
+                setError("Could not refresh from Meta: " + apiError(e));
             } finally {
                 setSyncing(false);
             }
@@ -205,6 +200,33 @@ export default function Template() {
         );
     }, [items, q, status, category]);
 
+    const totalPages = Math.ceil(filtered.length / rowsPerPage);
+
+    const safeCurrentPage = Math.min(
+        Math.max(currentPage, 1),
+        Math.max(totalPages, 1)
+    );
+
+    const paginatedItems = useMemo(() => {
+        const startIndex = (safeCurrentPage - 1) * rowsPerPage;
+
+        return filtered.slice(startIndex, startIndex + rowsPerPage);
+    }, [filtered, safeCurrentPage, rowsPerPage]);
+
+    const startItem =
+        filtered.length === 0
+            ? 0
+            : (safeCurrentPage - 1) * rowsPerPage + 1;
+
+    const endItem = Math.min(
+        safeCurrentPage * rowsPerPage,
+        filtered.length
+    );
+
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [q, status, category, rowsPerPage]);
+
     if (checkingConnection || loading) {
         return (
             <div className="tpl-page">
@@ -216,33 +238,10 @@ export default function Template() {
         );
     }
 
-    const totalPages = Math.ceil(filtered.length / rowsPerPage);
-
-    const paginatedItems = useMemo(() => {
-        const startIndex = (currentPage - 1) * rowsPerPage;
-
-        return filtered.slice(startIndex, startIndex + rowsPerPage);
-    }, [filtered, currentPage, rowsPerPage]);
-
-    const startItem =
-        filtered.length === 0
-            ? 0
-            : (currentPage - 1) * rowsPerPage + 1;
-
-    const endItem = Math.min(
-        currentPage * rowsPerPage,
-        filtered.length
-    );
-
-    useEffect(() => {
-        setCurrentPage(1);
-    }, [q, status, category, rowsPerPage]);
-
     if (!whatsappConnected) {
         return (
             <div className="tpl-page">
                 <div className="tpl-connect-container">
-
                     <div className="tpl-connect-icon">
                         <i className="bi bi-whatsapp"></i>
                     </div>
@@ -286,9 +285,7 @@ export default function Template() {
                     <button
                         type="button"
                         className="tpl-connect-btn"
-                        onClick={() => {
-                            setShowWhatsAppModal(true);
-                        }}
+                        onClick={() => setShowWhatsAppModal(true)}
                     >
                         <i className="bi bi-whatsapp"></i>
                         Connect WhatsApp
@@ -298,7 +295,6 @@ export default function Template() {
                         Securely connect your WhatsApp Business Account
                         through Meta.
                     </p>
-
                 </div>
 
                 {showWhatsAppModal && (
@@ -313,7 +309,6 @@ export default function Template() {
 
     return (
         <div className="tpl-page">
-
             <div className="tpl-head">
                 <div>
                     <h1>Message templates</h1>
@@ -330,9 +325,7 @@ export default function Template() {
                         disabled={syncing}
                         onClick={() => syncNow()}
                     >
-                        {syncing
-                            ? "Refreshing…"
-                            : "↻ Refresh from Meta"}
+                        {syncing ? "Refreshing…" : "↻ Refresh from Meta"}
                     </button>
 
                     <button
@@ -379,8 +372,7 @@ export default function Template() {
                 {STATUSES.map((s) => (
                     <button
                         key={s}
-                        className={`tpl-tab ${status === s ? "on" : ""
-                            }`}
+                        className={`tpl-tab ${status === s ? "on" : ""}`}
                         onClick={() => setStatus(s)}
                     >
                         {s === "ALL"
@@ -405,122 +397,128 @@ export default function Template() {
                     </p>
                 </div>
             ) : (
-                <div className="tpl-grid">
-                    {paginatedItems.map((t) => (
-                        <article
-                            key={t.id}
-                            className="tpl-card"
-                            onClick={() => setSelected(t)}
-                        >
-                            <div className="tpl-card-top">
-                                <h3 className="tpl-name">
-                                    {t.name}
-                                </h3>
+                <>
+                    <div className="tpl-grid">
+                        {paginatedItems.map((t) => (
+                            <article
+                                key={t.id}
+                                className="tpl-card"
+                                onClick={() => setSelected(t)}
+                            >
+                                <div className="tpl-card-top">
+                                    <h3 className="tpl-name">
+                                        {t.name}
+                                    </h3>
 
-                                <span
-                                    className={`tpl-badge tpl-s-${t.status.toLowerCase()}`}
-                                >
-                                    {t.status}
-                                </span>
-                            </div>
+                                    <span
+                                        className={`tpl-badge tpl-s-${t.status.toLowerCase()}`}
+                                    >
+                                        {t.status}
+                                    </span>
+                                </div>
 
-                            <div className="tpl-meta">
-                                <span className="tpl-chip">
-                                    {t.category}
-                                </span>
+                                <div className="tpl-meta">
+                                    <span className="tpl-chip">
+                                        {t.category}
+                                    </span>
 
-                                <span className="tpl-chip">
-                                    {LANG[t.language] || t.language}
-                                </span>
-                            </div>
+                                    <span className="tpl-chip">
+                                        {LANG[t.language] || t.language}
+                                    </span>
+                                </div>
 
-                            <p className="tpl-body-snippet">
-                                {t.body}
-                            </p>
+                                <p className="tpl-body-snippet">
+                                    {t.body}
+                                </p>
 
-                            <div className="tpl-card-foot">
-                                <span>
-                                    {t.variableCount} variable
-                                    {t.variableCount === 1 ? "" : "s"}
-                                </span>
+                                <div className="tpl-card-foot">
+                                    <span>
+                                        {t.variableCount} variable
+                                        {t.variableCount === 1 ? "" : "s"}
+                                    </span>
 
-                                <span>{fmtDate(t.createdAt)}</span>
-                            </div>
-                        </article>
-                    ))}
-                </div>
+                                    <span>{fmtDate(t.createdAt)}</span>
+                                </div>
+                            </article>
+                        ))}
+                    </div>
 
-                
+                    {/* Pagination */}
+                    <div className="tpl-pagination">
+                        <div className="tpl-pagination-left">
+                            <span>Rows per page:</span>
+
+                            <select
+                                value={rowsPerPage}
+                                onChange={(e) => {
+                                    setRowsPerPage(Number(e.target.value));
+                                    setCurrentPage(1);
+                                }}
+                                className="tpl-rows-select"
+                            >
+                                <option value={10}>10</option>
+                                <option value={25}>25</option>
+                                <option value={50}>50</option>
+                                <option value={100}>100</option>
+                            </select>
+
+                            <span className="tpl-pagination-info">
+                                {startItem}-{endItem} of {filtered.length}
+                            </span>
+                        </div>
+
+                        <div className="tpl-pagination-right">
+                            <button
+                                className="tpl-page-btn"
+                                disabled={safeCurrentPage === 1}
+                                onClick={() => setCurrentPage(1)}
+                                aria-label="First page"
+                            >
+                                «
+                            </button>
+
+                            <button
+                                className="tpl-page-btn"
+                                disabled={safeCurrentPage === 1}
+                                onClick={() =>
+                                    setCurrentPage((p) => Math.max(1, p - 1))
+                                }
+                                aria-label="Previous page"
+                            >
+                                ‹
+                            </button>
+
+                            <span className="tpl-page-number">
+                                Page {safeCurrentPage} of {totalPages}
+                            </span>
+
+                            <button
+                                className="tpl-page-btn"
+                                disabled={safeCurrentPage >= totalPages}
+                                onClick={() =>
+                                    setCurrentPage((p) =>
+                                        Math.min(totalPages, p + 1)
+                                    )
+                                }
+                                aria-label="Next page"
+                            >
+                                ›
+                            </button>
+
+                            <button
+                                className="tpl-page-btn"
+                                disabled={safeCurrentPage >= totalPages}
+                                onClick={() => setCurrentPage(totalPages)}
+                                aria-label="Last page"
+                            >
+                                »
+                            </button>
+                        </div>
+                    </div>
+                </>
             )}
 
-            {filtered.length > 0 && (
-    <div className="tpl-pagination">
-
-        <div className="tpl-pagination-left">
-            <span>Rows per page:</span>
-
-            <select
-                value={rowsPerPage}
-                onChange={(e) => {
-                    setRowsPerPage(Number(e.target.value));
-                    setCurrentPage(1);
-                }}
-                className="tpl-rows-select"
-            >
-                <option value={10}>10</option>
-                <option value={25}>25</option>
-                <option value={50}>50</option>
-                <option value={100}>100</option>
-            </select>
-
-            <span className="tpl-pagination-info">
-                {startItem}-{endItem} of {filtered.length}
-            </span>
-        </div>
-
-        <div className="tpl-pagination-right">
-
-            <button
-                className="tpl-page-btn"
-                disabled={currentPage === 1}
-                onClick={() => setCurrentPage(1)}
-            >
-                «
-            </button>
-
-            <button
-                className="tpl-page-btn"
-                disabled={currentPage === 1}
-                onClick={() => setCurrentPage((p) => p - 1)}
-            >
-                ‹
-            </button>
-
-            <span className="tpl-page-number">
-                Page {currentPage} of {Math.max(totalPages, 1)}
-            </span>
-
-            <button
-                className="tpl-page-btn"
-                disabled={currentPage >= totalPages}
-                onClick={() => setCurrentPage((p) => p + 1)}
-            >
-                ›
-            </button>
-
-            <button
-                className="tpl-page-btn"
-                disabled={currentPage >= totalPages}
-                onClick={() => setCurrentPage(totalPages)}
-            >
-                »
-            </button>
-
-        </div>
-
-    </div>
-)}
-
+            {/* Template details drawer */}
             {selected && (
                 <>
                     <div
@@ -557,9 +555,7 @@ export default function Template() {
                                 </div>
                             )}
 
-                            <h4 className="tpl-section">
-                                Preview
-                            </h4>
+                            <h4 className="tpl-section">Preview</h4>
 
                             <div className="tpl-preview-wrap">
                                 <TemplatePreview
@@ -577,6 +573,7 @@ export default function Template() {
                 </>
             )}
 
+            {/* Create template modal */}
             {showForm && (
                 <Modal
                     title="Create template"
@@ -595,7 +592,6 @@ export default function Template() {
                     />
                 </Modal>
             )}
-
         </div>
     );
 }
