@@ -104,7 +104,6 @@ function Sidebar() {
     const isActive = (path: string) =>
         pathname === path || pathname.startsWith(path + "/");
 
-    // Only MANAGER with companyId gets company profile menu
     const showCompanyProfile = role === "MANAGER" && !!companyId;
 
     const handleLogout = async () => {
@@ -214,9 +213,6 @@ function Sidebar() {
                     ))}
                 </nav>
             </div>
-
-            {/* BOTTOM PROFILE / LOGOUT */}
-
             <div className="sidebar-bottom">
 
                 {showCompanyProfile ? (
