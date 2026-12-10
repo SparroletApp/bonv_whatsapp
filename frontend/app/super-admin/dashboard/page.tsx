@@ -217,7 +217,6 @@ function AdminDashboard() {
                             <h4>Quick Summary</h4>
                             <p>Platform statistics</p>
                         </div>
-
                         <div className="admin-overview-icon">
                             <i className="bi bi-bar-chart-line"></i>
                         </div>
