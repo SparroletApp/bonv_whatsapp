@@ -254,9 +254,8 @@ function Pricing() {
                     disabled={refreshing}
                     type="button"
                 >
-                    <i className={`bi bi-arrow-clockwise ${
-                        refreshing ? "pricing-spin" : ""
-                    }`}></i>
+                    <i className={`bi bi-arrow-clockwise ${refreshing ? "pricing-spin" : ""
+                        }`}></i>
                     Refresh
                 </button>
             </div>
@@ -368,9 +367,8 @@ function Pricing() {
 
                 {/* UPCOMING SUBSCRIPTION */}
 
-                <div className={`pricing-upcoming-card ${
-                    !upcomingSubscription ? "no-upcoming" : ""
-                }`}>
+                <div className={`pricing-upcoming-card ${!upcomingSubscription ? "no-upcoming" : ""
+                    }`}>
 
                     <div className="pricing-card-top">
                         <div className="pricing-icon upcoming-icon">
@@ -485,9 +483,8 @@ function Pricing() {
 
                             return (
                                 <div
-                                    className={`pricing-plan-card ${
-                                        isCurrent ? "selected-plan-card" : ""
-                                    }`}
+                                    className={`pricing-plan-card ${isCurrent ? "selected-plan-card" : ""
+                                        }`}
                                     key={plan.id}
                                 >
 
@@ -577,9 +574,8 @@ function Pricing() {
 
                                     <button
                                         type="button"
-                                        className={`pricing-plan-action ${
-                                            isCurrent ? "current-plan-action" : ""
-                                        }`}
+                                        className={`pricing-plan-action ${isCurrent ? "current-plan-action" : ""
+                                            }`}
                                         onClick={() => {
                                             if (isCurrent) {
                                                 openRenewModal();
@@ -684,13 +680,18 @@ function Pricing() {
             )}
 
 
-            {showPlanModal && (
+            {(showPlanModal || !!selectedPlan) && (
                 <PlanModal
-                    open={showPlanModal}
+                    open={true}
                     companyId={companyId}
-                    onClose={() => setShowPlanModal(false)}
+                    selectedPlan={selectedPlan}
+                    onClose={() => {
+                        setShowPlanModal(false);
+                        setSelectedPlan(null);
+                    }}
                     onChanged={async () => {
                         setShowPlanModal(false);
+                        setSelectedPlan(null);
                         await loadPricing();
                     }}
                 />
