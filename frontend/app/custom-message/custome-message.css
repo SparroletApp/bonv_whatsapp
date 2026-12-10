@@ -759,6 +759,67 @@
     line-height: 1.6;
 }
 
+.bb-pagination-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin: 18px 0;
+    color: #64748b;
+    font-size: 13px;
+    flex-wrap: wrap;
+}
+
+.bb-rows-select {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.bb-rows-select select {
+    padding: 7px 12px;
+    border: 1px solid #dbe2e8;
+    border-radius: 6px;
+    background: #fff;
+    color: #334155;
+    outline: none;
+    cursor: pointer;
+}
+
+.bb-pagination-bottom {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-top: 18px;
+    padding: 14px 0;
+    color: #64748b;
+    font-size: 13px;
+    flex-wrap: wrap;
+}
+
+.bb-pagination-buttons {
+    display: flex;
+    gap: 8px;
+}
+
+.bb-pagination-buttons button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+    .bb-pagination-top,
+    .bb-pagination-bottom {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .bb-pagination-buttons {
+        width: 100%;
+    }
+}
+
 .bb-canvas {
     grid-column: 2;
     grid-row: 1;
