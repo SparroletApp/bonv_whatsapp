@@ -21,6 +21,10 @@ public interface CampaignRepository extends JpaRepository<CampaignEntity, Long> 
     int claim(@Param("id") Long id, @Param("now") LocalDateTime now);
     long countByCompany_Id(Long companyId);
 
-
+    long countByCompany_IdAndCreatedAtBetween(
+            Long companyId,
+            LocalDateTime start,
+            LocalDateTime end
+    );
     List<CampaignEntity> findAllByCompany_IdOrderByCreatedAtDesc(Long companyId);
 }
