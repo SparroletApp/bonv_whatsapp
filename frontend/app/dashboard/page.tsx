@@ -814,39 +814,39 @@ function Dashboard() {
     };
 
     const stats = [
-    {
-        title: "Messages Sent",
-        value: num(totals.sent),
-        icon: "bi-send",
-        type: "blue",
-        description: `${inRange.length} campaign${inRange.length === 1 ? "" : "s"} in this period`,
-        badge: `${num(totals.pending)} pending`,
-    },
-    {
-        title: "Messages Delivered",
-        value: num(totals.delivered),
-        icon: "bi-check2-circle",
-        type: "purple",
-        description: `${num(totals.read)} read by contacts`,
-        badge: `${totals.deliveryPct}%`,
-    },
-    {
-        title: "Unread Messages",
-        value: num(unread),
-        icon: "bi-chat-dots",
-        type: "orange",
-        description: "Awaiting your response",
-        badge: `${unreadChats} chat${unreadChats === 1 ? "" : "s"}`,
-    },
-    {
-        title: "Total Contacts",
-        value: num(contacts),
-        icon: "bi-people",
-        type: "green",
-        description: "Contacts in your company",
-        badge: "Company total",
-    },
-];
+        {
+            title: "Messages Sent",
+            value: num(totals.sent),
+            icon: "bi-send",
+            type: "blue",
+            description: `${inRange.length} campaign${inRange.length === 1 ? "" : "s"} in this period`,
+            badge: `${num(totals.pending)} pending`,
+        },
+        {
+            title: "Messages Delivered",
+            value: num(totals.delivered),
+            icon: "bi-check2-circle",
+            type: "purple",
+            description: `${num(totals.read)} read by contacts`,
+            badge: `${totals.deliveryPct}%`,
+        },
+        {
+            title: "Unread Messages",
+            value: num(unread),
+            icon: "bi-chat-dots",
+            type: "orange",
+            description: "Awaiting your response",
+            badge: `${unreadChats} chat${unreadChats === 1 ? "" : "s"}`,
+        },
+        {
+            title: "Total Contacts",
+            value: num(contacts),
+            icon: "bi-people",
+            type: "green",
+            description: "Contacts in your company",
+            badge: "Company total",
+        },
+    ];
 
     const failedPct =
         totals.sent + totals.failed
@@ -1288,13 +1288,12 @@ function Dashboard() {
 
                                                     <td>
                                                         <span
-                                                            className={`activity-status ${
-                                                                item.status === "COMPLETED"
+                                                            className={`activity-status ${item.status === "COMPLETED"
                                                                     ? "completed"
                                                                     : item.status === "FAILED"
                                                                         ? "failed"
                                                                         : "progress"
-                                                            }`}
+                                                                }`}
                                                         >
                                                             {item.status === "COMPLETED"
                                                                 ? "Completed"
