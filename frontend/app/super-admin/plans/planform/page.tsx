@@ -14,7 +14,6 @@ export interface PlanFormValues {
     contactLimit: number;
     tagLimit: number;
     botFlowLimit: number;
-    botReplyLimit: number;
     messageLimit: number;
     campaignLimit: number;
     templateLimit: number;
@@ -25,7 +24,6 @@ type LimitKey =
     | "contactLimit"
     | "tagLimit"
     | "botFlowLimit"
-    | "botReplyLimit"
     | "messageLimit"
     | "campaignLimit"
     | "templateLimit";
@@ -49,7 +47,6 @@ const LIMIT_FIELDS: { key: LimitKey; label: string; defaultValue: number }[] = [
     { key: "contactLimit", label: "Contacts", defaultValue: 1000 },
     { key: "tagLimit", label: "Tags", defaultValue: 20 },
     { key: "botFlowLimit", label: "Bot flows", defaultValue: 5 },
-    { key: "botReplyLimit", label: "Bot replies", defaultValue: 1000 },
     { key: "messageLimit", label: "Messages", defaultValue: 10000 },
     { key: "campaignLimit", label: "Campaigns", defaultValue: 10 },
     { key: "templateLimit", label: "Templates", defaultValue: 10 },

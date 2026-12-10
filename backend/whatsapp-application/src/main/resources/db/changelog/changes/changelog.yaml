@@ -392,5 +392,12 @@ databaseChangeLog:
             path: sql/alter_contact_remove_unique_phone.sql
             relativeToChangelogFile: true
 
+  - changeSet:
+      id: alter_plan_drop_bot_reply
+      author: amrutha
+      changes:
+        - sqlFile:
+            path: sql/alter_plan_drop_bot_reply.sql
+            relativeToChangelogFile: true
 
 

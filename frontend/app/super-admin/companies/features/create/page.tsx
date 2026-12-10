@@ -27,7 +27,6 @@ const fields = [
     { key: "contactLimit", label: "Contacts", icon: "bi-person-lines-fill" },
     { key: "tagLimit", label: "Tags", icon: "bi-tags" },
     { key: "botFlowLimit", label: "Bot Flows", icon: "bi-diagram-3" },
-    { key: "botReplyLimit", label: "Bot Replies", icon: "bi-robot" },
     { key: "messageLimit", label: "WhatsApp Messages", icon: "bi-chat-dots" },
     { key: "campaignLimit", label: "Campaigns", icon: "bi-megaphone" },
     { key: "templateLimit", label: "Templates", icon: "bi-file-earmark-text" },

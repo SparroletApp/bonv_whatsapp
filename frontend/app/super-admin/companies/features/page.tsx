@@ -16,7 +16,6 @@ const featureLabels = [
     { key: "contact", label: "Contacts", icon: "bi-person-lines-fill" },
     { key: "tag", label: "Tags", icon: "bi-tags" },
     { key: "botFlow", label: "Bot Flows", icon: "bi-diagram-3" },
-    { key: "botReply", label: "Bot Replies", icon: "bi-robot" },
     { key: "message", label: "WhatsApp Messages", icon: "bi-chat-dots" },
     { key: "campaign", label: "Campaigns", icon: "bi-megaphone" },
     { key: "template", label: "Templates", icon: "bi-file-earmark-text" },

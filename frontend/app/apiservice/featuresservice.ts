@@ -27,8 +27,6 @@ export interface FeaturesResponseDto {
 
     botFlowLimit: number;
     botFlowCount: number;
-
-    botReplyLimit: number;
     botReplyCount: number;
 
     messageLimit: number;
