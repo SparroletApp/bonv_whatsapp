@@ -1,21 +1,27 @@
 package com.example.whatsapp.service;
 
 import com.example.whatsapp.dto.botdto.BotCompanyIdDto;
+import com.example.whatsapp.dto.botdto.BotFlowLimitDto;
 import com.example.whatsapp.dto.botdto.BotFlowRequestDto;
 import com.example.whatsapp.dto.botdto.BotFlowResponseDto;
 import com.example.whatsapp.entity.BotFlowEntity;
 import com.example.whatsapp.entity.Company;
+import com.example.whatsapp.entity.SubscriptionEntity;
 import com.example.whatsapp.entity.TemplateEntity;
 import com.example.whatsapp.repository.BotFlowRepository;
 import com.example.whatsapp.repository.CompanyRepository;
+import com.example.whatsapp.repository.SubscriptionRepository;
 import com.example.whatsapp.repository.TemplateRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -49,6 +55,7 @@ public class BotFlowService {
     private final BotFlowRepository flowRepo;
     private final CompanyRepository companyRepo;
     private final TemplateRepository templateRepo;
+    private final SubscriptionRepository subscriptionRepository;
     private final ObjectMapper mapper;
 
 
@@ -88,6 +95,9 @@ public class BotFlowService {
                     "Template does not belong to this company"
             );
         }
+
+        // Plan limit: max bot flows allowed by the active subscription's plan
+        validateBotFlowLimit(companyId);
 
         validateGraph(r.graphJson());
 
@@ -131,6 +141,90 @@ public class BotFlowService {
     @Transactional
     public void delete(Long companyId, Long id) {
         flowRepo.delete(load(companyId, id));
+    }
+
+
+    private void validateBotFlowLimit(Long companyId) {
+
+        SubscriptionEntity subscription = subscriptionRepository
+                .findFirstByCompanyIdAndStatusAndEndDateAfterOrderByEndDateDesc(
+                        companyId,
+                        SubscriptionEntity.Status.ACTIVE,
+                        LocalDateTime.now()
+                )
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.FORBIDDEN,
+                        "You do not have an active subscription. Please subscribe to a plan."
+                ));
+
+        if (subscription.getPlan() == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.INTERNAL_SERVER_ERROR,
+                    "No plan is associated with your active subscription."
+            );
+        }
+
+        Integer botFlowLimit = subscription.getPlan().getBotFlowLimit();
+
+        if (botFlowLimit == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.INTERNAL_SERVER_ERROR,
+                    "Bot flow limit is not configured for your subscription plan."
+            );
+        }
+
+        if (botFlowLimit == -1) {
+            return;
+        }
+
+        if (botFlowLimit < -1) {
+            throw new ResponseStatusException(
+                    HttpStatus.INTERNAL_SERVER_ERROR,
+                    "Invalid bot flow limit configuration."
+            );
+        }
+
+        long currentFlowCount = flowRepo.countByCompany_Id(companyId);
+
+        if (currentFlowCount >= botFlowLimit) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "You have reached your bot flow limit of "
+                            + botFlowLimit
+                            + ". Please upgrade your subscription to create more bot flows."
+            );
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public BotFlowLimitDto limitInfo(Long companyId) {
+
+        SubscriptionEntity subscription = subscriptionRepository
+                .findFirstByCompanyIdAndStatusAndEndDateAfterOrderByEndDateDesc(
+                        companyId,
+                        SubscriptionEntity.Status.ACTIVE,
+                        LocalDateTime.now()
+                )
+                .orElse(null);
+
+        long used = flowRepo.countByCompany_Id(companyId);
+
+        if (subscription == null
+                || subscription.getPlan() == null
+                || subscription.getPlan().getBotFlowLimit() == null) {
+            return new BotFlowLimitDto("No active plan", 0, used, false, true);
+        }
+
+        int limit = subscription.getPlan().getBotFlowLimit();
+        boolean unlimited = limit == -1;
+
+        return new BotFlowLimitDto(
+                subscription.getPlan().getPlanName(),
+                limit,
+                used,
+                unlimited,
+                !unlimited && used >= limit
+        );
     }
 
 
@@ -246,6 +340,7 @@ public class BotFlowService {
 
                 case "text" ->
                         need(data, "text", 4096, "Text message");
+
                 case "image" -> {
                     String url = need(data, "url", 1000, "Image URL");
                     if (!url.toLowerCase().startsWith("https://")) {
@@ -319,7 +414,6 @@ public class BotFlowService {
             }
         }
     }
-
 
 
     private void validateOptions(JsonNode options, int maxCount, int maxTitle, String label) {

@@ -793,6 +793,70 @@
     box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
 }
 
+
+.bb-tip-wrap {
+    position: relative;
+    display: inline-block;
+}
+
+.bb-page .bb-btn:disabled,
+.bb-page .bb-btn-primary:disabled {
+    background: #94a3b8;
+    border-color: #94a3b8;
+    color: #ffffff;
+    opacity: 0.7;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+    pointer-events: none;   
+}
+
+.bb-tip {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    z-index: 50;
+    width: 270px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #0f172a;
+    color: #ffffff;
+    font-size: 12.5px;
+    font-weight: 400;
+    line-height: 1.5;
+    text-align: left;
+    white-space: normal;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-4px);
+    transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s ease;
+    pointer-events: none;
+}
+
+.bb-tip-wrap:hover .bb-tip {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+}
+
+@media (max-width: 650px) {
+    .bb-head .bb-tip-wrap {
+        display: block;
+        width: 100%;
+    }
+
+    .bb-head .bb-tip-wrap .bb-btn {
+        width: 100%;
+    }
+
+    .bb-tip {
+        width: 100%;
+        right: auto;
+        left: 0;
+    }
+}
+
 .bb-canvas .react-flow__controls-button {
     width: 30px;
     display: none;

@@ -11,6 +11,6 @@ public interface BotFlowRepository extends JpaRepository<BotFlowEntity, Long> {
     List<BotFlowEntity> findByCompany_IdOrderByUpdatedAtDesc(Long companyId);
 
     List<BotFlowEntity> findByCompany_IdAndActiveTrueOrderByUpdatedAtDesc(Long companyId);
-
+    long countByCompany_Id(Long companyId);
     Optional<BotFlowEntity> findByIdAndCompany_Id(Long id, Long companyId);
 }

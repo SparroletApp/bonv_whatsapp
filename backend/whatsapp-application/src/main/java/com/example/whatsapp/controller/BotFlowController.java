@@ -2,6 +2,7 @@
 package com.example.whatsapp.controller;
 
 import com.example.whatsapp.dto.botdto.BotCompanyIdDto;
+import com.example.whatsapp.dto.botdto.BotFlowLimitDto;
 import com.example.whatsapp.dto.botdto.BotFlowRequestDto;
 import com.example.whatsapp.dto.botdto.BotFlowResponseDto;
 import com.example.whatsapp.service.BotFlowService;
@@ -69,5 +70,10 @@ public class BotFlowController {
     ) {
         service.delete(request.getCompanyId(), id);
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/limit")
+    public BotFlowLimitDto limit(@RequestBody BotCompanyIdDto request) {
+        return service.limitInfo(request.getCompanyId());
     }
 }
