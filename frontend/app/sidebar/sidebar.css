@@ -191,11 +191,8 @@
 }
 
 
-/* Bottom profile */
-
 .sidebar-bottom {
     position: relative;
-    padding: 12px;
     margin-top: auto;
 }
 
@@ -258,8 +255,6 @@
     color: #a9c0ba;
     margin-top: 3px;
 }
-
-/* Dropdown */
 
 .company-profile-dropdown {
     position: absolute;
