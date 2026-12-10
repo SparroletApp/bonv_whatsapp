@@ -44,7 +44,6 @@ export default function CampaignsPage() {
     const [msgFilter, setMsgFilter] = useState("ALL");
     const [resuming, setResuming] = useState(false);
 
-    // Pagination states
     const [currentPage, setCurrentPage] = useState(1);
     const [rowsPerPage, setRowsPerPage] = useState(10);
 
@@ -274,7 +273,6 @@ export default function CampaignsPage() {
         },
     ];
 
-    // Search and status filtering
     const shown = useMemo(() => {
         const search = q.trim().toLowerCase();
 
@@ -290,10 +288,6 @@ export default function CampaignsPage() {
                             .includes(search))
             );
     }, [items, q, status]);
-
-    // ==============================
-    // FRONTEND PAGINATION
-    // ==============================
 
     const totalPages = Math.ceil(shown.length / rowsPerPage);
 
@@ -313,7 +307,6 @@ export default function CampaignsPage() {
         shown.length
     );
 
-    // Display a maximum of 5 page buttons at a time
     const pageNumbers = useMemo(() => {
         const maxVisiblePages = 5;
 
@@ -340,12 +333,10 @@ export default function CampaignsPage() {
         );
     }, [currentPage, totalPages]);
 
-    // Reset page when filters or page size change
     useEffect(() => {
         setCurrentPage(1);
     }, [q, status, rowsPerPage]);
 
-    // Keep page valid when campaigns are refreshed or removed
     useEffect(() => {
         if (totalPages === 0) {
             if (currentPage !== 1) setCurrentPage(1);
@@ -593,8 +584,6 @@ export default function CampaignsPage() {
                         </tbody>
                     </table>
                 </div>
-
-                {/* Pagination */}
                 {!loading && shown.length > 0 && (
                     <div className="cmp-pagination">
                         <div className="cmp-pagination-info">
