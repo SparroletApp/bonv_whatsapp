@@ -1550,8 +1550,6 @@
 
 @media (max-width: 650px) {
     .wa-app {
-        height: calc(100dvh - 80px);
-        min-height: 450px;
         border-radius: 0;
     }
 
