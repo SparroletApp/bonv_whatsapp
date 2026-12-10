@@ -20,6 +20,14 @@ export interface BotFlowRequest {
     companyId: number;
 }
 
+export interface BotFlowLimit {
+    planName: string;
+    limit: number;       
+    used: number;
+    unlimited: boolean;
+    reached: boolean;
+}
+
 const getCompanyId = (): number => {
     if (typeof window === "undefined") {
         throw new Error("Company ID is not available.");
@@ -42,6 +50,12 @@ const botService = {
     list: () =>
         api.post<BotFlowResponse[]>(
             "/bot-flows/get-by-company",
+            getCompanyBody()
+        ),
+
+    limit: () =>
+        api.post<BotFlowLimit>(
+            "/bot-flows/limit",
             getCompanyBody()
         ),
 

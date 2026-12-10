@@ -3,12 +3,9 @@
 import { useEffect, useState } from "react";
 import "./custome-message.css";
 import templateService, { TemplateResponse } from "@/app/apiservice/templateservice";
-import botService, { BotFlowResponse } from "@/app/apiservice/botservice";
+import botService, { BotFlowResponse, BotFlowLimit } from "@/app/apiservice/botservice";
 import { apiError } from "@/app/utils/apiError";
 import FlowCanvas, { FlowInitial } from "./canvas";
-
-
-
 
 type View = "list" | "pick" | "edit";
 
@@ -21,10 +18,22 @@ const quickReplyCount = (t: TemplateResponse): number => {
     }
 };
 
+const limitMessage = (info: BotFlowLimit | null): string => {
+    if (!info) return "";
+    if (info.limit <= 0 && !info.unlimited) {
+        return "You need an active plan to create bot flows.";
+    }
+    return (
+        `Your ${info.planName} plan allows only ${info.limit} bot flow${info.limit === 1 ? "" : "s"}. ` +
+        `You have used ${info.used}. Delete a flow or upgrade your plan to add more.`
+    );
+};
+
 export default function BotBuilderPage() {
     const [view, setView] = useState<View>("list");
     const [flows, setFlows] = useState<BotFlowResponse[]>([]);
     const [templates, setTemplates] = useState<TemplateResponse[]>([]);
+    const [limitInfo, setLimitInfo] = useState<BotFlowLimit | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [info, setInfo] = useState("");
@@ -40,8 +49,13 @@ export default function BotBuilderPage() {
             throw new Error("Company ID not found. Please connect your company.");
         }
 
-        const response = await botService.list();
+        const [response, limit] = await Promise.all([
+            botService.list(),
+            botService.limit(),
+        ]);
+
         setFlows(response);
+        setLimitInfo(limit);
     };
 
     useEffect(() => {
@@ -63,8 +77,10 @@ export default function BotBuilderPage() {
     }, []);
 
     const eligible = templates.filter((t) => quickReplyCount(t) > 0);
+    const limitReached = limitInfo?.reached ?? false;
 
     const startNew = () => {
+        if (limitReached) return;
         setError("");
         setInfo("");
         setView("pick");
@@ -209,7 +225,23 @@ export default function BotBuilderPage() {
                     <h1>Bot builder</h1>
                     <p>Reply automatically when customers tap a template button.</p>
                 </div>
-                <button className="bb-btn bb-btn-primary" onClick={startNew}>+ New bot</button>
+
+                <span className="bb-tip-wrap">
+                    <button
+                        className="bb-btn bb-btn-primary"
+                        onClick={startNew}
+                        disabled={limitReached}
+                        aria-disabled={limitReached}
+                    >
+                        + New bot
+                    </button>
+
+                    {limitReached && (
+                        <span className="bb-tip" role="tooltip">
+                            {limitMessage(limitInfo)}
+                        </span>
+                    )}
+                </span>
             </div>
 
             {error && <div className="bb-alert">{error}</div>}
