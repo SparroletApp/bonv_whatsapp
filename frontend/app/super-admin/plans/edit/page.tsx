@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import Swal from "sweetalert2";
 import "./edit-plans.css";
 import plansService, { type PlanResponseDto } from "@/app/apiservice/planservice";
 import { getErrorMessage } from "@/app/component/errorMessage";
@@ -14,14 +15,24 @@ function EditPlans() {
     const [planId, setPlanId] = useState<number | null>(null);
     const [plan, setPlan] = useState<PlanResponseDto | null>(null);
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState("");
+
+    const Toast = Swal.mixin({
+        toast: true,
+        position: "top-end",
+        showConfirmButton: false,
+        timer: 3000,
+        timerProgressBar: true,
+    });
 
     useEffect(() => {
         const storedId = localStorage.getItem("plans_edit_id");
         const id = Number(storedId);
 
         if (!storedId || !Number.isInteger(id) || id <= 0) {
-            setError("Invalid plan id. Please select a plan again.");
+            Toast.fire({
+                icon: "error",
+                title: "Invalid plan id. Please select a plan again.",
+            });
             setLoading(false);
             return;
         }
@@ -31,9 +42,12 @@ function EditPlans() {
         plansService
             .getById(id)
             .then((res) => setPlan(res))
-            .catch((err) =>
-                setError(getErrorMessage(err, "Failed to load the plan"))
-            )
+            .catch((err) => {
+                Toast.fire({
+                    icon: "error",
+                    title: getErrorMessage(err, "Failed to load the plan"),
+                });
+            })
             .finally(() => setLoading(false));
     }, []);
 
@@ -58,9 +72,19 @@ function EditPlans() {
             });
 
             localStorage.removeItem("plans_edit_id");
+
+            await Toast.fire({
+                icon: "success",
+                title: "Plan updated successfully!",
+            });
+
             router.push("/super-admin/plans");
+
         } catch (err) {
-            setError(getErrorMessage(err, "Failed to update the plan"));
+            Toast.fire({
+                icon: "error",
+                title: getErrorMessage(err, "Failed to update the plan"),
+            });
         }
     };
 
@@ -76,8 +100,6 @@ function EditPlans() {
             </div>
 
             {loading && <div className="bl-empty">Loading plan...</div>}
-
-            {error && <div className="bl-alert bl-alert-error">{error}</div>}
 
             {plan && (
                 <PlanForm
