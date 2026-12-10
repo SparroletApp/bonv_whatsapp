@@ -20,64 +20,20 @@ function Pricing() {
     const [companyId, setCompanyId] = useState(0);
 
     const [plans, setPlans] = useState<PlanResponseDto[]>([]);
+
     const [activeSubscription, setActiveSubscription] =
         useState<SubscriptionResponseDto | null>(null);
 
     const [upcomingSubscription, setUpcomingSubscription] =
         useState<SubscriptionResponseDto | null>(null);
 
+    const [selectedPlan, setSelectedPlan] =
+        useState<PlanResponseDto | null>(null);
+
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
 
     const [showPlanModal, setShowPlanModal] = useState(false);
-    const openRenewModal = () => {
-        if (!companyId) {
-            Swal.fire(
-                "Company Not Found",
-                "Please login again to manage your subscription.",
-                "error"
-            );
-            return;
-        }
-
-        if (!activeSubscription) {
-            Swal.fire(
-                "No Active Subscription",
-                "You do not have an active subscription to renew.",
-                "info"
-            );
-            return;
-        }
-
-        setShowPlanModal(true);
-    };
-
-    const openChangePlan = () => {
-        if (!companyId) {
-            Swal.fire(
-                "Company Not Found",
-                "Please login again to manage your subscription.",
-                "error"
-            );
-            return;
-        }
-
-        scrollToPlans();
-    };
-
-    const scrollToPlans = () => {
-        document.querySelector(".pricing-plans-section")?.scrollIntoView({
-            behavior: "smooth",
-            block: "start",
-        });
-    };
-
-    const formatLimit = (limit: number) => {
-        return limit === -1
-            ? "Unlimited"
-            : limit.toLocaleString("en-IN");
-    };
-
 
     const loadPricing = useCallback(async () => {
         try {
@@ -112,7 +68,8 @@ function Pricing() {
             }
 
             if (subscriptionsResult.status === "fulfilled") {
-                const subscriptionList = subscriptionsResult.value || [];
+                const subscriptionList =
+                    subscriptionsResult.value || [];
 
                 const active = subscriptionList
                     .filter((item) => item.status === "ACTIVE")
@@ -163,14 +120,10 @@ function Pricing() {
         loadPricing();
     }, [loadPricing]);
 
-    const getRemainingDays = (endDate: string) => {
-        const remaining =
-            new Date(endDate).getTime() - Date.now();
-
-        return Math.max(
-            0,
-            Math.ceil(remaining / (1000 * 60 * 60 * 24))
-        );
+    const formatLimit = (limit: number) => {
+        return limit === -1
+            ? "Unlimited"
+            : limit.toLocaleString("en-IN");
     };
 
     const formatDate = (date?: string | null) => {
@@ -183,12 +136,76 @@ function Pricing() {
         });
     };
 
-    const formatPrice = (price: number, currency?: string | null) => {
+    const formatPrice = (
+        price: number,
+        currency?: string | null
+    ) => {
         return new Intl.NumberFormat("en-IN", {
             style: "currency",
             currency: currency || "INR",
             maximumFractionDigits: 2,
         }).format(price || 0);
+    };
+
+    const getRemainingDays = (endDate: string) => {
+        const remaining =
+            new Date(endDate).getTime() - Date.now();
+
+        return Math.max(
+            0,
+            Math.ceil(remaining / (1000 * 60 * 60 * 24))
+        );
+    };
+
+    const scrollToPlans = () => {
+        document.querySelector(".pricing-plans-section")?.scrollIntoView({
+            behavior: "smooth",
+            block: "start",
+        });
+    };
+
+    // RENEW EXISTING SUBSCRIPTION
+    const openRenewModal = () => {
+        if (!companyId) {
+            Swal.fire(
+                "Company Not Found",
+                "Please login again to manage your subscription.",
+                "error"
+            );
+            return;
+        }
+
+        if (!activeSubscription) {
+            Swal.fire(
+                "No Active Subscription",
+                "You do not have an active subscription to renew.",
+                "info"
+            );
+            return;
+        }
+
+        setSelectedPlan(null);
+        setShowPlanModal(true);
+    };
+
+    // SELECT A DIFFERENT PLAN
+    const selectPlan = (plan: PlanResponseDto) => {
+        if (!companyId) {
+            Swal.fire(
+                "Company Not Found",
+                "Please login again to manage your subscription.",
+                "error"
+            );
+            return;
+        }
+
+        setShowPlanModal(false);
+        setSelectedPlan(plan);
+    };
+
+    // CLOSE PLAN SELECTION
+    const closeSelectedPlan = () => {
+        setSelectedPlan(null);
     };
 
     if (loading) {
@@ -214,6 +231,9 @@ function Pricing() {
 
     return (
         <div className="pricing-page">
+
+            {/* HEADER */}
+
             <div className="pricing-header">
                 <div>
                     <span className="pricing-eyebrow">
@@ -234,10 +254,15 @@ function Pricing() {
                     disabled={refreshing}
                     type="button"
                 >
-                    <i className={`bi bi-arrow-clockwise ${refreshing ? "pricing-spin" : ""}`}></i>
+                    <i className={`bi bi-arrow-clockwise ${
+                        refreshing ? "pricing-spin" : ""
+                    }`}></i>
                     Refresh
                 </button>
             </div>
+
+            {/* SUBSCRIPTION CARDS */}
+
             <div className="pricing-subscription-grid">
 
                 <div className="pricing-current-card">
@@ -254,6 +279,7 @@ function Pricing() {
                     </div>
 
                     <div className="pricing-current-content">
+
                         <span className="pricing-small-label">
                             YOUR CURRENT SUBSCRIPTION
                         </span>
@@ -291,12 +317,15 @@ function Pricing() {
                                     <div>
                                         <span>Remaining validity</span>
                                         <strong className="pricing-days">
-                                            {getRemainingDays(activeSubscription.endDate)} days
+                                            {getRemainingDays(
+                                                activeSubscription.endDate
+                                            )} days
                                         </strong>
                                     </div>
                                 </div>
 
                                 <div className="pricing-current-actions">
+
                                     <button
                                         type="button"
                                         className="pricing-renew-btn"
@@ -309,18 +338,19 @@ function Pricing() {
                                     <button
                                         type="button"
                                         className="pricing-change-btn"
-                                        onClick={openChangePlan}
+                                        onClick={scrollToPlans}
                                     >
                                         <i className="bi bi-arrow-left-right"></i>
                                         Change Plan
                                     </button>
+
                                 </div>
                             </>
                         ) : (
                             <>
                                 <p className="pricing-no-plan">
-                                    You don't currently have an active subscription.
-                                    Choose a plan below to get started.
+                                    You don't currently have an active
+                                    subscription. Choose a plan below.
                                 </p>
 
                                 <button
@@ -335,7 +365,12 @@ function Pricing() {
                         )}
                     </div>
                 </div>
-                <div className={`pricing-upcoming-card ${!upcomingSubscription ? "no-upcoming" : ""}`}>
+
+                {/* UPCOMING SUBSCRIPTION */}
+
+                <div className={`pricing-upcoming-card ${
+                    !upcomingSubscription ? "no-upcoming" : ""
+                }`}>
 
                     <div className="pricing-card-top">
                         <div className="pricing-icon upcoming-icon">
@@ -352,6 +387,7 @@ function Pricing() {
 
                     {upcomingSubscription ? (
                         <div className="pricing-upcoming-content">
+
                             <span className="pricing-small-label">
                                 YOUR NEXT SUBSCRIPTION
                             </span>
@@ -391,6 +427,7 @@ function Pricing() {
                         </div>
                     ) : (
                         <div className="pricing-no-upcoming">
+
                             <div className="pricing-empty-icon">
                                 <i className="bi bi-calendar-check"></i>
                             </div>
@@ -409,6 +446,9 @@ function Pricing() {
                     )}
                 </div>
             </div>
+
+            {/* AVAILABLE PLANS */}
+
             <section className="pricing-plans-section">
 
                 <div className="pricing-section-heading">
@@ -434,7 +474,9 @@ function Pricing() {
                     </div>
                 ) : (
                     <div className="pricing-plans-grid">
+
                         {plans.map((plan) => {
+
                             const isCurrent =
                                 activeSubscription?.plan?.id === plan.id;
 
@@ -443,10 +485,12 @@ function Pricing() {
 
                             return (
                                 <div
-                                    className={`pricing-plan-card ${isCurrent ? "selected-plan-card" : ""
-                                        }`}
+                                    className={`pricing-plan-card ${
+                                        isCurrent ? "selected-plan-card" : ""
+                                    }`}
                                     key={plan.id}
                                 >
+
                                     {isCurrent && (
                                         <span className="pricing-plan-ribbon">
                                             CURRENT PLAN
@@ -460,6 +504,7 @@ function Pricing() {
                                     )}
 
                                     <div className="pricing-plan-heading">
+
                                         <div className="pricing-plan-icon">
                                             <i className="bi bi-box-seam"></i>
                                         </div>
@@ -516,6 +561,7 @@ function Pricing() {
                                             <strong>{formatLimit(plan.campaignLimit)}</strong>
                                         </div>
                                     </div>
+
                                     {plan.features?.length > 0 && (
                                         <div className="pricing-features">
                                             <h4>Features</h4>
@@ -531,8 +577,9 @@ function Pricing() {
 
                                     <button
                                         type="button"
-                                        className={`pricing-plan-action ${isCurrent ? "current-plan-action" : ""
-                                            }`}
+                                        className={`pricing-plan-action ${
+                                            isCurrent ? "current-plan-action" : ""
+                                        }`}
                                         onClick={() => {
                                             if (isCurrent) {
                                                 openRenewModal();
@@ -543,7 +590,7 @@ function Pricing() {
                                                     "info"
                                                 );
                                             } else {
-                                                setShowPlanModal(true);
+                                                selectPlan(plan);
                                             }
                                         }}
                                     >
@@ -555,12 +602,88 @@ function Pricing() {
 
                                         <i className="bi bi-arrow-right"></i>
                                     </button>
+
                                 </div>
                             );
                         })}
                     </div>
                 )}
             </section>
+
+            {/* SELECTED PLAN PAYMENT SUMMARY */}
+
+            {selectedPlan && (
+                <div className="pricing-payment-overlay">
+
+                    <div className="pricing-payment-modal">
+
+                        <button
+                            type="button"
+                            className="pricing-payment-close"
+                            onClick={closeSelectedPlan}
+                        >
+                            <i className="bi bi-x-lg"></i>
+                        </button>
+
+                        <span className="pricing-eyebrow">
+                            SUBSCRIPTION PURCHASE
+                        </span>
+
+                        <h2>{selectedPlan.planName}</h2>
+
+                        <p>
+                            {selectedPlan.durationInDays} days subscription
+                        </p>
+
+                        <div className="pricing-payment-divider"></div>
+
+                        <div className="pricing-payment-row">
+                            <span>Selected Plan</span>
+                            <strong>{selectedPlan.planName}</strong>
+                        </div>
+
+                        <div className="pricing-payment-row">
+                            <span>Duration</span>
+                            <strong>
+                                {selectedPlan.durationInDays} days
+                            </strong>
+                        </div>
+
+                        <div className="pricing-payment-total">
+                            <span>Amount to Pay</span>
+                            <strong>
+                                {formatPrice(selectedPlan.price)}
+                            </strong>
+                        </div>
+
+                        <button
+                            type="button"
+                            className="pricing-payment-pay-btn"
+                            onClick={() => {
+                                Swal.fire(
+                                    "Payment Integration Required",
+                                    "Connect this selected plan to your subscription payment API before accepting payment.",
+                                    "info"
+                                );
+                            }}
+                        >
+                            <i className="bi bi-lock-fill"></i>
+                            Continue to Payment
+                        </button>
+
+                        <button
+                            type="button"
+                            className="pricing-payment-cancel-btn"
+                            onClick={closeSelectedPlan}
+                        >
+                            Cancel
+                        </button>
+
+                    </div>
+                </div>
+            )}
+
+            {/* RENEWAL MODAL ONLY */}
 
             {showPlanModal && (
                 <PlanModal
