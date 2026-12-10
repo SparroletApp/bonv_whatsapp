@@ -964,44 +964,6 @@ function Dashboard() {
                             </div>
 
                             <div className="dashboard-header-actions">
-                                <button
-                                    type="button"
-                                    className="dashboard-plan-btn renew-plan-btn"
-                                    onClick={() => {
-                                        setPlanModalMode("RENEW");
-                                        setShowPlanModal(true);
-                                    }}
-                                >
-                                    <i className="bi bi-arrow-repeat"></i>
-                                    Renew Plan
-                                </button>
-
-                                <button
-                                    type="button"
-                                    className="dashboard-plan-btn change-plan-btn"
-                                    onClick={() => {
-                                        setPlanModalMode("CHANGE");
-                                        setShowPlanModal(true);
-                                    }}
-                                >
-                                    <i className="bi bi-box-seam"></i>
-                                    Change Plan
-                                </button>
-                                {userRole === "MANAGER" && (
-                                    <button
-                                        type="button"
-                                        className="dashboard-connect-whatsapp disconnect-whatsapp-btn"
-                                        onClick={handleDisconnectWhatsApp}
-                                        disabled={disconnectingWhatsApp}
-                                    >
-                                        <i className="bi bi-whatsapp"></i>
-
-                                        {disconnectingWhatsApp
-                                            ? "Disconnecting..."
-                                            : "Disconnect WhatsApp"}
-                                    </button>
-                                )}
-
                                 <select
                                     className="dashboard-date-btn dashboard-range"
                                     value={days}
@@ -1034,69 +996,7 @@ function Dashboard() {
                             </div>
                         </div>
 
-                        {(activeSubscription || upcomingSubscription) && (
-                            <div className="dashboard-subscription-overview">
-
-                                {activeSubscription && (
-                                    <div className="subscription-overview-card active-subscription-card">
-
-                                        <div className="subscription-overview-icon">
-                                            <i className="bi bi-patch-check-fill"></i>
-                                        </div>
-
-                                        <div className="subscription-overview-content">
-
-                                            <div className="subscription-overview-heading">
-                                                <div className="these-plan">
-                                                    <h2>
-                                                        {activeSubscription.plan?.planName || "Current Plan"}
-                                                    </h2>
-                                                </div>
-                                                <span className="subscription-status-active">
-                                                    ACTIVE
-                                                </span>
-                                            </div>
-                                            <div className="subscription-days-left">
-                                                <strong>
-                                                    {getRemainingDays(activeSubscription.endDate)}
-                                                </strong>
-                                                <span>days remaining</span>
-                                            </div>
-
-                                        </div>
-                                    </div>
-                                )}
-
-                                {upcomingSubscription && (
-                                    <div className="subscription-overview-card upcoming-subscription-card">
-
-                                        <div className="subscription-overview-icon upcoming-icon">
-                                            <i className="bi bi-calendar2-plus-fill"></i>
-                                        </div>
-
-                                        <div className="subscription-overview-content">
-
-                                            <div className="subscription-overview-heading">
-                                                <h3>Upcoming Plan</h3>
-                                                <span className="subscription-status-upcoming">
-                                                    UPCOMING
-                                                </span>
-                                            </div>
-
-                                            <h2>
-                                                {upcomingSubscription.plan?.planName || "Upcoming Plan"}
-                                            </h2>
-
-                                            <div className="upcoming-start-info">
-                                                <i className="bi bi-info-circle"></i>
-                                                This plan will activate after your current
-                                                subscription ends.
-                                            </div>
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
-                        )}
+                        
                         {error && (
                             <div className="dashboard-error">
                                 {error}
@@ -1458,20 +1358,7 @@ function Dashboard() {
                 )
             }
 
-            {
-                showPlanModal && (
-                    <PlanModal
-                        open={showPlanModal}
-                        companyId={companyId}
-                        mode={planModalMode}
-                        onClose={() => setShowPlanModal(false)}
-                        onChanged={async () => {
-                            setShowPlanModal(false);
-                            await load();
-                        }}
-                    />
-                )
-            }
+           
         </>
     );
 }
