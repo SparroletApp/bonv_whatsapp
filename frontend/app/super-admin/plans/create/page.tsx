@@ -19,7 +19,6 @@ function CreatePlans() {
             contactLimit: values.contactLimit,
             tagLimit: values.tagLimit,
             botFlowLimit: values.botFlowLimit,
-            botReplyLimit: values.botReplyLimit,
             messageLimit: values.messageLimit,
             campaignLimit: values.campaignLimit,
             templateLimit: values.templateLimit,

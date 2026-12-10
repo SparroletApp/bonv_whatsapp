@@ -6,7 +6,6 @@ export interface PlanLimitsDto {
     contactLimit: number;
     tagLimit: number;
     botFlowLimit: number;
-    botReplyLimit: number;
     messageLimit: number;
     campaignLimit: number;
     templateLimit: number;
