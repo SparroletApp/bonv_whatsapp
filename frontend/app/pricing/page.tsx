@@ -683,7 +683,6 @@ function Pricing() {
                 </div>
             )}
 
-            {/* RENEWAL MODAL ONLY */}
 
             {showPlanModal && (
                 <PlanModal
