@@ -52,6 +52,19 @@ function Pricing() {
         setShowPlanModal(true);
     };
 
+    const openChangePlan = () => {
+        if (!companyId) {
+            Swal.fire(
+                "Company Not Found",
+                "Please login again to manage your subscription.",
+                "error"
+            );
+            return;
+        }
+
+        scrollToPlans();
+    };
+
     const scrollToPlans = () => {
         document.querySelector(".pricing-plans-section")?.scrollIntoView({
             behavior: "smooth",
@@ -296,10 +309,10 @@ function Pricing() {
                                     <button
                                         type="button"
                                         className="pricing-change-btn"
-                                        onClick={scrollToPlans}
+                                        onClick={openChangePlan}
                                     >
+                                        <i className="bi bi-arrow-left-right"></i>
                                         Change Plan
-                                        <i className="bi bi-arrow-right"></i>
                                     </button>
                                 </div>
                             </>
@@ -523,8 +536,14 @@ function Pricing() {
                                         onClick={() => {
                                             if (isCurrent) {
                                                 openRenewModal();
+                                            } else if (isUpcoming) {
+                                                Swal.fire(
+                                                    "Upcoming Plan",
+                                                    "This plan is already scheduled for your account.",
+                                                    "info"
+                                                );
                                             } else {
-                                                scrollToPlans();
+                                                setShowPlanModal(true);
                                             }
                                         }}
                                     >
@@ -532,7 +551,7 @@ function Pricing() {
                                             ? "Renew Current Plan"
                                             : isUpcoming
                                                 ? "Upcoming Plan"
-                                                : "Available Plan"}
+                                                : "Choose This Plan"}
 
                                         <i className="bi bi-arrow-right"></i>
                                     </button>
