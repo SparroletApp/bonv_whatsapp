@@ -50,7 +50,6 @@ function PlanModal({
             return;
         }
 
-        // When changing plans, use the selected plan directly.
         if (selectedPlan) {
             setActiveSubscription(null);
             setLoading(false);
@@ -58,7 +57,6 @@ function PlanModal({
             return;
         }
 
-        // When renewing, load the current active subscription.
         const loadActiveSubscription = async () => {
             setLoading(true);
             setError("");
@@ -145,9 +143,6 @@ function PlanModal({
                 );
             }
 
-            // Important:
-            // Renewal sends the active plan ID.
-            // Change Plan sends the newly selected plan ID.
             const order: PaymentOrderDto =
                 await paymentService.createOrder({
                     companyId,
