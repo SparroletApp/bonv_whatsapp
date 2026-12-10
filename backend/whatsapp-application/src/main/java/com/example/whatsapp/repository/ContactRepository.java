@@ -77,6 +77,7 @@ public interface ContactRepository extends JpaRepository<ContactEntity, Long> {
             @Param("categoryId") Long categoryId
     );
 
+
     long countByCompany_Id(Long companyId);
 
 

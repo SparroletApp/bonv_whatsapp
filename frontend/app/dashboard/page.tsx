@@ -1,3 +1,4 @@
+
 "use client";
 
 import "./dashboard.css";
@@ -33,7 +34,13 @@ import Swal from "sweetalert2";
 import companyService from "../apiservice/companyservice";
 import WhatsAppModal from "../WhatsappModal/page";
 import PlanModal from "../planmodal/page";
-import subscriptionService, { SubscriptionResponseDto } from "../apiservice/subscriptionservice";
+import subscriptionService, {
+    SubscriptionResponseDto,
+} from "../apiservice/subscriptionservice";
+
+import dashboardService, {
+    type DashboardResponseDto,
+} from "../apiservice/dashboardservice";
 
 const ROUTES = {
     campaigns: "/campaign",
@@ -89,12 +96,17 @@ interface WhatsAppSignupInfo {
 
 function Dashboard() {
     const nav = useRouter();
+
     const [showPlanModal, setShowPlanModal] = useState(false);
 
     const [planModalMode, setPlanModalMode] =
         useState<"RENEW" | "CHANGE">("RENEW");
 
+    const [dashboardCounts, setDashboardCounts] =
+        useState<DashboardResponseDto | null>(null);
+
     const [companyId, setCompanyId] = useState<number>(0);
+
     const [campaigns, setCampaigns] = useState<CampaignResponse[]>([]);
     const [templates, setTemplates] = useState<TemplateResponse[]>([]);
     const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -136,6 +148,7 @@ function Dashboard() {
     useEffect(() => {
         const role = sessionStorage.getItem("role");
         const id = Number(sessionStorage.getItem("companyId"));
+
         setUserRole(role?.trim().toUpperCase() || "");
         setCompanyId(Number.isFinite(id) && id > 0 ? id : 0);
     }, []);
@@ -143,7 +156,6 @@ function Dashboard() {
     useEffect(() => {
         setCurrentTime(Date.now());
     }, []);
-
 
     const load = useCallback(async () => {
         setRefreshing(true);
@@ -160,6 +172,7 @@ function Dashboard() {
                 storedCompanyId <= 0
             ) {
                 setWhatsappConnectionChecked(false);
+                setDashboardCounts(null);
                 setError("Company ID not found. Please login again.");
                 return;
             }
@@ -170,16 +183,20 @@ function Dashboard() {
                 i,
                 k,
                 company,
-                subscriptions
+                subscriptions,
+                dashboard,
             ] = await Promise.allSettled([
                 campaignService.getByCompanyId(storedCompanyId),
                 templateService.list(),
                 inboxService.conversations(),
                 categoryInsightService.list(),
                 companyService.getCompanyById({
-                    id: storedCompanyId
+                    id: storedCompanyId,
                 }),
-                subscriptionService.getByCompany(storedCompanyId)
+                subscriptionService.getByCompany(storedCompanyId),
+
+                // Load company-specific dashboard counts
+                dashboardService.getDashboardCounts(storedCompanyId),
             ]);
 
             if (c.status === "fulfilled") {
@@ -225,7 +242,6 @@ function Dashboard() {
                     Boolean(companyData?.whatsappPhoneNumberId);
 
                 setWhatsappConnected(connected);
-
                 setWhatsappConnectionChecked(true);
             } else {
                 console.error(
@@ -282,7 +298,27 @@ function Dashboard() {
                 setUpcomingSubscription(null);
             }
 
-            const failed = [c, t, i, k].filter(
+            // Set company-specific dashboard counts
+            if (dashboard.status === "fulfilled") {
+                setDashboardCounts(dashboard.value);
+            } else {
+                console.error(
+                    "Dashboard counts loading error:",
+                    dashboard.reason
+                );
+
+                setDashboardCounts(null);
+            }
+
+            const failed = [
+                c,
+                t,
+                i,
+                k,
+                company,
+                subscriptions,
+                dashboard,
+            ].filter(
                 (result) => result.status === "rejected"
             ).length;
 
@@ -291,7 +327,6 @@ function Dashboard() {
                     `${failed} dashboard data sources failed.`
                 );
             }
-
         } catch (err: any) {
             console.error("Dashboard loading error:", err);
 
@@ -306,7 +341,6 @@ function Dashboard() {
             setRefreshing(false);
         }
     }, []);
-
 
     const handleDisconnectWhatsApp = async () => {
         const result = await Swal.fire({
@@ -729,15 +763,9 @@ function Dashboard() {
         };
     }, [inRange]);
 
-    const contacts = useMemo(
-        () =>
-            categories.reduce(
-                (total, category) =>
-                    total + (category.contactCount || 0),
-                0
-            ),
-        [categories]
-    );
+    // Get the exact total contacts count from the backend.
+    // This count belongs to the logged-in company.
+    const contacts = dashboardCounts?.totalContacts ?? 0;
 
     const unread = useMemo(
         () =>
@@ -792,14 +820,12 @@ function Dashboard() {
     };
 
     const stats = [
-
         {
             title: "Messages Sent",
             value: num(totals.sent),
             icon: "bi-send",
             type: "blue",
-            description: `${inRange.length} campaign${inRange.length === 1 ? "" : "s"
-                } in this period`,
+            description: `${inRange.length} campaign${inRange.length === 1 ? "" : "s"} in this period`,
             badge: `${num(totals.pending)} pending`,
         },
         {
@@ -816,8 +842,7 @@ function Dashboard() {
             icon: "bi-chat-dots",
             type: "orange",
             description: "Awaiting your response",
-            badge: `${unreadChats} chat${unreadChats === 1 ? "" : "s"
-                }`,
+            badge: `${unreadChats} chat${unreadChats === 1 ? "" : "s"}`,
         },
     ];
 
@@ -842,7 +867,6 @@ function Dashboard() {
             {loading && (
                 <section className="whatsapp-dashboard-loading">
                     <div className="whatsapp-loading-spinner"></div>
-
                     <p>Checking your WhatsApp connection...</p>
                 </section>
             )}
@@ -886,7 +910,6 @@ function Dashboard() {
                 !whatsappConnected && (
                     <section className="whatsapp-connect-required">
                         <div className="whatsapp-connect-card">
-
                             <div className="whatsapp-connect-icon">
                                 <i className="bi bi-whatsapp"></i>
                             </div>
@@ -921,7 +944,6 @@ function Dashboard() {
                             )}
 
                             <div className="whatsapp-connect-features">
-
                                 <div>
                                     <i className="bi bi-chat-dots"></i>
                                     <span>Manage Conversations</span>
@@ -936,7 +958,6 @@ function Dashboard() {
                                     <i className="bi bi-file-earmark-text"></i>
                                     <span>Manage Templates</span>
                                 </div>
-
                             </div>
                         </div>
                     </section>
@@ -946,9 +967,6 @@ function Dashboard() {
                 whatsappConnectionChecked &&
                 whatsappConnected && (
                     <section className="dashboard">
-
-
-
                         <div className="dashboard-header">
                             <div>
                                 <span className="dashboard-subtitle">
@@ -988,43 +1006,47 @@ function Dashboard() {
                                     disabled={refreshing}
                                 >
                                     <i
-                                        className={`bi bi-arrow-clockwise ${refreshing ? "spin" : ""
-                                            }`}
+                                        className={`bi bi-arrow-clockwise ${refreshing ? "spin" : ""}`}
                                     ></i>
                                 </button>
-
                             </div>
                         </div>
 
-                        
                         {error && (
                             <div className="dashboard-error">
                                 {error}
                             </div>
                         )}
+
                         <div className="dashboard-stats">
                             {stats.map((item) => (
                                 <div
                                     className="stat-card"
-                                    key={item.title}>
+                                    key={item.title}
+                                >
                                     <div className="stat-card-top">
                                         <div className={`stat-icon ${item.type}`}>
                                             <i className={`bi ${item.icon}`}></i>
                                         </div>
+
                                         <span className="stat-change">
                                             {item.badge}
                                         </span>
                                     </div>
+
                                     <div className="stat-info">
                                         <p>{item.title}</p>
+
                                         <h2>
                                             {loading ? "…" : item.value}
                                         </h2>
+
                                         <span>{item.description}</span>
                                     </div>
                                 </div>
                             ))}
                         </div>
+
                         <div className="dashboard-middle">
                             <div className="dashboard-panel analytics-panel">
                                 <div className="panel-header">
@@ -1035,20 +1057,25 @@ function Dashboard() {
                                         </p>
                                     </div>
                                 </div>
+
                                 <div className="create-actions">
                                     <button
                                         className="create-card campaign"
                                         onClick={() =>
                                             nav.push(ROUTES.createCampaign)
-                                        }>
+                                        }
+                                    >
                                         <div className="create-card-icon">
                                             <i className="bi bi-megaphone"></i>
                                         </div>
+
                                         <h4>Create Campaign</h4>
+
                                         <p>
                                             Send an approved template to a group
                                             of contacts.
                                         </p>
+
                                         <span className="create-card-meta">
                                             {campaigns.length} campaign
                                             {campaigns.length === 1 ? "" : "s"} so far
@@ -1087,12 +1114,10 @@ function Dashboard() {
                                             <i className="bi bi-arrow-right"></i>
                                         </span>
                                     </button>
-
                                 </div>
                             </div>
 
                             <div className="dashboard-panel quick-actions-panel">
-
                                 <div className="panel-header">
                                     <div>
                                         <h3>Quick Actions</h3>
@@ -1101,7 +1126,6 @@ function Dashboard() {
                                 </div>
 
                                 <div className="quick-actions-list">
-
                                     <button
                                         className="quick-action"
                                         onClick={() =>
@@ -1114,7 +1138,9 @@ function Dashboard() {
 
                                         <div>
                                             <h4>Contacts</h4>
-                                            <p>{num(contacts)} saved contacts</p>
+                                            <p>
+                                                {num(contacts)} saved contacts
+                                            </p>
                                         </div>
 
                                         <i className="bi bi-arrow-up-right action-arrow"></i>
@@ -1179,7 +1205,6 @@ function Dashboard() {
 
                                         <i className="bi bi-arrow-up-right action-arrow"></i>
                                     </button>
-
                                 </div>
                             </div>
                         </div>
@@ -1191,6 +1216,7 @@ function Dashboard() {
                                         <h3>Recent Activity</h3>
                                         <p>Latest campaigns</p>
                                     </div>
+
                                     <button
                                         className="view-all-btn"
                                         onClick={() =>
@@ -1203,9 +1229,7 @@ function Dashboard() {
                                 </div>
 
                                 <div className="activity-table-wrapper">
-
                                     <table className="activity-table">
-
                                         <thead>
                                             <tr>
                                                 <th>NAME</th>
@@ -1217,7 +1241,6 @@ function Dashboard() {
                                         </thead>
 
                                         <tbody>
-
                                             {!loading && recent.length === 0 && (
                                                 <tr>
                                                     <td
@@ -1240,7 +1263,6 @@ function Dashboard() {
                                                 >
                                                     <td>
                                                         <div className="activity-name">
-
                                                             <div className="activity-icon">
                                                                 <i className="bi bi-whatsapp"></i>
                                                             </div>
@@ -1248,7 +1270,6 @@ function Dashboard() {
                                                             <strong>
                                                                 {item.name}
                                                             </strong>
-
                                                         </div>
                                                     </td>
 
@@ -1265,12 +1286,13 @@ function Dashboard() {
 
                                                     <td>
                                                         <span
-                                                            className={`activity-status ${item.status === "COMPLETED"
-                                                                ? "completed"
-                                                                : item.status === "FAILED"
-                                                                    ? "failed"
-                                                                    : "progress"
-                                                                }`}
+                                                            className={`activity-status ${
+                                                                item.status === "COMPLETED"
+                                                                    ? "completed"
+                                                                    : item.status === "FAILED"
+                                                                        ? "failed"
+                                                                        : "progress"
+                                                            }`}
                                                         >
                                                             {item.status === "COMPLETED"
                                                                 ? "Completed"
@@ -1281,15 +1303,12 @@ function Dashboard() {
                                                     </td>
                                                 </tr>
                                             ))}
-
                                         </tbody>
                                     </table>
-
                                 </div>
                             </div>
 
                             <div className="dashboard-panel delivery-panel">
-
                                 <div className="panel-header">
                                     <div>
                                         <h3>Delivery Overview</h3>
@@ -1298,12 +1317,10 @@ function Dashboard() {
                                 </div>
 
                                 <div className="delivery-chart">
-
                                     <div
                                         className="delivery-circle"
                                         style={{
-                                            background: `conic-gradient(#25d366 ${circlePct * 3.6
-                                                }deg, #fde2e2 0deg)`,
+                                            background: `conic-gradient(#25d366 ${circlePct * 3.6}deg, #fde2e2 0deg)`,
                                         }}
                                     >
                                         <div className="delivery-circle-inner">
@@ -1311,11 +1328,9 @@ function Dashboard() {
                                             <span>Delivered</span>
                                         </div>
                                     </div>
-
                                 </div>
 
                                 <div className="delivery-details">
-
                                     <div>
                                         <span>
                                             <i className="legend-dot sent-dot"></i>{" "}
@@ -1337,28 +1352,21 @@ function Dashboard() {
                                             {num(totals.failed)}
                                         </strong>
                                     </div>
-
                                 </div>
                             </div>
                         </div>
+                    </section>
+                )}
 
-                    </section >
-                )
-            }
-
-            {
-                userRole === "MANAGER" && showWhatsAppModal && (
-                    <WhatsAppModal
-                        onClose={() => setShowWhatsAppModal(false)}
-                        onConnected={async () => {
-                            setShowWhatsAppModal(false);
-                            await load();
-                        }}
-                    />
-                )
-            }
-
-           
+            {userRole === "MANAGER" && showWhatsAppModal && (
+                <WhatsAppModal
+                    onClose={() => setShowWhatsAppModal(false)}
+                    onConnected={async () => {
+                        setShowWhatsAppModal(false);
+                        await load();
+                    }}
+                />
+            )}
         </>
     );
 }

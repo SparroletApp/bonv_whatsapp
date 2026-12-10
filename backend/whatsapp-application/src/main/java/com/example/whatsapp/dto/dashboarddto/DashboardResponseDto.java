@@ -10,4 +10,6 @@ public class DashboardResponseDto {
     private long totalUsers;
     private long activeUsers;
     private long inactiveUsers;
+    private long totalContacts;
+
 }
