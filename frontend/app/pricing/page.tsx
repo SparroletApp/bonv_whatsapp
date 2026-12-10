@@ -164,7 +164,6 @@ function Pricing() {
         });
     };
 
-    // RENEW EXISTING SUBSCRIPTION
     const openRenewModal = () => {
         if (!companyId) {
             Swal.fire(
@@ -188,7 +187,6 @@ function Pricing() {
         setShowPlanModal(true);
     };
 
-    // SELECT A DIFFERENT PLAN
     const selectPlan = (plan: PlanResponseDto) => {
         if (!companyId) {
             Swal.fire(
@@ -203,7 +201,6 @@ function Pricing() {
         setSelectedPlan(plan);
     };
 
-    // CLOSE PLAN SELECTION
     const closeSelectedPlan = () => {
         setSelectedPlan(null);
     };
@@ -232,8 +229,6 @@ function Pricing() {
     return (
         <div className="pricing-page">
 
-            {/* HEADER */}
-
             <div className="pricing-header">
                 <div>
                     <span className="pricing-eyebrow">
@@ -259,8 +254,6 @@ function Pricing() {
                     Refresh
                 </button>
             </div>
-
-            {/* SUBSCRIPTION CARDS */}
 
             <div className="pricing-subscription-grid">
 
@@ -365,8 +358,6 @@ function Pricing() {
                     </div>
                 </div>
 
-                {/* UPCOMING SUBSCRIPTION */}
-
                 <div className={`pricing-upcoming-card ${!upcomingSubscription ? "no-upcoming" : ""
                     }`}>
 
@@ -444,8 +435,6 @@ function Pricing() {
                     )}
                 </div>
             </div>
-
-            {/* AVAILABLE PLANS */}
 
             <section className="pricing-plans-section">
 
@@ -606,7 +595,6 @@ function Pricing() {
                 )}
             </section>
 
-            {/* SELECTED PLAN PAYMENT SUMMARY */}
 
             {selectedPlan && (
                 <div className="pricing-payment-overlay">
