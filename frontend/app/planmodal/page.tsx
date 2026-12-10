@@ -8,6 +8,8 @@ import subscriptionService, {
     type SubscriptionResponseDto,
 } from "@/app/apiservice/subscriptionservice";
 
+import type { PlanResponseDto } from "@/app/apiservice/planservice";
+
 import paymentService, {
     loadRazorpayScript,
     type PaymentOrderDto,
@@ -19,6 +21,7 @@ import "./planmodal.css";
 interface PlanModalProps {
     open: boolean;
     companyId: number;
+    selectedPlan?: PlanResponseDto | null;
     onClose: () => void;
     onChanged?: () => void;
 }
@@ -26,6 +29,7 @@ interface PlanModalProps {
 function PlanModal({
     open,
     companyId,
+    selectedPlan = null,
     onClose,
     onChanged,
 }: PlanModalProps) {
@@ -36,46 +40,68 @@ function PlanModal({
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
 
+    const isChangingPlan = !!selectedPlan;
+
     useEffect(() => {
-        if (open && companyId > 0) {
-            loadActiveSubscription();
+        if (!open) return;
+
+        if (!companyId || companyId <= 0) {
+            setError("Company information is missing. Please login again.");
+            return;
         }
-    }, [open, companyId]);
 
-    const loadActiveSubscription = async () => {
-        setLoading(true);
-        setError("");
-        setActiveSubscription(null);
-
-        try {
-            const subscription =
-                await subscriptionService.getActive(companyId);
-
-            if (!subscription?.plan) {
-                setError("No active subscription found to renew.");
-                return;
-            }
-
-            setActiveSubscription(subscription);
-        } catch (err: any) {
-            setError(
-                err?.response?.data?.message ||
-                err?.response?.data?.error ||
-                err?.message ||
-                "Unable to load your active subscription."
-            );
-        } finally {
+        // When changing plans, use the selected plan directly.
+        if (selectedPlan) {
+            setActiveSubscription(null);
             setLoading(false);
+            setError("");
+            return;
         }
-    };
+
+        // When renewing, load the current active subscription.
+        const loadActiveSubscription = async () => {
+            setLoading(true);
+            setError("");
+            setActiveSubscription(null);
+
+            try {
+                const subscription =
+                    await subscriptionService.getActive(companyId);
+
+                if (!subscription?.plan) {
+                    setError("No active subscription found to renew.");
+                    return;
+                }
+
+                setActiveSubscription(subscription);
+            } catch (err: any) {
+                setError(
+                    err?.response?.data?.message ||
+                    err?.response?.data?.error ||
+                    err?.message ||
+                    "Unable to load your active subscription."
+                );
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        loadActiveSubscription();
+    }, [open, companyId, selectedPlan]);
+
+    const paymentPlan = selectedPlan || activeSubscription?.plan || null;
+
+    const currency = selectedPlan
+        ? "INR"
+        : activeSubscription?.currency || "INR";
 
     const formatPrice = (
         price: number,
-        currency = "INR"
+        currencyCode = "INR"
     ) => {
         return new Intl.NumberFormat("en-IN", {
             style: "currency",
-            currency,
+            currency: currencyCode,
             maximumFractionDigits: 2,
         }).format(price || 0);
     };
@@ -93,8 +119,12 @@ function PlanModal({
     };
 
     const handlePayment = async () => {
-        if (!activeSubscription?.plan) {
-            setError("No active subscription found to renew.");
+        if (!paymentPlan) {
+            setError(
+                isChangingPlan
+                    ? "Please select a plan."
+                    : "No active subscription found to renew."
+            );
             return;
         }
 
@@ -115,10 +145,13 @@ function PlanModal({
                 );
             }
 
+            // Important:
+            // Renewal sends the active plan ID.
+            // Change Plan sends the newly selected plan ID.
             const order: PaymentOrderDto =
                 await paymentService.createOrder({
                     companyId,
-                    planId: activeSubscription.plan.id,
+                    planId: paymentPlan.id,
                 });
 
             if (!order?.razorpayOrderId || !order?.razorpayKeyId) {
@@ -208,10 +241,16 @@ function PlanModal({
                             SUBSCRIPTION
                         </span>
 
-                        <h2>Renew Your Plan</h2>
+                        <h2>
+                            {isChangingPlan
+                                ? "Change Your Plan"
+                                : "Renew Your Plan"}
+                        </h2>
 
                         <p>
-                            Continue enjoying your current subscription.
+                            {isChangingPlan
+                                ? "Review your selected plan and continue to payment."
+                                : "Continue enjoying your current subscription."}
                         </p>
                     </div>
 
@@ -240,24 +279,22 @@ function PlanModal({
                                 </div>
                             )}
 
-                            {activeSubscription?.plan && (
+                            {paymentPlan && (
                                 <>
                                     <div className="user-plan-option selected renew-selected">
                                         <div className="user-plan-option-info">
-                                            <h3>
-                                                {activeSubscription.plan.planName}
-                                            </h3>
+                                            <h3>{paymentPlan.planName}</h3>
 
                                             <p>
-                                                {activeSubscription.plan.durationInDays} days subscription
+                                                {paymentPlan.durationInDays} days subscription
                                             </p>
                                         </div>
 
                                         <div className="user-plan-option-right">
                                             <strong>
                                                 {formatPrice(
-                                                    activeSubscription.plan.price,
-                                                    activeSubscription.currency || "INR"
+                                                    paymentPlan.price,
+                                                    currency
                                                 )}
                                             </strong>
 
@@ -269,9 +306,21 @@ function PlanModal({
 
                                     <div className="user-plan-summary">
                                         <div>
-                                            <span>Renewal Plan</span>
+                                            <span>
+                                                {isChangingPlan
+                                                    ? "Selected Plan"
+                                                    : "Renewal Plan"}
+                                            </span>
+
                                             <strong>
-                                                {activeSubscription.plan.planName}
+                                                {paymentPlan.planName}
+                                            </strong>
+                                        </div>
+
+                                        <div>
+                                            <span>Duration</span>
+                                            <strong>
+                                                {paymentPlan.durationInDays} days
                                             </strong>
                                         </div>
 
@@ -279,8 +328,8 @@ function PlanModal({
                                             <span>Amount to Pay</span>
                                             <strong className="user-plan-total">
                                                 {formatPrice(
-                                                    activeSubscription.plan.price,
-                                                    activeSubscription.currency || "INR"
+                                                    paymentPlan.price,
+                                                    currency
                                                 )}
                                             </strong>
                                         </div>
@@ -308,7 +357,7 @@ function PlanModal({
                         disabled={
                             loading ||
                             busy ||
-                            !activeSubscription?.plan
+                            !paymentPlan
                         }
                     >
                         {busy ? (
