@@ -49,7 +49,8 @@ const fmtDate = (d: string) =>
 
 export default function Template() {
     const [items, setItems] = useState<TemplateResponse[]>([]);
-
+    const [currentPage, setCurrentPage] = useState(1);
+    const [rowsPerPage, setRowsPerPage] = useState(10);
     const [loading, setLoading] = useState(true);
     const [checkingConnection, setCheckingConnection] = useState(true);
 
@@ -214,6 +215,28 @@ export default function Template() {
             </div>
         );
     }
+
+    const totalPages = Math.ceil(filtered.length / rowsPerPage);
+
+    const paginatedItems = useMemo(() => {
+        const startIndex = (currentPage - 1) * rowsPerPage;
+
+        return filtered.slice(startIndex, startIndex + rowsPerPage);
+    }, [filtered, currentPage, rowsPerPage]);
+
+    const startItem =
+        filtered.length === 0
+            ? 0
+            : (currentPage - 1) * rowsPerPage + 1;
+
+    const endItem = Math.min(
+        currentPage * rowsPerPage,
+        filtered.length
+    );
+
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [q, status, category, rowsPerPage]);
 
     if (!whatsappConnected) {
         return (
@@ -383,7 +406,7 @@ export default function Template() {
                 </div>
             ) : (
                 <div className="tpl-grid">
-                    {filtered.map((t) => (
+                    {paginatedItems.map((t) => (
                         <article
                             key={t.id}
                             className="tpl-card"
@@ -426,7 +449,77 @@ export default function Template() {
                         </article>
                     ))}
                 </div>
+
+                
             )}
+
+            {filtered.length > 0 && (
+    <div className="tpl-pagination">
+
+        <div className="tpl-pagination-left">
+            <span>Rows per page:</span>
+
+            <select
+                value={rowsPerPage}
+                onChange={(e) => {
+                    setRowsPerPage(Number(e.target.value));
+                    setCurrentPage(1);
+                }}
+                className="tpl-rows-select"
+            >
+                <option value={10}>10</option>
+                <option value={25}>25</option>
+                <option value={50}>50</option>
+                <option value={100}>100</option>
+            </select>
+
+            <span className="tpl-pagination-info">
+                {startItem}-{endItem} of {filtered.length}
+            </span>
+        </div>
+
+        <div className="tpl-pagination-right">
+
+            <button
+                className="tpl-page-btn"
+                disabled={currentPage === 1}
+                onClick={() => setCurrentPage(1)}
+            >
+                «
+            </button>
+
+            <button
+                className="tpl-page-btn"
+                disabled={currentPage === 1}
+                onClick={() => setCurrentPage((p) => p - 1)}
+            >
+                ‹
+            </button>
+
+            <span className="tpl-page-number">
+                Page {currentPage} of {Math.max(totalPages, 1)}
+            </span>
+
+            <button
+                className="tpl-page-btn"
+                disabled={currentPage >= totalPages}
+                onClick={() => setCurrentPage((p) => p + 1)}
+            >
+                ›
+            </button>
+
+            <button
+                className="tpl-page-btn"
+                disabled={currentPage >= totalPages}
+                onClick={() => setCurrentPage(totalPages)}
+            >
+                »
+            </button>
+
+        </div>
+
+    </div>
+)}
 
             {selected && (
                 <>
