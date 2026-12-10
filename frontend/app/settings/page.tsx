@@ -22,6 +22,10 @@ function Settings() {
     const [selectedUser, setSelectedUser] =
         useState<UserResponseDto | null>(null);
 
+    // Pagination
+    const [currentPage, setCurrentPage] = useState(1);
+    const [rowsPerPage, setRowsPerPage] = useState(10);
+
     const Toast = Swal.mixin({
         toast: true,
         position: "top-end",
@@ -73,12 +77,18 @@ function Settings() {
         const storedCompanyId = sessionStorage.getItem("companyId");
         const parsedCompanyId = Number(storedCompanyId);
 
-        if (!storedCompanyId || !Number.isInteger(parsedCompanyId) || parsedCompanyId <= 0) {
+        if (
+            !storedCompanyId ||
+            !Number.isInteger(parsedCompanyId) ||
+            parsedCompanyId <= 0
+        ) {
             setLoading(false);
+
             Toast.fire({
                 icon: "error",
                 title: "Company ID not found. Please login again.",
             });
+
             return;
         }
 
@@ -93,13 +103,41 @@ function Settings() {
 
         return users.filter((user) =>
             [
-                user.name,
-                user.email,
+                user.name || "",
+                user.email || "",
                 user.phone || "",
-                user.role,
+                user.role || "",
             ].some((field) => field.toLowerCase().includes(value))
         );
     }, [users, search]);
+
+    // Pagination calculations
+    const totalPages = Math.max(
+        1,
+        Math.ceil(filteredUsers.length / rowsPerPage)
+    );
+
+    const startIndex = (currentPage - 1) * rowsPerPage;
+    const endIndex = Math.min(
+        startIndex + rowsPerPage,
+        filteredUsers.length
+    );
+
+    const paginatedUsers = useMemo(() => {
+        return filteredUsers.slice(startIndex, startIndex + rowsPerPage);
+    }, [filteredUsers, startIndex, rowsPerPage]);
+
+    // Reset page when search or page size changes
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [search, rowsPerPage]);
+
+    // Ensure current page remains valid after deleting users
+    useEffect(() => {
+        if (currentPage > totalPages) {
+            setCurrentPage(totalPages);
+        }
+    }, [currentPage, totalPages]);
 
     const handleDelete = async (user: UserResponseDto) => {
         const result = await Swal.fire({
@@ -138,6 +176,7 @@ function Settings() {
     const handleSuccess = async () => {
         setShowAdd(false);
         setSelectedUser(null);
+        setCurrentPage(1);
 
         if (companyId) {
             await fetchUsers(companyId);
@@ -225,111 +264,198 @@ function Settings() {
                         <p>Loading users...</p>
                     </div>
                 ) : (
-                    <div className="settings-table-wrapper">
-                        <table className="settings-table">
-                            <thead>
-                                <tr>
-                                    <th>User</th>
-                                    <th>Email</th>
-                                    <th>Phone</th>
-                                    <th>Role</th>
-                                    <th>Status</th>
-                                    <th>Actions</th>
-                                </tr>
-                            </thead>
+                    <>
+                        <div className="settings-table-wrapper">
+                            <table className="settings-table">
+                                <thead>
+                                    <tr>
+                                        <th>User</th>
+                                        <th>Email</th>
+                                        <th>Phone</th>
+                                        <th>Role</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
 
-                            <tbody>
-                                {filteredUsers.length > 0 ? (
-                                    filteredUsers.map((user) => (
-                                        <tr key={user.id}>
-                                            <td>
-                                                <div className="settings-user-info">
-                                                    <div className="settings-avatar">
-                                                        {user.name
-                                                            ?.charAt(0)
-                                                            .toUpperCase()}
+                                <tbody>
+                                    {paginatedUsers.length > 0 ? (
+                                        paginatedUsers.map((user) => (
+                                            <tr key={user.id}>
+                                                <td>
+                                                    <div className="settings-user-info">
+                                                        <div className="settings-avatar">
+                                                            {user.name
+                                                                ?.charAt(0)
+                                                                .toUpperCase()}
+                                                        </div>
+                                                        <div>
+                                                            <strong>{user.name}</strong>
+                                                            <small>ID: {user.id}</small>
+                                                        </div>
                                                     </div>
-                                                    <div>
-                                                        <strong>{user.name}</strong>
-                                                        <small>ID: {user.id}</small>
+                                                </td>
+
+                                                <td>{user.email}</td>
+                                                <td>{user.phone || "—"}</td>
+
+                                                <td>
+                                                    <span
+                                                        className={`settings-role ${
+                                                            user.role === "MANAGER"
+                                                                ? "manager-role"
+                                                                : "staff-role"
+                                                        }`}
+                                                    >
+                                                        {user.role}
+                                                    </span>
+                                                </td>
+
+                                                <td>
+                                                    <span
+                                                        className={`settings-status ${
+                                                            user.status === false
+                                                                ? "inactive"
+                                                                : "active"
+                                                        }`}
+                                                    >
+                                                        {user.status === undefined
+                                                            ? "—"
+                                                            : user.status
+                                                            ? "Active"
+                                                            : "Inactive"}
+                                                    </span>
+                                                </td>
+
+                                                <td>
+                                                    <div className="settings-actions">
+                                                        <button
+                                                            className="settings-edit-btn"
+                                                            title="Edit user"
+                                                            onClick={() =>
+                                                                setSelectedUser(user)
+                                                            }
+                                                        >
+                                                            <i className="bi bi-pencil-square"></i>
+                                                        </button>
+
+                                                        <button
+                                                            className="settings-delete-btn"
+                                                            title="Delete user"
+                                                            onClick={() =>
+                                                                handleDelete(user)
+                                                            }
+                                                        >
+                                                            <i className="bi bi-trash3"></i>
+                                                        </button>
                                                     </div>
-                                                </div>
-                                            </td>
-
-                                            <td>{user.email}</td>
-                                            <td>{user.phone || "—"}</td>
-
-                                            <td>
-                                                <span
-                                                    className={`settings-role ${
-                                                        user.role === "MANAGER"
-                                                            ? "manager-role"
-                                                            : "staff-role"
-                                                    }`}
-                                                >
-                                                    {user.role}
-                                                </span>
-                                            </td>
-
-                                            <td>
-                                                <span
-                                                    className={`settings-status ${
-                                                        user.status === false
-                                                            ? "inactive"
-                                                            : "active"
-                                                    }`}
-                                                >
-                                                    {user.status === undefined
-                                                        ? "—"
-                                                        : user.status
-                                                        ? "Active"
-                                                        : "Inactive"}
-                                                </span>
-                                            </td>
-
-                                            <td>
-                                                <div className="settings-actions">
-                                                    <button
-                                                        className="settings-edit-btn"
-                                                        title="Edit user"
-                                                        onClick={() =>
-                                                            setSelectedUser(user)
-                                                        }
-                                                    >
-                                                        <i className="bi bi-pencil-square"></i>
-                                                    </button>
-
-                                                    <button
-                                                        className="settings-delete-btn"
-                                                        title="Delete user"
-                                                        onClick={() =>
-                                                            handleDelete(user)
-                                                        }
-                                                    >
-                                                        <i className="bi bi-trash3"></i>
-                                                    </button>
+                                                </td>
+                                            </tr>
+                                        ))
+                                    ) : (
+                                        <tr>
+                                            <td colSpan={6}>
+                                                <div className="settings-empty">
+                                                    <i className="bi bi-people"></i>
+                                                    <h4>No users found</h4>
+                                                    <p>
+                                                        {search
+                                                            ? "Try another search."
+                                                            : "Add your first company user to get started."}
+                                                    </p>
                                                 </div>
                                             </td>
                                         </tr>
-                                    ))
-                                ) : (
-                                    <tr>
-                                        <td colSpan={6}>
-                                            <div className="settings-empty">
-                                                <i className="bi bi-people"></i>
-                                                <h4>No users found</h4>
-                                                <p>
-                                                    {search
-                                                        ? "Try another search."
-                                                        : "Add your first company user to get started."}
-                                                </p>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
+
+                        {/* Pagination */}
+                        <div className="settings-pagination">
+                            <div className="settings-pagination-left">
+                                <span>Rows per page</span>
+
+                                <select
+                                    value={rowsPerPage}
+                                    onChange={(e) =>
+                                        setRowsPerPage(Number(e.target.value))
+                                    }
+                                >
+                                    <option value={5}>5</option>
+                                    <option value={10}>10</option>
+                                    <option value={25}>25</option>
+                                    <option value={50}>50</option>
+                                    <option value={100}>100</option>
+                                </select>
+
+                                <span className="settings-pagination-info">
+                                    {filteredUsers.length > 0
+                                        ? `${startIndex + 1}-${endIndex} of ${filteredUsers.length}`
+                                        : "0 of 0"}
+                                </span>
+                            </div>
+
+                            <div className="settings-pagination-right">
+                                <button
+                                    className="settings-page-btn"
+                                    disabled={currentPage === 1}
+                                    onClick={() =>
+                                        setCurrentPage((prev) => prev - 1)
+                                    }
+                                    title="Previous page"
+                                >
+                                    <i className="bi bi-chevron-left"></i>
+                                </button>
+
+                                {Array.from(
+                                    { length: totalPages },
+                                    (_, index) => index + 1
+                                )
+                                    .filter((page) => {
+                                        return (
+                                            page === 1 ||
+                                            page === totalPages ||
+                                            Math.abs(page - currentPage) <= 1
+                                        );
+                                    })
+                                    .map((page, index, pages) => (
+                                        <span key={page}>
+                                            {index > 0 &&
+                                                page - pages[index - 1] > 1 && (
+                                                    <span className="settings-page-dots">
+                                                        ...
+                                                    </span>
+                                                )}
+
+                                            <button
+                                                className={`settings-page-btn ${
+                                                    currentPage === page
+                                                        ? "active"
+                                                        : ""
+                                                }`}
+                                                onClick={() =>
+                                                    setCurrentPage(page)
+                                                }
+                                            >
+                                                {page}
+                                            </button>
+                                        </span>
+                                    ))}
+
+                                <button
+                                    className="settings-page-btn"
+                                    disabled={currentPage === totalPages}
+                                    onClick={() =>
+                                        setCurrentPage((prev) => prev + 1)
+                                    }
+                                    title="Next page"
+                                >
+                                    <i className="bi bi-chevron-right"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </>
                 )}
             </div>
 
