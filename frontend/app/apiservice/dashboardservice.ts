@@ -10,15 +10,15 @@ export interface DashboardResponseDto {
 }
 
 const dashboardService = {
-
     getDashboardCounts: async (
         companyId: number
     ): Promise<DashboardResponseDto> => {
-        return await api.get<DashboardResponseDto>(
+        const response = await api.get<DashboardResponseDto>(
             `/dashboard/counts/${companyId}`
         );
-    },
 
+        return response;
+    },
 };
 
 export default dashboardService;
