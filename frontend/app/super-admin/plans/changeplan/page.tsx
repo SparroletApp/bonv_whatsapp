@@ -258,8 +258,7 @@ export default function ChangePlanModal({
                                                 <svg
                                                     viewBox="0 0 24 24"
                                                     fill="none"
-                                                    aria-hidden="true"
-                                                >
+                                                    aria-hidden="true">
                                                     <path
                                                         d="M12 2.8 19.5 6v5.1c0 5-3.2 8.2-7.5 10.1-4.3-1.9-7.5-5.1-7.5-10.1V6L12 2.8Z"
                                                         stroke="currentColor"

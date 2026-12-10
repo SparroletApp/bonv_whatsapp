@@ -39,7 +39,6 @@ public interface ContactRepository extends JpaRepository<ContactEntity, Long> {
             @Param("categoryIds") Collection<Long> categoryIds
     );
 
-    // Find contacts belonging to a particular category
     @Query(
             value = """
             SELECT *
@@ -52,7 +51,6 @@ public interface ContactRepository extends JpaRepository<ContactEntity, Long> {
             @Param("categoryId") Long categoryId
     );
 
-    // Count contacts belonging to a particular category
     @Query(
             value = """
             SELECT COUNT(*)
@@ -65,10 +63,8 @@ public interface ContactRepository extends JpaRepository<ContactEntity, Long> {
             @Param("categoryId") Long categoryId
     );
 
-    // Find all contacts assigned to a broadcast
     List<ContactEntity> findAllByBroadcast_Id(Long broadcastId);
 
-    // Alternative existing method name, retained for compatibility
     @Query(
             value = """
             SELECT *

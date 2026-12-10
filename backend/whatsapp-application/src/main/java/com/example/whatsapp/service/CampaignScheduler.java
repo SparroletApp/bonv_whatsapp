@@ -10,10 +10,7 @@ import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
 
-/**
- * Every 30 seconds, starts campaigns whose scheduled time has arrived.
- * Also catches up after downtime, because it uses "<=".
- */
+
 @Slf4j
 @Component
 @RequiredArgsConstructor

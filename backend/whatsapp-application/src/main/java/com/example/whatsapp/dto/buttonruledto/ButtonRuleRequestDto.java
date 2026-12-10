@@ -10,8 +10,8 @@ import java.util.List;
 
 public record ButtonRuleRequestDto(
         @NotNull @Min(0) @Max(2)
-        Integer buttonIndex,        // 0 = first button, 1 = second, 2 = third
+        Integer buttonIndex,
 
         @NotNull
-        Long targetTemplateId       // template to send when this button is tapped
+        Long targetTemplateId
 ) {}

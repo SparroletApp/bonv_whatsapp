@@ -25,63 +25,52 @@ public class FeaturesEntity {
     @JoinColumn(name = "company_id", nullable = false, unique = true)
     private Company company;
 
-    // The plan these limits were copied from (null = no plan assigned yet)
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "plan_id")
     private PlanEntity plan;
 
-    // -1 = Unlimited
-
-    // Users
     @Column(nullable = false)
     private Integer userLimit = 1;
 
     @Column(nullable = false)
     private Integer userCount = 0;
 
-    // Contacts
     @Column(nullable = false)
     private Integer contactLimit = 1000;
 
     @Column(nullable = false)
     private Integer contactCount = 0;
 
-    // Tags
     @Column(nullable = false)
     private Integer tagLimit = 20;
 
     @Column(nullable = false)
     private Integer tagCount = 0;
 
-    // Bot Flows
     @Column(nullable = false)
     private Integer botFlowLimit = 5;
 
     @Column(nullable = false)
     private Integer botFlowCount = 0;
 
-    // Bot Replies
     @Column(nullable = false)
     private Integer botReplyLimit = 1000;
 
     @Column(nullable = false)
     private Integer botReplyCount = 0;
 
-    // WhatsApp Messages
     @Column(nullable = false)
     private Integer messageLimit = 10000;
 
     @Column(nullable = false)
     private Integer messageCount = 0;
 
-    // Campaigns
     @Column(nullable = false)
     private Integer campaignLimit = 10;
 
     @Column(nullable = false)
     private Integer campaignCount = 0;
 
-    // Templates
     @Column(nullable = false)
     private Integer templateLimit = 10;
 

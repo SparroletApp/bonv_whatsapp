@@ -31,7 +31,6 @@ public class BotSessionEntity {
     @Column(length = 100)
     private String currentNodeId;
 
-    /** NONE | CHOICE | INPUT */
     @Column(nullable = false, length = 20)
     private String waitingFor = "NONE";
 

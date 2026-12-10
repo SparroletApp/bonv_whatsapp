@@ -8,5 +8,5 @@ public record ButtonRuleResponseDto(
         String buttonText,
         Long targetTemplateId,
         String targetTemplateName,
-        String targetTemplateStatus   // so the UI can warn if it's not APPROVED
+        String targetTemplateStatus
 ) {}

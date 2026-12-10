@@ -58,7 +58,6 @@ public class CategoryServiceImpl implements CategoryService {
                         "Company not found"
                 ));
 
-        // Check active company's tag/category limit
         validateCategoryLimit(dto.getCompanyId(), null);
 
         CategoryEntity category = new CategoryEntity();
@@ -126,8 +125,6 @@ public class CategoryServiceImpl implements CategoryService {
                         "Company not found"
                 ));
 
-        // Check the target company's limit.
-        // Exclude the current category from the count.
         validateCategoryLimit(dto.getCompanyId(), category.getId());
 
         category.setCategoryName(categoryName);
@@ -208,7 +205,6 @@ public class CategoryServiceImpl implements CategoryService {
             return;
         }
 
-        // Count categories belonging to this company
         long existingCategoryCount;
 
         if (excludeCategoryId != null) {

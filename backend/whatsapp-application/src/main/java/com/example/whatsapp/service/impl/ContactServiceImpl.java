@@ -316,7 +316,6 @@ public class ContactServiceImpl implements ContactService {
             );
         }
 
-        // -1 means unlimited contacts
         if (contactLimit == -1) {
             return;
         }

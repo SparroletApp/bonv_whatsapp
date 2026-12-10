@@ -34,7 +34,6 @@ public class FeaturesController {
         );
     }
 
-    // Assign a plan to a company: copies the plan's limits into the company's features
     @PostMapping("/assign-plan")
     public ResponseEntity<FeaturesResponse> assignPlan(
             @RequestBody @Valid AssignPlanRequest request

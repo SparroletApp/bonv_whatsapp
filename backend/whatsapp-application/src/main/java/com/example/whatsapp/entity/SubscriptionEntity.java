@@ -72,7 +72,6 @@ public class SubscriptionEntity extends BaseEntity {
     public boolean isExpired() {
         return LocalDateTime.now().isAfter(endDate);
     }
-    // Normal activation after Razorpay payment
     public void activate(String paymentId, LocalDateTime start) {
         this.paymentId = paymentId;
         this.startDate = start;

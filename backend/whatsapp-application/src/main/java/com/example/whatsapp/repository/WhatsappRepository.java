@@ -29,14 +29,12 @@ public interface WhatsappRepository extends JpaRepository<WhatsappEntity, Long> 
             String recipientPhone
     );
 
-    // Latest inbound message for one company and one contact
     Optional<WhatsappEntity> findFirstByCompany_IdAndRecipientPhoneAndDirectionOrderByCreatedAtDesc(
             Long companyId,
             String recipientPhone,
             String direction
     );
 
-    // Mark messages as read for one company and one contact
     @Transactional
     @Modifying(clearAutomatically = true)
     @Query("""
@@ -101,7 +99,6 @@ public interface WhatsappRepository extends JpaRepository<WhatsappEntity, Long> 
             "where m.campaignId = :id and m.status = 'PENDING'")
     void markCancelled(@Param("id") Long id);
 
-    // imports needed: Query, Modifying, Param, Optional, List
 
     @Query("""
     select m.recipientPhone, count(m)
@@ -144,6 +141,5 @@ public interface WhatsappRepository extends JpaRepository<WhatsappEntity, Long> 
     void markConversationRead(@Param("companyId") Long companyId,
                               @Param("phone") String phone);
 
-    // used to check who may download a media file
     Optional<WhatsappEntity> findFirstByCompany_IdAndMediaId(Long companyId, String mediaId);
 }
