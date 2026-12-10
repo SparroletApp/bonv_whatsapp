@@ -108,7 +108,6 @@ public class CompanyServiceImpl implements CompanyService {
         company.setWhatsappPhoneNumberId(dto.getWhatsappPhoneNumberId());
         company.setWhatsappVerifyToken(dto.getWhatsappVerifyToken());
         company.setWhatsappAppSecret(dto.getWhatsappAppSecret());
-        // only overwrite when provided, so an update can't accidentally wipe it
         if (dto.getBillingCurrency() != null) {
             company.setBillingCurrency(normalizeCurrency(dto.getBillingCurrency()));
         }

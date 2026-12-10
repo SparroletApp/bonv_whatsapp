@@ -18,6 +18,5 @@ public interface PlanService {
 
     List<PlanResponse> getActivePlans();
 
-    // Soft delete: marks the plan inactive (subscriptions still reference it)
     void deactivatePlan(Long id);
 }

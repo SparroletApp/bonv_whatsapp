@@ -50,7 +50,7 @@ public class CampaignController {
 
     @PostMapping
     public ResponseEntity<CampaignResponse> create(@Valid @RequestBody CampaignCreateRequest req) {
-        CampaignResponse created = service.create(req);   // committed when this returns
+        CampaignResponse created = service.create(req);
 
         if (!"SCHEDULED".equals(created.status())) {
             startSending(created.id());
@@ -60,7 +60,7 @@ public class CampaignController {
     }
     @PostMapping("/{id}/resume")
     public ResponseEntity<CampaignResponse> resume(@PathVariable("id") Long id) {
-        CampaignResponse c = service.get(id);              // 400 "Campaign not found" if the id is wrong
+        CampaignResponse c = service.get(id);
         if (c.pending() == 0) {
             throw new IllegalArgumentException("Nothing left to send for this campaign");
         }
@@ -84,7 +84,7 @@ public class CampaignController {
 
     private void startSending(Long campaignId) {
         try {
-            sender.sendAsync(campaignId);                  // runs in the background
+            sender.sendAsync(campaignId);
         } catch (Exception e) {
             log.error("Could not start sending for campaign {}", campaignId, e);
             throw new IllegalStateException(

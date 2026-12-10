@@ -21,10 +21,6 @@ public class SubscriptionController {
 
     private final SubscriptionService subscriptionService;
 
-    // ------------------------------------------------------------------
-    // Read
-    // ------------------------------------------------------------------
-
     @GetMapping("/{id}")
     public ResponseEntity<SubscriptionResponse> getSubscription(
             @PathVariable Long id) {
@@ -52,7 +48,6 @@ public class SubscriptionController {
         );
     }
 
-    /** The queued plan that starts after the current one ends (downgrade / renew). */
     @GetMapping("/company/{companyId}/upcoming")
     public ResponseEntity<SubscriptionResponse> getUpcomingSubscription(
             @PathVariable Long companyId) {
@@ -62,15 +57,6 @@ public class SubscriptionController {
         );
     }
 
-    // ------------------------------------------------------------------
-    // User flow (payment required)
-    // ------------------------------------------------------------------
-
-    /**
-     * Step 1: creates a PENDING subscription for the chosen plan.
-     * After payment, SubscriptionService.activate(orderId, paymentId) decides:
-     * upgrade -> ACTIVE now, downgrade / renew -> UPCOMING.
-     */
     @PostMapping("/company/{companyId}/change")
     public ResponseEntity<SubscriptionResponse> initiatePlanChange(
             @PathVariable Long companyId,
@@ -93,10 +79,6 @@ public class SubscriptionController {
         );
     }
 
-    // ------------------------------------------------------------------
-    // Admin flow (no payment)
-    // ------------------------------------------------------------------
-
     @PostMapping("/{id}/admin-activate")
     public ResponseEntity<SubscriptionResponse> activateByAdmin(
             @PathVariable Long id) {
@@ -106,7 +88,6 @@ public class SubscriptionController {
         );
     }
 
-    /** Kept for backward compatibility. Same behaviour as admin-change. */
     @PostMapping("/company/{companyId}/admin-assign")
     public ResponseEntity<SubscriptionResponse> assignByAdmin(
             @PathVariable Long companyId,

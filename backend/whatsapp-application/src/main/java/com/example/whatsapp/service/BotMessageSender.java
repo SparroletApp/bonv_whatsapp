@@ -70,7 +70,6 @@ public class BotMessageSender {
         post(company, p);
     }
 
-    /** Up to 10 rows, 24 characters each. */
     public void sendList(Company company, String to, String body, String buttonLabel, List<Option> rows) {
         ObjectNode p = base(to, "interactive");
         ObjectNode interactive = p.putObject("interactive");

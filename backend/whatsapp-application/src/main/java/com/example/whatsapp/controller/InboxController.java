@@ -29,7 +29,6 @@ public class InboxController {
     private final ConversationAssignmentService assignments;
     private final CurrentUser currentUser;
 
-    // Get authenticated user
     private UserEntity authenticatedUser() {
 
         UserEntity user = currentUser.get();
@@ -44,7 +43,6 @@ public class InboxController {
         return user;
     }
 
-    // Conversations
     @GetMapping("/conversations")
     public List<ConversationDto> conversations(
             @RequestParam Long companyId
@@ -54,7 +52,6 @@ public class InboxController {
         return service.conversations(companyId, user);
     }
 
-    // Claim conversation for logged-in user
     @PostMapping("/conversations/{phone}/claim")
     public ResponseEntity<?> claim(
             @PathVariable String phone,
@@ -71,7 +68,6 @@ public class InboxController {
         );
     }
 
-    // Assign conversation to staff
     @PostMapping("/conversations/{phone}/assign")
     public ResponseEntity<Void> assign(
             @PathVariable String phone,
@@ -91,7 +87,6 @@ public class InboxController {
         return ResponseEntity.ok().build();
     }
 
-    // Unassign conversation
     @PostMapping("/conversations/{phone}/unassign")
     public ResponseEntity<Void> unassign(
             @PathVariable String phone,
@@ -109,7 +104,6 @@ public class InboxController {
         return ResponseEntity.noContent().build();
     }
 
-    // Staff options
     @GetMapping("/staff")
     public List<StaffOptionDto> staff(
             @RequestParam Long companyId
@@ -123,7 +117,6 @@ public class InboxController {
         );
     }
 
-    // Messages
     @GetMapping("/conversations/{phone}/messages")
     public List<InboxMessageDto> messages(
             @RequestParam Long companyId,
@@ -139,7 +132,6 @@ public class InboxController {
         );
     }
 
-    // Mark conversation as read
     @PostMapping("/conversations/{phone}/read")
     public ResponseEntity<Void> markRead(
             @RequestParam Long companyId,
@@ -157,7 +149,6 @@ public class InboxController {
         return ResponseEntity.noContent().build();
     }
 
-    // Text reply
     @PostMapping("/conversations/{phone}/reply")
     public InboxMessageDto reply(
             @PathVariable String phone,
@@ -174,7 +165,6 @@ public class InboxController {
         );
     }
 
-    // Media reply
     @PostMapping(
             value = "/conversations/{phone}/reply-media",
             consumes = MediaType.MULTIPART_FORM_DATA_VALUE
@@ -197,7 +187,6 @@ public class InboxController {
         );
     }
 
-    // Media download
     @GetMapping("/media/{mediaId}")
     public ResponseEntity<byte[]> media(
             @RequestParam Long companyId,
@@ -231,7 +220,6 @@ public class InboxController {
                 .body(file.data());
     }
 
-    // Send approved template
     @PostMapping("/conversations/{phone}/send-template")
     public ResponseEntity<InboxMessageDto> sendTemplate(
             @PathVariable String phone,

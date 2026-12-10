@@ -124,7 +124,7 @@ public class AutoReplyService {
                 from,
                 target.getName(),
                 target.getLanguage(),
-                List.of(),                    // no variables for now
+                List.of(),
                 headerType,
                 headerMedia,
                 quickReplyPayloads(target)

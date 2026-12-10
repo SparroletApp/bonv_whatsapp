@@ -77,57 +77,42 @@ public class BotFlowService {
 
     @Transactional
     public BotFlowResponseDto create(BotFlowRequestDto r) {
-
         Long companyId = r.companyId();
-
         Company company = companyRepo.findById(companyId)
                 .orElseThrow(() ->
                         new IllegalArgumentException("Company not found: " + companyId));
-
         TemplateEntity template = templateRepo.findById(r.templateId())
                 .orElseThrow(() ->
                         new IllegalArgumentException("Template not found"));
-
         if (template.getCompany() == null
                 || !companyId.equals(template.getCompany().getId())) {
-
             throw new IllegalArgumentException(
                     "Template does not belong to this company"
             );
         }
 
-        // Plan limit: max bot flows allowed by the active subscription's plan
         validateBotFlowLimit(companyId);
-
         validateGraph(r.graphJson());
-
         BotFlowEntity flow = new BotFlowEntity();
-
         flow.setCompany(company);
         flow.setName(r.name().trim());
         flow.setTemplateId(template.getId());
         flow.setTemplateName(template.getName());
         flow.setGraphJson(r.graphJson());
         flow.setActive(r.active() == null || r.active());
-
         return map(flowRepo.save(flow));
     }
 
     @Transactional
     public BotFlowResponseDto update(Long id, BotFlowRequestDto r) {
-
         Long companyId = r.companyId();
         BotFlowEntity flow = load(companyId, id);
-
         validateGraph(r.graphJson());
-
         flow.setName(r.name().trim());
         flow.setGraphJson(r.graphJson());
-
         if (r.active() != null) {
             flow.setActive(r.active());
         }
-
         return map(flowRepo.save(flow));
     }
 
@@ -163,29 +148,23 @@ public class BotFlowService {
                     "No plan is associated with your active subscription."
             );
         }
-
         Integer botFlowLimit = subscription.getPlan().getBotFlowLimit();
-
         if (botFlowLimit == null) {
             throw new ResponseStatusException(
                     HttpStatus.INTERNAL_SERVER_ERROR,
                     "Bot flow limit is not configured for your subscription plan."
             );
         }
-
         if (botFlowLimit == -1) {
             return;
         }
-
         if (botFlowLimit < -1) {
             throw new ResponseStatusException(
                     HttpStatus.INTERNAL_SERVER_ERROR,
                     "Invalid bot flow limit configuration."
             );
         }
-
         long currentFlowCount = flowRepo.countByCompany_Id(companyId);
-
         if (currentFlowCount >= botFlowLimit) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,

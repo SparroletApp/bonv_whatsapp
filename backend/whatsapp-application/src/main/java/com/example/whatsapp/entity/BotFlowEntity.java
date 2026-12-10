@@ -23,7 +23,6 @@ public class BotFlowEntity {
     @Column(nullable = false, length = 150)
     private String name;
 
-    /** Template whose Quick Reply buttons start this flow. Plain column (no FK) so template sync/delete never blocks. */
     @Column(nullable = false)
     private Long templateId;
 
@@ -33,7 +32,6 @@ public class BotFlowEntity {
     @Column(nullable = false)
     private boolean active = true;
 
-    /** {"nodes":[...],"edges":[...]} exactly as drawn in the canvas. */
     @Column(nullable = false, columnDefinition = "TEXT")
     private String graphJson;
 

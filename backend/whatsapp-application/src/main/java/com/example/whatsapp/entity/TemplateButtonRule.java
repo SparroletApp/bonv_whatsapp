@@ -22,11 +22,11 @@ public class TemplateButtonRule {
     private TemplateEntity sourceTemplate;
 
     @Column(nullable = false)
-    private int buttonIndex;          // 0, 1, 2 = first, second, third button
+    private int buttonIndex;
 
-    private String buttonText;        // for display/debug
+    private String buttonText;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "target_template_id")
-    private TemplateEntity targetTemplate;   // the template to send next
+    private TemplateEntity targetTemplate;
 }

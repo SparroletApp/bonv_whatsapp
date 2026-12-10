@@ -29,7 +29,6 @@ public class PlanEntity extends BaseEntity {
     @Column(name = "duration_in_days", nullable = false)
     private Integer durationInDays;
 
-    // Display text shown on the pricing page (e.g. "Priority support")
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "plan_features", joinColumns = @JoinColumn(name = "plan_id"))
     @Column(name = "feature", length = 255)

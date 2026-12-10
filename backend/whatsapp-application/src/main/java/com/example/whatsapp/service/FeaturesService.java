@@ -8,7 +8,6 @@ public interface FeaturesService {
 
     FeaturesResponse createFeatures(Long companyId);
 
-    // Copies the plan's limits onto the company's features (usage counts are kept)
     FeaturesResponse assignPlan(Long companyId, Long planId);
 
     FeaturesResponse updateLimits(

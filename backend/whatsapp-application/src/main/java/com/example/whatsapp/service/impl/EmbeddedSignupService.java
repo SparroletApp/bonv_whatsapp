@@ -40,11 +40,9 @@ public class EmbeddedSignupService {
                     );
                 });
 
-        // Exchange Embedded Signup authorization code
         String accessToken =
                 whatsappClient.exchangeEmbeddedSignupCode(dto.getCode());
 
-        // Save WhatsApp credentials
         company.setWhatsappAccessToken(accessToken);
         company.setWhatsappApiVersion(config.getApiVersion());
         company.setWhatsappAppId(config.getAppId());
@@ -52,16 +50,13 @@ public class EmbeddedSignupService {
         company.setWhatsappBusinessAccountId(dto.getWabaId());
         company.setWhatsappPhoneNumberId(dto.getPhoneNumberId());
 
-        // Generate webhook verification token if missing
         if (company.getWhatsappVerifyToken() == null
                 || company.getWhatsappVerifyToken().isBlank()) {
             company.setWhatsappVerifyToken(UUID.randomUUID().toString());
         }
 
-        // Subscribe application to WhatsApp Business Account
         whatsappClient.subscribeApp(company);
 
-        // Register phone number if required
         try {
             whatsappClient.registerPhoneNumber(company, "123456");
         } catch (Exception e) {
