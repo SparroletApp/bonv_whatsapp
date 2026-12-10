@@ -1,4 +1,3 @@
-
 import api from "./apiservice";
 
 export interface DashboardResponseDto {
@@ -10,11 +9,21 @@ export interface DashboardResponseDto {
 }
 
 const dashboardService = {
+    // Company dashboard
     getDashboardCounts: async (
         companyId: number
     ): Promise<DashboardResponseDto> => {
         const response = await api.get<DashboardResponseDto>(
             `/dashboard/counts/${companyId}`
+        );
+
+        return response;
+    },
+
+    // Super Admin dashboard
+    getAdminDashboardCounts: async (): Promise<DashboardResponseDto> => {
+        const response = await api.get<DashboardResponseDto>(
+            "/dashboard/admin/counts"
         );
 
         return response;
