@@ -6,14 +6,16 @@ export interface DashboardResponseDto {
     totalUsers: number;
     activeUsers: number;
     inactiveUsers: number;
+    totalContacts: number;
 }
 
 const dashboardService = {
 
-    getDashboardCounts: async (): Promise<DashboardResponseDto> => {
-        return await api.post<DashboardResponseDto>(
-            "/dashboard/get-counts",
-            {}
+    getDashboardCounts: async (
+        companyId: number
+    ): Promise<DashboardResponseDto> => {
+        return await api.get<DashboardResponseDto>(
+            `/dashboard/counts/${companyId}`
         );
     },
 
