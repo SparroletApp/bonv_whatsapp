@@ -30,9 +30,34 @@ function Pricing() {
     const [refreshing, setRefreshing] = useState(false);
 
     const [showPlanModal, setShowPlanModal] = useState(false);
-    const [planModalMode, setPlanModalMode] =
-        useState<"RENEW" | "CHANGE">("CHANGE");
+    const openRenewModal = () => {
+        if (!companyId) {
+            Swal.fire(
+                "Company Not Found",
+                "Please login again to manage your subscription.",
+                "error"
+            );
+            return;
+        }
 
+        if (!activeSubscription) {
+            Swal.fire(
+                "No Active Subscription",
+                "You do not have an active subscription to renew.",
+                "info"
+            );
+            return;
+        }
+
+        setShowPlanModal(true);
+    };
+
+    const scrollToPlans = () => {
+        document.querySelector(".pricing-plans-section")?.scrollIntoView({
+            behavior: "smooth",
+            block: "start",
+        });
+    };
 
     const formatLimit = (limit: number) => {
         return limit === -1
@@ -153,20 +178,6 @@ function Pricing() {
         }).format(price || 0);
     };
 
-    const openPlanModal = (mode: "RENEW" | "CHANGE") => {
-        if (!companyId) {
-            Swal.fire(
-                "Company Not Found",
-                "Please login again to manage your subscription.",
-                "error"
-            );
-            return;
-        }
-
-        setPlanModalMode(mode);
-        setShowPlanModal(true);
-    };
-
     if (loading) {
         return (
             <div className="pricing-loading">
@@ -276,7 +287,7 @@ function Pricing() {
                                     <button
                                         type="button"
                                         className="pricing-renew-btn"
-                                        onClick={() => openPlanModal("RENEW")}
+                                        onClick={openRenewModal}
                                     >
                                         <i className="bi bi-arrow-repeat"></i>
                                         Renew Plan
@@ -285,7 +296,7 @@ function Pricing() {
                                     <button
                                         type="button"
                                         className="pricing-change-btn"
-                                        onClick={() => openPlanModal("CHANGE")}
+                                        onClick={scrollToPlans}
                                     >
                                         Change Plan
                                         <i className="bi bi-arrow-right"></i>
@@ -302,7 +313,7 @@ function Pricing() {
                                 <button
                                     type="button"
                                     className="pricing-renew-btn"
-                                    onClick={() => openPlanModal("CHANGE")}
+                                    onClick={scrollToPlans}
                                 >
                                     Explore Plans
                                     <i className="bi bi-arrow-right"></i>
@@ -511,17 +522,17 @@ function Pricing() {
                                             }`}
                                         onClick={() => {
                                             if (isCurrent) {
-                                                openPlanModal("RENEW");
+                                                openRenewModal();
                                             } else {
-                                                openPlanModal("CHANGE");
+                                                scrollToPlans();
                                             }
                                         }}
                                     >
                                         {isCurrent
                                             ? "Renew Current Plan"
                                             : isUpcoming
-                                                ? "View Plan Options"
-                                                : "Choose This Plan"}
+                                                ? "Upcoming Plan"
+                                                : "Available Plan"}
 
                                         <i className="bi bi-arrow-right"></i>
                                     </button>
@@ -536,7 +547,6 @@ function Pricing() {
                 <PlanModal
                     open={showPlanModal}
                     companyId={companyId}
-                    mode={planModalMode}
                     onClose={() => setShowPlanModal(false)}
                     onChanged={async () => {
                         setShowPlanModal(false);

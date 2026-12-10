@@ -8,10 +8,6 @@ import subscriptionService, {
     type SubscriptionResponseDto,
 } from "@/app/apiservice/subscriptionservice";
 
-import planService, {
-    type PlanResponseDto,
-} from "@/app/apiservice/planservice";
-
 import paymentService, {
     loadRazorpayScript,
     type PaymentOrderDto,
@@ -23,7 +19,6 @@ import "./planmodal.css";
 interface PlanModalProps {
     open: boolean;
     companyId: number;
-    mode: "RENEW" | "CHANGE";
     onClose: () => void;
     onChanged?: () => void;
 }
@@ -31,59 +26,53 @@ interface PlanModalProps {
 function PlanModal({
     open,
     companyId,
-    mode,
     onClose,
     onChanged,
 }: PlanModalProps) {
     const [activeSubscription, setActiveSubscription] =
         useState<SubscriptionResponseDto | null>(null);
 
-    const [plans, setPlans] = useState<PlanResponseDto[]>([]);
-
-    const [selectedPlan, setSelectedPlan] =
-        useState<PlanResponseDto | null>(null);
-
     const [loading, setLoading] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
 
     useEffect(() => {
-        if (open && companyId) {
-            loadData();
+        if (open && companyId > 0) {
+            loadActiveSubscription();
         }
-    }, [open, companyId, mode]);
+    }, [open, companyId]);
 
-    const loadData = async () => {
+    const loadActiveSubscription = async () => {
         setLoading(true);
         setError("");
+        setActiveSubscription(null);
 
         try {
-            const [subscriptionResult, plansResult] = await Promise.all([
-                subscriptionService.getActive(companyId).catch(() => null),
-                planService.getActive(),
-            ]);
+            const subscription =
+                await subscriptionService.getActive(companyId);
 
-            setActiveSubscription(subscriptionResult);
-            setPlans(plansResult || []);
-
-            if (mode === "RENEW" && subscriptionResult?.plan) {
-                setSelectedPlan(subscriptionResult.plan);
-            } else {
-                setSelectedPlan(null);
+            if (!subscription?.plan) {
+                setError("No active subscription found to renew.");
+                return;
             }
+
+            setActiveSubscription(subscription);
         } catch (err: any) {
             setError(
                 err?.response?.data?.message ||
                 err?.response?.data?.error ||
                 err?.message ||
-                "Unable to load plans."
+                "Unable to load your active subscription."
             );
         } finally {
             setLoading(false);
         }
     };
 
-    const formatPrice = (price: number, currency = "INR") => {
+    const formatPrice = (
+        price: number,
+        currency = "INR"
+    ) => {
         return new Intl.NumberFormat("en-IN", {
             style: "currency",
             currency,
@@ -91,7 +80,10 @@ function PlanModal({
         }).format(price || 0);
     };
 
-    const getErrorMessage = (err: any, fallback: string) => {
+    const getErrorMessage = (
+        err: any,
+        fallback: string
+    ) => {
         return (
             err?.response?.data?.message ||
             err?.response?.data?.error ||
@@ -101,8 +93,8 @@ function PlanModal({
     };
 
     const handlePayment = async () => {
-        if (!selectedPlan) {
-            setError("Please select a plan.");
+        if (!activeSubscription?.plan) {
+            setError("No active subscription found to renew.");
             return;
         }
 
@@ -126,7 +118,7 @@ function PlanModal({
             const order: PaymentOrderDto =
                 await paymentService.createOrder({
                     companyId,
-                    planId: selectedPlan.id,
+                    planId: activeSubscription.plan.id,
                 });
 
             if (!order?.razorpayOrderId || !order?.razorpayKeyId) {
@@ -136,9 +128,12 @@ function PlanModal({
             }
 
             paymentService.openCheckout(order, {
-                onSuccess: async (payload: PaymentVerifyRequestDto) => {
+                onSuccess: async (
+                    payload: PaymentVerifyRequestDto
+                ) => {
                     try {
-                        const result = await paymentService.verify(payload);
+                        const result =
+                            await paymentService.verify(payload);
 
                         if (
                             result?.status === "ACTIVE" ||
@@ -162,14 +157,12 @@ function PlanModal({
                             onChanged?.();
                         } else {
                             setBusy(false);
-
                             setError(
                                 "Payment received, but subscription status could not be confirmed. Please contact support."
                             );
                         }
                     } catch (err) {
                         setBusy(false);
-
                         setError(
                             getErrorMessage(
                                 err,
@@ -185,12 +178,13 @@ function PlanModal({
 
                 onFailed: (message) => {
                     setBusy(false);
-                    setError(message || "Payment failed. Please try again.");
+                    setError(
+                        message || "Payment failed. Please try again."
+                    );
                 },
             });
         } catch (err) {
             setBusy(false);
-
             setError(
                 getErrorMessage(err, "Unable to start payment.")
             );
@@ -208,23 +202,16 @@ function PlanModal({
                 className="user-plan-modal"
                 onClick={(e) => e.stopPropagation()}
             >
-                {/* Header */}
                 <div className="user-plan-header">
                     <div>
                         <span className="user-plan-eyebrow">
                             SUBSCRIPTION
                         </span>
 
-                        <h2>
-                            {mode === "RENEW"
-                                ? "Renew Your Plan"
-                                : "Choose Your Plan"}
-                        </h2>
+                        <h2>Renew Your Plan</h2>
 
                         <p>
-                            {mode === "RENEW"
-                                ? "Continue enjoying your current subscription."
-                                : "Select a plan and complete your payment."}
+                            Continue enjoying your current subscription.
                         </p>
                     </div>
 
@@ -238,13 +225,11 @@ function PlanModal({
                     </button>
                 </div>
 
-                {/* Body */}
                 <div className="user-plan-body">
-
                     {loading ? (
                         <div className="user-plan-loading">
                             <div className="user-plan-spinner"></div>
-                            <p>Loading available plans...</p>
+                            <p>Loading your subscription...</p>
                         </div>
                     ) : (
                         <>
@@ -255,117 +240,57 @@ function PlanModal({
                                 </div>
                             )}
 
-                            {mode === "CHANGE" && (
-                                <div className="user-plan-list">
-                                    {plans.length === 0 ? (
-                                        <div className="user-plan-empty">
-                                            No active plans available.
-                                        </div>
-                                    ) : (
-                                        plans.map((plan) => {
-                                            const isSelected =
-                                                selectedPlan?.id === plan.id;
-
-                                            return (
-                                                <button
-                                                    type="button"
-                                                    key={plan.id}
-                                                    className={`user-plan-option ${
-                                                        isSelected ? "selected" : ""
-                                                    }`}
-                                                    onClick={() => {
-                                                        setSelectedPlan(plan);
-                                                        setError("");
-                                                    }}
-                                                    disabled={busy}
-                                                >
-                                                    <div className="user-plan-option-info">
-                                                        <h3>{plan.planName}</h3>
-
-                                                        <p>
-                                                            {plan.durationInDays} days subscription
-                                                        </p>
-                                                    </div>
-
-                                                    <div className="user-plan-option-right">
-                                                        <strong>
-                                                            {formatPrice(plan.price)}
-                                                        </strong>
-
-                                                        <span
-                                                            className={`user-plan-radio ${
-                                                                isSelected ? "checked" : ""
-                                                            }`}
-                                                        >
-                                                            {isSelected && (
-                                                                <i className="bi bi-check"></i>
-                                                            )}
-                                                        </span>
-                                                    </div>
-                                                </button>
-                                            );
-                                        })
-                                    )}
-                                </div>
-                            )}
-
-                            {mode === "RENEW" && (
+                            {activeSubscription?.plan && (
                                 <>
-                                    {activeSubscription?.plan ? (
-                                        <div className="user-plan-option selected renew-selected">
-                                            <div className="user-plan-option-info">
-                                                <h3>
-                                                    {activeSubscription.plan.planName}
-                                                </h3>
+                                    <div className="user-plan-option selected renew-selected">
+                                        <div className="user-plan-option-info">
+                                            <h3>
+                                                {activeSubscription.plan.planName}
+                                            </h3>
 
-                                                <p>
-                                                    {activeSubscription.plan.durationInDays} days subscription
-                                                </p>
-                                            </div>
-
-                                            <div className="user-plan-option-right">
-                                                <strong>
-                                                    {formatPrice(
-                                                        activeSubscription.plan.price
-                                                    )}
-                                                </strong>
-
-                                                <span className="user-plan-radio checked">
-                                                    <i className="bi bi-check"></i>
-                                                </span>
-                                            </div>
+                                            <p>
+                                                {activeSubscription.plan.durationInDays} days subscription
+                                            </p>
                                         </div>
-                                    ) : (
-                                        <div className="user-plan-error">
-                                            No active subscription found. Please use Change Plan.
+
+                                        <div className="user-plan-option-right">
+                                            <strong>
+                                                {formatPrice(
+                                                    activeSubscription.plan.price,
+                                                    activeSubscription.currency || "INR"
+                                                )}
+                                            </strong>
+
+                                            <span className="user-plan-radio checked">
+                                                <i className="bi bi-check"></i>
+                                            </span>
                                         </div>
-                                    )}
+                                    </div>
+
+                                    <div className="user-plan-summary">
+                                        <div>
+                                            <span>Renewal Plan</span>
+                                            <strong>
+                                                {activeSubscription.plan.planName}
+                                            </strong>
+                                        </div>
+
+                                        <div>
+                                            <span>Amount to Pay</span>
+                                            <strong className="user-plan-total">
+                                                {formatPrice(
+                                                    activeSubscription.plan.price,
+                                                    activeSubscription.currency || "INR"
+                                                )}
+                                            </strong>
+                                        </div>
+                                    </div>
                                 </>
-                            )}
-
-                            {/* Selected plan summary */}
-                            {selectedPlan && (
-                                <div className="user-plan-summary">
-                                    <div>
-                                        <span>Selected Plan</span>
-                                        <strong>
-                                            {selectedPlan.planName}
-                                        </strong>
-                                    </div>
-
-                                    <div>
-                                        <span>Amount to Pay</span>
-                                        <strong className="user-plan-total">
-                                            {formatPrice(selectedPlan.price)}
-                                        </strong>
-                                    </div>
-                                </div>
                             )}
                         </>
                     )}
                 </div>
 
-                {/* Footer */}
                 <div className="user-plan-footer">
                     <button
                         type="button"
@@ -383,8 +308,7 @@ function PlanModal({
                         disabled={
                             loading ||
                             busy ||
-                            !selectedPlan ||
-                            (mode === "RENEW" && !activeSubscription)
+                            !activeSubscription?.plan
                         }
                     >
                         {busy ? (
