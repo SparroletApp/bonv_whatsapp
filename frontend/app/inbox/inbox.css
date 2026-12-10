@@ -1625,8 +1625,6 @@
 .wa-app {
     display: flex;
     width: 100%;
-    height: calc(100vh - 110px);
-    min-height: 580px;
     background: #f7faf9;
     border: 1px solid #e3ece8;
     border-radius: 16px;
