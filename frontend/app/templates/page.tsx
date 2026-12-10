@@ -349,9 +349,6 @@ export default function Template() {
                     <option value="ALL">All categories</option>
                     <option value="MARKETING">Marketing</option>
                     <option value="UTILITY">Utility</option>
-                    <option value="AUTHENTICATION">
-                        Authentication
-                    </option>
                 </select>
             </div>
 
