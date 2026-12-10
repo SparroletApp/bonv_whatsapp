@@ -308,9 +308,7 @@ public class FeaturesServiceImpl implements FeaturesService {
         entity.setContactLimit(plan.getContactLimit());
         entity.setTagLimit(plan.getTagLimit());
         entity.setBotFlowLimit(plan.getBotFlowLimit());
-        entity.setMessageLimit(plan.getMessageLimit());
         entity.setCampaignLimit(plan.getCampaignLimit());
-        entity.setTemplateLimit(plan.getTemplateLimit());
     }
 
     private void validateLimit(Integer value, String name) {

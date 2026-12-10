@@ -29,9 +29,7 @@ function CreatePlans() {
                 contactLimit: values.contactLimit,
                 tagLimit: values.tagLimit,
                 botFlowLimit: values.botFlowLimit,
-                messageLimit: values.messageLimit,
                 campaignLimit: values.campaignLimit,
-                templateLimit: values.templateLimit,
             });
 
             await Toast.fire({

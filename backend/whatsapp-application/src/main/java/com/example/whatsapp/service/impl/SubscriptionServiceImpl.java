@@ -380,9 +380,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         f.setContactLimit(p.getContactLimit());
         f.setTagLimit(p.getTagLimit());
         f.setBotFlowLimit(p.getBotFlowLimit());
-        f.setMessageLimit(p.getMessageLimit());
         f.setCampaignLimit(p.getCampaignLimit());
-        f.setTemplateLimit(p.getTemplateLimit());
         featuresRepository.save(f);
     }
 

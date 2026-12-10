@@ -66,9 +66,7 @@ function EditPlans() {
                 contactLimit: values.contactLimit,
                 tagLimit: values.tagLimit,
                 botFlowLimit: values.botFlowLimit,
-                messageLimit: values.messageLimit,
                 campaignLimit: values.campaignLimit,
-                templateLimit: values.templateLimit,
             });
 
             localStorage.removeItem("plans_edit_id");
@@ -114,9 +112,7 @@ function EditPlans() {
                         contactLimit: plan.contactLimit,
                         tagLimit: plan.tagLimit,
                         botFlowLimit: plan.botFlowLimit,
-                        messageLimit: plan.messageLimit,
                         campaignLimit: plan.campaignLimit,
-                        templateLimit: plan.templateLimit,
                     }}
                     showActive
                     submitLabel="Save changes"

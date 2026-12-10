@@ -400,4 +400,13 @@ databaseChangeLog:
             path: sql/alter_plan_drop_bot_reply.sql
             relativeToChangelogFile: true
 
+  - changeSet:
+      id: alter_plan_drop_message_template_limit
+      author: amrutha
+      changes:
+        - sqlFile:
+            path: sql/alter_plan_drop_message_template_limit.sql
+            relativeToChangelogFile: true
+
+
 
