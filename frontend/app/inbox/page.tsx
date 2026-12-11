@@ -182,51 +182,85 @@ function MediaBubble({ m }: { m: InboxMessage }) {
     const [url, setUrl] = useState("");
     const [failed, setFailed] = useState(false);
 
+    const mediaType = (
+        m.messageType?.toUpperCase() === "TEMPLATE"
+            ? m.headerType
+            : m.messageType
+    )?.toUpperCase();
+
     useEffect(() => {
-        if (!m.mediaId) return;
-
-        let objectUrl = "";
         let cancelled = false;
+        let objectUrl = "";
 
-        inboxService.media(m.mediaId)
-            .then((response: any) => {
-                if (cancelled) return;
+        setUrl("");
+        setFailed(false);
 
-                const blob = unwrapResponse<Blob>(response);
+        // Bot-generated media can have a direct public URL
+        if (!m.mediaId && m.headerMediaUrl) {
+            setUrl(m.headerMediaUrl);
+            return;
+        }
 
-                if (!(blob instanceof Blob)) {
-                    throw new Error("Invalid media response");
-                }
+        // Normal WhatsApp media uses mediaId
+        if (m.mediaId) {
+            inboxService.media(m.mediaId)
+                .then((response: any) => {
+                    if (cancelled) return;
 
-                objectUrl = URL.createObjectURL(blob);
-                setUrl(objectUrl);
-            })
-            .catch((error) => {
-                console.error("Media loading failed:", error);
-                if (!cancelled) setFailed(true);
-            });
+                    const blob = unwrapResponse<Blob>(response);
+
+                    if (!(blob instanceof Blob)) {
+                        throw new Error("Invalid media response");
+                    }
+
+                    objectUrl = URL.createObjectURL(blob);
+                    setUrl(objectUrl);
+                })
+                .catch((error) => {
+                    console.error("Media loading failed:", error);
+
+                    if (!cancelled) {
+                        setFailed(true);
+                    }
+                });
+        } else {
+            setFailed(true);
+        }
 
         return () => {
             cancelled = true;
-            if (objectUrl) URL.revokeObjectURL(objectUrl);
+
+            if (objectUrl) {
+                URL.revokeObjectURL(objectUrl);
+            }
         };
-    }, [m.mediaId]);
+    }, [m.mediaId, m.headerMediaUrl]);
 
     if (failed) {
-        return <div className="wa-media-missing">Media unavailable</div>;
+        return (
+            <div className="wa-media-missing">
+                <i className="bi bi-exclamation-circle me-2" />
+                Media unavailable
+            </div>
+        );
     }
 
     if (!url) {
-        return <div className="wa-media-loading">Loading media...</div>;
+        return (
+            <div className="wa-media-loading">
+                Loading media...
+            </div>
+        );
     }
 
-    switch (m.messageType?.toUpperCase()) {
+    switch (mediaType) {
         case "IMAGE":
             return (
                 <img
                     src={url}
                     alt="Message attachment"
                     className="wa-media-image"
+                    onError={() => setFailed(true)}
                 />
             );
 
@@ -238,7 +272,10 @@ function MediaBubble({ m }: { m: InboxMessage }) {
                     preload="metadata"
                     playsInline
                     className="wa-media-video"
-                />
+                    onError={() => setFailed(true)}
+                >
+                    Your browser does not support video playback.
+                </video>
             );
 
         case "AUDIO":
@@ -248,6 +285,7 @@ function MediaBubble({ m }: { m: InboxMessage }) {
                     controls
                     preload="metadata"
                     className="wa-media-audio"
+                    onError={() => setFailed(true)}
                 />
             );
 
@@ -267,7 +305,11 @@ function MediaBubble({ m }: { m: InboxMessage }) {
 
         default:
             return (
-                <a href={url} target="_blank" rel="noreferrer">
+                <a
+                    href={url}
+                    target="_blank"
+                    rel="noreferrer"
+                >
                     Open attachment
                 </a>
             );
@@ -2322,13 +2364,30 @@ export default function InboxPage() {
                                     </div>
 
                                     {msgs.map((m) => {
+
                                         const isTemplate = m.messageType === "TEMPLATE";
-                                        const hasHeaderImage =
-                                            m.headerType?.toUpperCase() === "IMAGE" &&
-                                            !!m.headerMediaUrl &&
-                                            !m.mediaId;
+
+                                        const mediaType = (
+                                            isTemplate ? m.headerType : m.messageType
+                                        )?.toUpperCase();
+
+                                        const isMediaMessage = [
+                                            "IMAGE",
+                                            "VIDEO",
+                                            "AUDIO",
+                                            "DOCUMENT",
+                                        ].includes(mediaType || "");
+
+                                        const hasMedia = Boolean(
+                                            isMediaMessage && (m.mediaId || m.headerMediaUrl)
+                                        );
+
+                                        const isMediaPlaceholder = /^\[(IMAGE|VIDEO|AUDIO|DOCUMENT)\]$/i.test(
+                                            (m.text || "").trim()
+                                        );
 
                                         const hasButtons = !!m.buttons && m.buttons.length > 0;
+
 
                                         return (
                                             <div
@@ -2338,85 +2397,129 @@ export default function InboxPage() {
                                                     : "wa-message-incoming"
                                                     }`}
                                             >
-                                                <div
-                                                    className={`wa-message-bubble ${isTemplate || hasButtons
-                                                        ? "wa-template-message-bubble"
-                                                        : ""
-                                                        }`}
-                                                >
-                                                    {hasHeaderImage && (
-                                                        <TemplateHeaderMedia imageUrl={m.headerMediaUrl!} />
-                                                    )}
 
-                                                    {m.headerText && (
-                                                        <div className="wa-message-header-text">
-                                                            {m.headerText}
-                                                        </div>
-                                                    )}
+                                                {msgs.map((m) => {
+                                                    const isTemplate = m.messageType?.toUpperCase() === "TEMPLATE";
 
-                                                    {m.mediaId && <MediaBubble m={m} />}
+                                                    const mediaType = (
+                                                        isTemplate ? m.headerType : m.messageType
+                                                    )?.toUpperCase();
 
-                                                    {m.text && (
-                                                        <div className="wa-message-text">
-                                                            {m.text.includes("[VIDEO]") ? (
-                                                                m.mediaId ? (
-                                                                    <MediaBubble m={m} />
-                                                                ) : (
-                                                                    <span>Video unavailable</span>
-                                                                )
-                                                            ) : (
-                                                                <div
-                                                                    dangerouslySetInnerHTML={{
-                                                                        __html: formatWa(m.text),
-                                                                    }}
-                                                                />
-                                                            )}
-                                                        </div>
-                                                    )}
+                                                    const isMediaMessage = [
+                                                        "IMAGE",
+                                                        "VIDEO",
+                                                        "AUDIO",
+                                                        "DOCUMENT",
+                                                    ].includes(mediaType || "");
 
-                                                    {m.footerText && (
-                                                        <div className="wa-message-footer-text">
-                                                            {m.footerText}
-                                                        </div>
-                                                    )}
+                                                    const isMediaPlaceholder = /^\[(IMAGE|VIDEO|AUDIO|DOCUMENT)\]$/i.test(
+                                                        (m.text || "").trim()
+                                                    );
 
-                                                    {m.errorMessage && (
-                                                        <div className="wa-message-error">
-                                                            <i className="bi bi-exclamation-circle"></i>
-                                                            {m.errorMessage}
-                                                        </div>
-                                                    )}
+                                                    const hasButtons = Boolean(m.buttons?.length);
 
-                                                    <div className="wa-message-meta">
-                                                        <span>{formatMessageTime(m.createdAt)}</span>
-
-                                                        {m.direction === "OUTBOUND" && (
-                                                            <span
-                                                                className={`wa-message-tick ${m.status === "READ"
-                                                                    ? "wa-tick-read"
-                                                                    : m.status === "FAILED"
-                                                                        ? "wa-tick-failed"
+                                                    return (
+                                                        <div
+                                                            key={m.id}
+                                                            className={`wa-message-row ${m.direction === "OUTBOUND"
+                                                                    ? "wa-message-outgoing"
+                                                                    : "wa-message-incoming"
+                                                                }`}
+                                                        >
+                                                            <div
+                                                                className={`wa-message-bubble ${isTemplate || hasButtons
+                                                                        ? "wa-template-message-bubble"
                                                                         : ""
                                                                     }`}
                                                             >
-                                                                {tick(m)}
-                                                            </span>
-                                                        )}
-                                                    </div>
+                                                                {/* Header text */}
+                                                                {m.headerText && (
+                                                                    <div className="wa-message-header-text">
+                                                                        {m.headerText}
+                                                                    </div>
+                                                                )}
 
-                                                    {hasButtons && (
-                                                        <div className="wa-message-buttons">
-                                                            {m.buttons!.map((b, i) => (
-                                                                <div key={b.id ?? i} className="wa-message-button">
-                                                                    {b.type === "URL" && <i className="bi bi-box-arrow-up-right" />}
-                                                                    {b.type === "PHONE_NUMBER" && <i className="bi bi-telephone" />}
-                                                                    {b.type === "LIST_ROW" && <i className="bi bi-list-ul" />}
-                                                                    {b.title}
+                                                                {/* Image, video, audio and document */}
+                                                                {isMediaMessage && (
+                                                                    <MediaBubble m={m} />
+                                                                )}
+
+                                                                {/* Normal message text */}
+                                                                {m.text && !isMediaPlaceholder && (
+                                                                    <div className="wa-message-text">
+                                                                        <div
+                                                                            dangerouslySetInnerHTML={{
+                                                                                __html: formatWa(m.text),
+                                                                            }}
+                                                                        />
+                                                                    </div>
+                                                                )}
+
+                                                                {/* Footer */}
+                                                                {m.footerText && (
+                                                                    <div className="wa-message-footer-text">
+                                                                        {m.footerText}
+                                                                    </div>
+                                                                )}
+
+                                                                {/* Error */}
+                                                                {m.errorMessage && (
+                                                                    <div className="wa-message-error">
+                                                                        <i className="bi bi-exclamation-circle"></i>
+                                                                        {m.errorMessage}
+                                                                    </div>
+                                                                )}
+
+                                                                {/* Message time and status */}
+                                                                <div className="wa-message-meta">
+                                                                    <span>
+                                                                        {formatMessageTime(m.createdAt)}
+                                                                    </span>
+
+                                                                    {m.direction === "OUTBOUND" && (
+                                                                        <span
+                                                                            className={`wa-message-tick ${m.status === "READ"
+                                                                                    ? "wa-tick-read"
+                                                                                    : m.status === "FAILED"
+                                                                                        ? "wa-tick-failed"
+                                                                                        : ""
+                                                                                }`}
+                                                                        >
+                                                                            {tick(m)}
+                                                                        </span>
+                                                                    )}
                                                                 </div>
-                                                            ))}
+
+                                                                {/* Interactive buttons */}
+                                                                {hasButtons && (
+                                                                    <div className="wa-message-buttons">
+                                                                        {m.buttons!.map((b, i) => (
+                                                                            <div
+                                                                                key={b.id ?? i}
+                                                                                className="wa-message-button"
+                                                                            >
+                                                                                {b.type === "URL" && (
+                                                                                    <i className="bi bi-box-arrow-up-right" />
+                                                                                )}
+
+                                                                                {b.type === "PHONE_NUMBER" && (
+                                                                                    <i className="bi bi-telephone" />
+                                                                                )}
+
+                                                                                {b.type === "LIST_ROW" && (
+                                                                                    <i className="bi bi-list-ul" />
+                                                                                )}
+
+                                                                                {b.title}
+                                                                            </div>
+                                                                        ))}
+                                                                    </div>
+                                                                )}
+                                                            </div>
                                                         </div>
-                                                    )}
-                                                </div>
+                                                    );
+                                                })}
+
                                             </div>
                                         );
                                     })}
