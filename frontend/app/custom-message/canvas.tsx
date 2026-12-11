@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from "react";
 import {
     ReactFlow,
     ReactFlowProvider,
-    Background,
     Controls,
     MiniMap,
     Handle,
@@ -68,6 +67,11 @@ interface ConditionData {
     value: string;
 }
 
+interface KeywordData {
+    keywords: string;
+    matchType: string;
+}
+
 export interface FlowInitial {
     name: string;
     active: boolean;
@@ -75,7 +79,8 @@ export interface FlowInitial {
 }
 
 interface Props {
-    template: TemplateResponse;
+    /** null / undefined = keyword bot (starts from a keyword, no template) */
+    template?: TemplateResponse | null;
     initial?: FlowInitial;
     saving?: boolean;
     error?: string;
@@ -202,6 +207,58 @@ function TemplateNode({ data }: NodeProps) {
                     ))}
                 </div>
             </div>
+        </div>
+    );
+}
+
+
+/* Start block for keyword bots (replaces the template block) */
+function KeywordNode({ id, data }: NodeProps) {
+    const d = data as unknown as KeywordData;
+    const set = useSet(id);
+
+    return (
+        <div className="bb-node bb-template-node">
+            <div className="bb-node-head bb-template-head">
+                <span>Keyword trigger</span>
+                <span className="bb-template-icon">KW</span>
+            </div>
+
+            <div className="bb-node-body">
+                <textarea
+                    className="nodrag nowheel"
+                    rows={3}
+                    maxLength={500}
+                    placeholder="Keywords separated by commas, e.g. japan, all packages, price"
+                    value={d.keywords ?? ""}
+                    onChange={(e) =>
+                        set({ keywords: e.target.value })
+                    }
+                />
+
+                <select
+                    className="nodrag"
+                    value={d.matchType ?? "CONTAINS"}
+                    onChange={(e) =>
+                        set({ matchType: e.target.value })
+                    }
+                >
+                    <option value="CONTAINS">Message contains keyword</option>
+                    <option value="EXACT">Message is exactly the keyword</option>
+                    <option value="STARTS_WITH">Message starts with keyword</option>
+                </select>
+
+                <small>
+                    Starts this bot when a customer sends a matching message.
+                    No template needed.
+                </small>
+            </div>
+
+            <Handle
+                type="source"
+                position={Position.Right}
+                id="out"
+            />
         </div>
     );
 }
@@ -936,6 +993,7 @@ function ConditionNode({ id, data }: NodeProps) {
 
 const nodeTypes = {
     template: TemplateNode,
+    keyword: KeywordNode,
     text: TextNode,
     image: ImageNode,
     video: VideoNode,
@@ -946,6 +1004,7 @@ const nodeTypes = {
 };
 
 
+/* blocks that can be dragged from the palette (start blocks excluded) */
 const PALETTE: {
     type: keyof typeof nodeTypes;
     label: string;
@@ -998,6 +1057,12 @@ const PALETTE: {
 
 function defaultData(type: string): Record<string, unknown> {
     switch (type) {
+        case "keyword":
+            return {
+                keywords: "",
+                matchType: "CONTAINS",
+            };
+
         case "text":
             return {
                 text: "",
@@ -1079,9 +1144,55 @@ function quickReplyButtons(
 }
 
 function buildInitial(
-    template: TemplateResponse,
+    template: TemplateResponse | null | undefined,
     graphJson: string | null
 ) {
+    let saved: { nodes?: Node[]; edges?: Edge[] } = {};
+
+    if (graphJson) {
+        try {
+            saved = JSON.parse(graphJson);
+        } catch (error) {
+            console.error("Invalid bot graph JSON:", error);
+        }
+    }
+
+    const savedNodes: Node[] = Array.isArray(saved.nodes)
+        ? saved.nodes
+        : [];
+
+    const savedEdges: Edge[] = Array.isArray(saved.edges)
+        ? saved.edges
+        : [];
+
+    /* ---------------- KEYWORD BOT ---------------- */
+    if (!template) {
+        const nodes: Node[] = savedNodes.map((node) => ({
+            ...node,
+            data: {
+                ...defaultData(node.type ?? ""),
+                ...(node.data ?? {}),
+            },
+            deletable: node.type !== "keyword",
+        }));
+
+        if (!nodes.some((n) => n.type === "keyword")) {
+            nodes.push({
+                id: "keyword-start",
+                type: "keyword",
+                position: { x: 80, y: 180 },
+                data: defaultData("keyword"),
+                deletable: false,
+            });
+        }
+
+        return {
+            nodes,
+            edges: savedEdges,
+        };
+    }
+
+    /* ---------------- TEMPLATE BOT ---------------- */
     let nodes: Node[] = [];
     let edges: Edge[] = [];
 
@@ -1091,71 +1202,56 @@ function buildInitial(
         index: button.index,
     }));
 
-    if (graphJson) {
-        try {
-            const parsed = JSON.parse(graphJson);
+    const oldTriggerIds = new Map<string, number>();
 
-            const savedNodes: Node[] = Array.isArray(parsed.nodes)
-                ? parsed.nodes
-                : [];
+    savedNodes.forEach((node) => {
+        if (node.type === "trigger") {
+            const data = node.data as Record<string, unknown>;
 
-            const oldTriggerIds = new Map<string, number>();
+            const index = Number(data.buttonIndex);
 
-            savedNodes.forEach((node) => {
-                if (node.type === "trigger") {
-                    const data = node.data as Record<string, unknown>;
-
-                    const index = Number(data.buttonIndex);
-
-                    if (Number.isInteger(index)) {
-                        oldTriggerIds.set(node.id, index);
-                    }
-                }
-            });
-
-            nodes = savedNodes
-                .filter(
-                    (node) =>
-                        node.type !== "trigger" &&
-                        node.type !== "template"
-                )
-                .map((node) => ({
-                    ...node,
-                    data: {
-                        ...defaultData(node.type ?? ""),
-                        ...(node.data ?? {}),
-                    },
-                    deletable: true,
-                }));
-
-            edges = Array.isArray(parsed.edges)
-                ? parsed.edges.map((edge: Edge) => {
-                    const oldIndex = oldTriggerIds.get(edge.source);
-
-                    if (oldIndex !== undefined) {
-                        return {
-                            ...edge,
-                            source: "template-trigger",
-                            sourceHandle: `button-${oldIndex}`,
-                            label:
-                                buttons.find(
-                                    (b) => b.index === oldIndex
-                                )?.title ?? "",
-                        };
-                    }
-
-                    return edge;
-                })
-                : [];
-
-        } catch (error) {
-            console.error("Invalid bot graph JSON:", error);
+            if (Number.isInteger(index)) {
+                oldTriggerIds.set(node.id, index);
+            }
         }
-    }
+    });
 
-    const savedTemplateNode = JSON.parse(
-        graphJson || "{}"
-    ).nodes?.find((n: Node) => n.type === "template");
+    nodes = savedNodes
+        .filter(
+            (node) =>
+                node.type !== "trigger" &&
+                node.type !== "template"
+        )
+        .map((node) => ({
+            ...node,
+            data: {
+                ...defaultData(node.type ?? ""),
+                ...(node.data ?? {}),
+            },
+            deletable: true,
+        }));
+
+    edges = savedEdges.map((edge: Edge) => {
+        const oldIndex = oldTriggerIds.get(edge.source);
+
+        if (oldIndex !== undefined) {
+            return {
+                ...edge,
+                source: "template-trigger",
+                sourceHandle: `button-${oldIndex}`,
+                label:
+                    buttons.find(
+                        (b) => b.index === oldIndex
+                    )?.title ?? "",
+            };
+        }
+
+        return edge;
+    });
+
+    const savedTemplateNode = savedNodes.find(
+        (n) => n.type === "template"
+    );
 
     nodes.push({
         id: "template-trigger",
@@ -1261,8 +1357,12 @@ function Editor({
 
     const { screenToFlowPosition } = useReactFlow();
 
+    const defaultName = template
+        ? `${template.name} bot`
+        : "Keyword bot";
+
     const initialData: FlowInitial = initial ?? {
-        name: `${template?.name ?? "New"} bot`,
+        name: defaultName,
         active: true,
         graphJson: null,
     };
@@ -1281,7 +1381,7 @@ function Editor({
         useEdgesState<Edge>(start.edges);
 
     const [name, setName] = useState(
-        initialData.name || `${template?.name ?? "New"} bot`
+        initialData.name || defaultName
     );
 
     const [active, setActive] = useState(
@@ -1411,15 +1511,39 @@ function Editor({
 
         const graph = serialise(nodes, edges);
 
-        const hasConnectedTrigger = graph.edges.some(
-            (edge) => edge.source === "template-trigger"
-        );
-
-        if (!hasConnectedTrigger) {
-            setLocalError(
-                "Connect at least one template button to a message."
+        if (template) {
+            const hasConnectedTrigger = graph.edges.some(
+                (edge) => edge.source === "template-trigger"
             );
-            return;
+
+            if (!hasConnectedTrigger) {
+                setLocalError(
+                    "Connect at least one template button to a message."
+                );
+                return;
+            }
+        } else {
+            const kw = graph.nodes.find(
+                (n) => n.type === "keyword"
+            );
+
+            const keywords = String(
+                (kw?.data as any)?.keywords ?? ""
+            ).trim();
+
+            if (!keywords) {
+                setLocalError(
+                    "Enter at least one keyword in the Keyword trigger block."
+                );
+                return;
+            }
+
+            if (!graph.edges.some((edge) => edge.source === kw?.id)) {
+                setLocalError(
+                    "Connect the Keyword trigger block to a message."
+                );
+                return;
+            }
         }
 
         try {
@@ -1466,8 +1590,8 @@ function Editor({
                 />
 
                 <span className="bb-tpl">
-                    Template:
-                    <strong>{template?.name ?? "No template selected"}</strong>
+                    {template ? "Template:" : "Starts from:"}
+                    <strong>{template?.name ?? "Keyword"}</strong>
                 </span>
 
                 <label className="bb-switch">

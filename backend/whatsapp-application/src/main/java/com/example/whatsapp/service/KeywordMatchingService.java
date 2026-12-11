@@ -1,6 +1,5 @@
 package com.example.whatsapp.service;
 
-
 import com.example.whatsapp.entity.BotFlowEntity;
 import com.example.whatsapp.entity.KeywordTriggerEntity;
 import com.example.whatsapp.repository.KeywordTriggerRepository;
@@ -15,6 +14,10 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
+/**
+ * Finds which keyword trigger (and therefore which bot flow) an incoming
+ * text message should start. Pure matching - it never sends anything.
+ */
 @Service
 @Slf4j
 @RequiredArgsConstructor
@@ -59,13 +62,27 @@ public class KeywordMatchingService {
 
     private boolean matches(KeywordTriggerEntity t, String text) {
 
-        String keyword = t.getKeyword();
+        for (String keyword : splitKeywords(t.getKeyword())) {
 
-        return switch (t.getMatchType()) {
-            case EXACT -> stripEdges(text).equals(keyword);
-            case STARTS_WITH -> text.startsWith(keyword);
-            case CONTAINS -> wholeWord(keyword).matcher(text).find();
-        };
+            boolean hit = switch (t.getMatchType()) {
+                case EXACT -> stripEdges(text).equals(keyword);
+                case STARTS_WITH -> text.startsWith(keyword);
+                case CONTAINS -> wholeWord(keyword).matcher(text).find();
+            };
+
+            if (hit) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private List<String> splitKeywords(String raw) {
+        return java.util.Arrays.stream(raw.split("[,;|\\n]"))
+                .map(KeywordMatchingService::normalize)
+                .filter(s -> !s.isEmpty())
+                .toList();
     }
 
     private Pattern wholeWord(String keyword) {
