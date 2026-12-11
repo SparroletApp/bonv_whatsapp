@@ -13,7 +13,6 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;
@@ -57,6 +56,7 @@ public class BotEngine {
     private final WhatsappRepository whatsappRepo;
     private final WhatsappClient client;
     private final ObjectMapper mapper;
+    private final KeywordMatchingService keywordMatcher;
 
     private record Graph(
             Map<String, JsonNode> nodes,
@@ -698,6 +698,20 @@ public class BotEngine {
                         from
                 );
 
+        String waitingFor = opt
+                .map(BotSessionEntity::getWaitingFor)
+                .orElse("NONE");
+
+        // ---- KEYWORD TRIGGER -------------------------------------------
+        // Works with or without a template. Always starts the matching flow,
+        // even if another flow is running, EXCEPT while the customer is
+        // answering an "input" question (so e.g. an email isn't hijacked).
+        if (!"INPUT".equals(waitingFor)
+                && tryKeywordTrigger(company, from, body)) {
+            return;
+        }
+        // -----------------------------------------------------------------
+
         if (opt.isEmpty()) {
             log.debug(
                     "No active bot session for text message from {}",
@@ -707,8 +721,6 @@ public class BotEngine {
         }
 
         BotSessionEntity session = opt.get();
-
-        String waitingFor = session.getWaitingFor();
 
         if (waitingFor == null || "NONE".equals(waitingFor)) {
             return;
@@ -861,6 +873,106 @@ public class BotEngine {
                 from,
                 next
         );
+    }
+
+    /**
+     * Starts the flow linked to a matching keyword.
+     * Returns true when a flow was started (the message is consumed).
+     */
+    private boolean tryKeywordTrigger(
+            Company company,
+            String from,
+            String body
+    ) throws Exception {
+
+        Optional<KeywordMatchingService.KeywordMatch> match =
+                keywordMatcher.match(company.getId(), body);
+
+        if (match.isEmpty()) {
+            return false;
+        }
+
+        BotFlowEntity flow = match.get().flow();
+
+        Graph graph = parse(flow.getGraphJson());
+
+        String startNode = resolveKeywordStart(graph);
+
+        if (startNode == null) {
+            log.warn(
+                    "Keyword flow {} has no node to start from",
+                    flow.getId()
+            );
+            return false;
+        }
+
+        BotSessionEntity session = session(company.getId(), from);
+
+        Map<String, String> vars = new HashMap<>();
+
+        vars.put("phone", from);
+        vars.put("keyword", match.get().keyword());
+        vars.put("last_text", body);
+
+        session.setFlowId(flow.getId());
+        session.setCurrentNodeId(null);
+        session.setWaitingFor("NONE");
+
+        putVars(session, vars);
+
+        log.info(
+                "Keyword trigger started flow {} ({}) for {}",
+                flow.getId(),
+                flow.getName(),
+                from
+        );
+
+        run(
+                company,
+                graph,
+                session,
+                from,
+                startNode
+        );
+
+        return true;
+    }
+
+    /**
+     * First node after the flow's trigger node; falls back to a node
+     * that has no incoming edge.
+     */
+    private String resolveKeywordStart(Graph graph) {
+
+        for (Map.Entry<String, JsonNode> e : graph.nodes().entrySet()) {
+
+            if ("trigger".equals(nodeType(e.getValue()))) {
+
+                String next = nextEdge(graph, e.getKey(), "out");
+
+                if (next == null) {
+                    next = nextEdge(graph, e.getKey(), "default");
+                }
+
+                if (next != null) {
+                    return next;
+                }
+            }
+        }
+
+        Set<String> targets = new HashSet<>();
+
+        for (JsonNode edge : graph.edges()) {
+            targets.add(str(edge, "target").trim());
+        }
+
+        for (String id : graph.nodes().keySet()) {
+            if (!targets.contains(id)) {
+                return id;
+            }
+        }
+
+        return null;
     }
 
     private boolean valid(String inputType, String value) {
