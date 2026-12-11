@@ -24,7 +24,7 @@ export interface KeywordTriggerPayload {
     active: boolean;
 }
 
-const BASE = "/api/keyword-triggers"; // <- drop the "/api" if your other services don't use it
+const BASE = "/keyword-triggers"; 
 
 const companyId = (): number => {
     const id = sessionStorage.getItem("companyId");
