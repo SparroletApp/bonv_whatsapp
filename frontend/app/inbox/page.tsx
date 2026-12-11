@@ -195,13 +195,11 @@ function MediaBubble({ m }: { m: InboxMessage }) {
         setUrl("");
         setFailed(false);
 
-        // Bot-generated media can have a direct public URL
         if (!m.mediaId && m.headerMediaUrl) {
             setUrl(m.headerMediaUrl);
             return;
         }
 
-        // Normal WhatsApp media uses mediaId
         if (m.mediaId) {
             inboxService.media(m.mediaId)
                 .then((response: any) => {
@@ -2432,19 +2430,16 @@ export default function InboxPage() {
                                                                         : ""
                                                                     }`}
                                                             >
-                                                                {/* Header text */}
                                                                 {m.headerText && (
                                                                     <div className="wa-message-header-text">
                                                                         {m.headerText}
                                                                     </div>
                                                                 )}
 
-                                                                {/* Image, video, audio and document */}
                                                                 {isMediaMessage && (
                                                                     <MediaBubble m={m} />
                                                                 )}
 
-                                                                {/* Normal message text */}
                                                                 {m.text && !isMediaPlaceholder && (
                                                                     <div className="wa-message-text">
                                                                         <div
@@ -2455,14 +2450,12 @@ export default function InboxPage() {
                                                                     </div>
                                                                 )}
 
-                                                                {/* Footer */}
                                                                 {m.footerText && (
                                                                     <div className="wa-message-footer-text">
                                                                         {m.footerText}
                                                                     </div>
                                                                 )}
 
-                                                                {/* Error */}
                                                                 {m.errorMessage && (
                                                                     <div className="wa-message-error">
                                                                         <i className="bi bi-exclamation-circle"></i>
@@ -2470,7 +2463,6 @@ export default function InboxPage() {
                                                                     </div>
                                                                 )}
 
-                                                                {/* Message time and status */}
                                                                 <div className="wa-message-meta">
                                                                     <span>
                                                                         {formatMessageTime(m.createdAt)}
@@ -2489,8 +2481,6 @@ export default function InboxPage() {
                                                                         </span>
                                                                     )}
                                                                 </div>
-
-                                                                {/* Interactive buttons */}
                                                                 {hasButtons && (
                                                                     <div className="wa-message-buttons">
                                                                         {m.buttons!.map((b, i) => (

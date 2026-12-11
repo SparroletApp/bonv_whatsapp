@@ -79,7 +79,6 @@ export interface FlowInitial {
 }
 
 interface Props {
-    /** null / undefined = keyword bot (starts from a keyword, no template) */
     template?: TemplateResponse | null;
     initial?: FlowInitial;
     saving?: boolean;
@@ -211,8 +210,6 @@ function TemplateNode({ data }: NodeProps) {
     );
 }
 
-
-/* Start block for keyword bots (replaces the template block) */
 function KeywordNode({ id, data }: NodeProps) {
     const d = data as unknown as KeywordData;
     const set = useSet(id);
@@ -1003,8 +1000,6 @@ const nodeTypes = {
     condition: ConditionNode,
 };
 
-
-/* blocks that can be dragged from the palette (start blocks excluded) */
 const PALETTE: {
     type: keyof typeof nodeTypes;
     label: string;
@@ -1165,7 +1160,6 @@ function buildInitial(
         ? saved.edges
         : [];
 
-    /* ---------------- KEYWORD BOT ---------------- */
     if (!template) {
         const nodes: Node[] = savedNodes.map((node) => ({
             ...node,
@@ -1192,7 +1186,6 @@ function buildInitial(
         };
     }
 
-    /* ---------------- TEMPLATE BOT ---------------- */
     let nodes: Node[] = [];
     let edges: Edge[] = [];
 

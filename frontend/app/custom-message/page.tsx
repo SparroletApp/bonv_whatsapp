@@ -37,8 +37,6 @@ export default function BotBuilderPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [info, setInfo] = useState("");
-
-    // template === null while editing means: keyword bot
     const [template, setTemplate] = useState<TemplateResponse | null>(null);
     const [flow, setFlow] = useState<BotFlowResponse | null>(null);
     const [saving, setSaving] = useState(false);
@@ -95,7 +93,6 @@ export default function BotBuilderPage() {
     const eligible = templates.filter((t) => quickReplyCount(t) > 0);
     const limitReached = limitInfo?.reached ?? false;
 
-    /* new TEMPLATE bot */
     const startNew = () => {
         if (limitReached) return;
         setError("");
@@ -103,7 +100,6 @@ export default function BotBuilderPage() {
         setView("pick");
     };
 
-    /* new KEYWORD bot */
     const startKeyword = () => {
         if (limitReached) return;
         setError("");
@@ -121,7 +117,6 @@ export default function BotBuilderPage() {
     };
 
     const edit = (f: BotFlowResponse) => {
-        // keyword bots have no template
         if (f.templateId == null) {
             setTemplate(null);
             setFlow(f);
