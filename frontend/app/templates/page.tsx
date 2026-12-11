@@ -443,7 +443,6 @@ export default function Template() {
                         ))}
                     </div>
 
-                    {/* Pagination */}
                     <div className="tpl-pagination">
                         <div className="tpl-pagination-left">
                             <span>Rows per page:</span>
@@ -518,7 +517,6 @@ export default function Template() {
                 </>
             )}
 
-            {/* Template details drawer */}
             {selected && (
                 <>
                     <div
@@ -573,7 +571,6 @@ export default function Template() {
                 </>
             )}
 
-            {/* Create template modal */}
             {showForm && (
                 <Modal
                     title="Create template"

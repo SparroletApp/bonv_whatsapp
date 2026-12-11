@@ -22,7 +22,6 @@ function Settings() {
     const [selectedUser, setSelectedUser] =
         useState<UserResponseDto | null>(null);
 
-    // Pagination
     const [currentPage, setCurrentPage] = useState(1);
     const [rowsPerPage, setRowsPerPage] = useState(10);
 
@@ -111,7 +110,6 @@ function Settings() {
         );
     }, [users, search]);
 
-    // Pagination calculations
     const totalPages = Math.max(
         1,
         Math.ceil(filteredUsers.length / rowsPerPage)
@@ -127,12 +125,10 @@ function Settings() {
         return filteredUsers.slice(startIndex, startIndex + rowsPerPage);
     }, [filteredUsers, startIndex, rowsPerPage]);
 
-    // Reset page when search or page size changes
     useEffect(() => {
         setCurrentPage(1);
     }, [search, rowsPerPage]);
 
-    // Ensure current page remains valid after deleting users
     useEffect(() => {
         if (currentPage > totalPages) {
             setCurrentPage(totalPages);
@@ -371,7 +367,6 @@ function Settings() {
                             </table>
                         </div>
 
-                        {/* Pagination */}
                         <div className="settings-pagination">
                             <div className="settings-pagination-left">
                                 <span>Rows per page</span>

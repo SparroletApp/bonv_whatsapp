@@ -376,9 +376,6 @@
     flex: 1;
 }
 
-
-/* Pagination */
-
 .tpl-pagination {
     display: flex;
     justify-content: space-between;
