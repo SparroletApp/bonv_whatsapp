@@ -210,6 +210,11 @@ public class BotEngine {
 
             try {
 
+                // keyword bots have no template; they never start from a button
+                if (flow.getTemplateId() == null) {
+                    continue;
+                }
+
                 if (templateName != null
                         && flow.getTemplateName() != null
                         && !templateName.equalsIgnoreCase(flow.getTemplateName())) {
@@ -944,6 +949,56 @@ public class BotEngine {
      */
     private String resolveKeywordStart(Graph graph) {
 
+        // Keyword bots start from their own "keyword" node.
+        for (Map.Entry<String, JsonNode> e : graph.nodes().entrySet()) {
+
+            if ("keyword".equals(nodeType(e.getValue()))) {
+
+                String next = nextEdge(graph, e.getKey(), "out");
+
+                if (next != null) {
+                    return next;
+                }
+            }
+        }
+
+        // Flows built in the canvas start from a "template" node whose edges
+        // leave from the button handles (button-0, button-1 ...), so there is
+        // no plain "out" edge. Start from the first connected button.
+        for (Map.Entry<String, JsonNode> e : graph.nodes().entrySet()) {
+
+            if (!"template".equals(nodeType(e.getValue()))) {
+                continue;
+            }
+
+            JsonNode buttons = e.getValue().path("data").path("buttons");
+
+            if (buttons.isArray()) {
+                for (JsonNode b : buttons) {
+
+                    String next = nextEdge(
+                            graph,
+                            e.getKey(),
+                            str(b, "id").trim()
+                    );
+
+                    if (next != null) {
+                        return next;
+                    }
+                }
+            }
+
+            String next = nextEdge(graph, e.getKey(), "out");
+
+            if (next == null) {
+                next = nextEdge(graph, e.getKey(), "default");
+            }
+
+            if (next != null) {
+                return next;
+            }
+        }
+
         for (Map.Entry<String, JsonNode> e : graph.nodes().entrySet()) {
 
             if ("trigger".equals(nodeType(e.getValue()))) {
@@ -1050,7 +1105,7 @@ public class BotEngine {
 
             switch (type) {
 
-                case "trigger" -> {
+                case "trigger", "keyword" -> {
 
                     current = nextEdge(
                             graph,

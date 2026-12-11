@@ -34,6 +34,7 @@ public class BotFlowService {
     private static final Set<String> NODE_TYPES = Set.of(
             "trigger",
             "template",
+            "keyword",
             "text",
             "image",
             "video",
@@ -48,6 +49,9 @@ public class BotFlowService {
 
     private static final Set<String> OPERATORS =
             Set.of("equals", "not_equals", "contains", "gt", "lt");
+
+    private static final Set<String> KEYWORD_MATCH =
+            Set.of("CONTAINS", "EXACT", "STARTS_WITH");
 
     private static final Pattern VAR_NAME =
             Pattern.compile("^[a-zA-Z_][a-zA-Z0-9_]{0,39}$");
@@ -75,29 +79,44 @@ public class BotFlowService {
         return map(load(companyId, id));
     }
 
+    /**
+     * Creates a bot.
+     * - templateId given  -> template bot (starts from a template button)
+     * - templateId null   -> keyword bot (must contain a "keyword" start node)
+     */
     @Transactional
     public BotFlowResponseDto create(BotFlowRequestDto r) {
         Long companyId = r.companyId();
         Company company = companyRepo.findById(companyId)
                 .orElseThrow(() ->
                         new IllegalArgumentException("Company not found: " + companyId));
-        TemplateEntity template = templateRepo.findById(r.templateId())
-                .orElseThrow(() ->
-                        new IllegalArgumentException("Template not found"));
-        if (template.getCompany() == null
-                || !companyId.equals(template.getCompany().getId())) {
+
+        TemplateEntity template = null;
+
+        if (r.templateId() != null) {
+            template = templateRepo.findById(r.templateId())
+                    .orElseThrow(() ->
+                            new IllegalArgumentException("Template not found"));
+            if (template.getCompany() == null
+                    || !companyId.equals(template.getCompany().getId())) {
+                throw new IllegalArgumentException(
+                        "Template does not belong to this company"
+                );
+            }
+        } else if (!hasKeywordNode(r.graphJson())) {
             throw new IllegalArgumentException(
-                    "Template does not belong to this company"
+                    "A bot without a template needs a keyword start block"
             );
         }
 
         validateBotFlowLimit(companyId);
         validateGraph(r.graphJson());
+
         BotFlowEntity flow = new BotFlowEntity();
         flow.setCompany(company);
         flow.setName(r.name().trim());
-        flow.setTemplateId(template.getId());
-        flow.setTemplateName(template.getName());
+        flow.setTemplateId(template == null ? null : template.getId());
+        flow.setTemplateName(template == null ? null : template.getName());
         flow.setGraphJson(r.graphJson());
         flow.setActive(r.active() == null || r.active());
         return map(flowRepo.save(flow));
@@ -242,6 +261,18 @@ public class BotFlowService {
         return v;
     }
 
+    private boolean hasKeywordNode(String json) {
+        try {
+            for (JsonNode n : mapper.readTree(json).path("nodes")) {
+                if ("keyword".equals(n.path("type").asText())) {
+                    return true;
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return false;
+    }
+
     private void validateGraph(String json) {
 
         JsonNode root;
@@ -316,6 +347,14 @@ public class BotFlowService {
 
                 case "trigger" ->
                         need(data, "buttonText", 100, "Trigger button text");
+
+                case "keyword" -> {
+                    need(data, "keywords", 500, "Keywords");
+                    String matchType = str(data, "matchType");
+                    if (!matchType.isBlank() && !KEYWORD_MATCH.contains(matchType)) {
+                        throw new IllegalArgumentException("Unsupported keyword match type");
+                    }
+                }
 
                 case "text" ->
                         need(data, "text", 4096, "Text message");

@@ -1,22 +1,25 @@
 package com.example.whatsapp.service;
 
 import com.example.whatsapp.entity.BotFlowEntity;
-import com.example.whatsapp.entity.KeywordTriggerEntity;
-import com.example.whatsapp.repository.KeywordTriggerRepository;
+import com.example.whatsapp.repository.BotFlowRepository;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
- * Finds which keyword trigger (and therefore which bot flow) an incoming
- * text message should start. Pure matching - it never sends anything.
+ * Finds which keyword bot an incoming text message should start.
+ * The keywords live inside each bot's own graph, on its "keyword" start node:
+ *   data.keywords   "japan, all packages, price"   (comma separated)
+ *   data.matchType  CONTAINS | EXACT | STARTS_WITH
+ * Pure matching - it never sends anything.
  */
 @Service
 @Slf4j
@@ -26,8 +29,10 @@ public class KeywordMatchingService {
     public record KeywordMatch(String keyword, BotFlowEntity flow) {
     }
 
-    private final KeywordTriggerRepository triggerRepo;
+    private final BotFlowRepository flowRepo;
+    private final ObjectMapper mapper;
 
+    /** lower-case, trim, collapse whitespace. */
     public static String normalize(String text) {
         if (text == null) {
             return "";
@@ -44,45 +49,73 @@ public class KeywordMatchingService {
             return Optional.empty();
         }
 
-        List<KeywordTriggerEntity> candidates =
-                triggerRepo.findByCompany_IdAndActiveTrueAndBotFlow_ActiveTrue(companyId);
+        List<BotFlowEntity> flows =
+                flowRepo.findByCompany_IdAndActiveTrueOrderByUpdatedAtDesc(companyId);
 
-        return candidates.stream()
-                .sorted(Comparator
-                        .comparingInt(KeywordTriggerEntity::getPriority).reversed()
-                        .thenComparing(t -> t.getKeyword().length(), Comparator.reverseOrder()))
-                .filter(t -> matches(t, text))
-                .findFirst()
-                .map(t -> {
-                    log.info("Keyword '{}' matched flow {} for company {}",
-                            t.getKeyword(), t.getBotFlow().getId(), companyId);
-                    return new KeywordMatch(t.getKeyword(), t.getBotFlow());
-                });
-    }
+        KeywordMatch best = null;
 
-    private boolean matches(KeywordTriggerEntity t, String text) {
+        for (BotFlowEntity flow : flows) {
 
-        for (String keyword : splitKeywords(t.getKeyword())) {
+            JsonNode node = keywordNode(flow);
 
-            boolean hit = switch (t.getMatchType()) {
-                case EXACT -> stripEdges(text).equals(keyword);
-                case STARTS_WITH -> text.startsWith(keyword);
-                case CONTAINS -> wholeWord(keyword).matcher(text).find();
-            };
+            if (node == null) {
+                continue;
+            }
 
-            if (hit) {
-                return true;
+            String matchType = node.path("data").path("matchType").asText("CONTAINS");
+            String raw = node.path("data").path("keywords").asText("");
+
+            for (String keyword : raw.split("[,;|\\n]")) {
+
+                String k = normalize(keyword);
+
+                if (k.isEmpty() || !matches(matchType, k, text)) {
+                    continue;
+                }
+
+                if (best == null || k.length() > best.keyword().length()) {
+                    best = new KeywordMatch(k, flow);
+                }
             }
         }
 
-        return false;
+        if (best != null) {
+            log.info("Keyword '{}' matched flow {} for company {}",
+                    best.keyword(), best.flow().getId(), companyId);
+        }
+
+        return Optional.ofNullable(best);
     }
 
-    private List<String> splitKeywords(String raw) {
-        return java.util.Arrays.stream(raw.split("[,;|\\n]"))
-                .map(KeywordMatchingService::normalize)
-                .filter(s -> !s.isEmpty())
-                .toList();
+    private JsonNode keywordNode(BotFlowEntity flow) {
+
+        try {
+            String json = flow.getGraphJson();
+
+            if (json == null || json.isBlank()) {
+                return null;
+            }
+
+            for (JsonNode n : mapper.readTree(json).path("nodes")) {
+                if ("keyword".equals(n.path("type").asText())) {
+                    return n;
+                }
+            }
+
+        } catch (Exception e) {
+            log.warn("Could not read graph of flow {}", flow.getId(), e);
+        }
+
+        return null;
+    }
+
+    private boolean matches(String matchType, String keyword, String text) {
+
+        return switch (matchType == null ? "CONTAINS" : matchType.toUpperCase(Locale.ROOT)) {
+            case "EXACT" -> stripEdges(text).equals(keyword);
+            case "STARTS_WITH" -> text.startsWith(keyword);
+            default -> wholeWord(keyword).matcher(text).find();
+        };
     }
 
     private Pattern wholeWord(String keyword) {
