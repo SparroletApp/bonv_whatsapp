@@ -417,5 +417,12 @@ databaseChangeLog:
             path: sql/create_keyword_table.sql
             relativeToChangelogFile: true
 
+  - changeSet:
+      id: alter_bot_drop_nullable_templateid
+      author: amrutha
+      changes:
+        - sqlFile:
+            path: sql/alter_bot_drop_nullable_templateid.sql
+            relativeToChangelogFile: true
 
 

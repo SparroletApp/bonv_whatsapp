@@ -5,7 +5,7 @@ import jakarta.validation.constraints.NotNull;
 
 public record BotFlowRequestDto(
         @NotBlank String name,
-        @NotNull Long templateId,
+        Long templateId,
         @NotBlank String graphJson,
         Boolean active,
         @NotNull Long companyId

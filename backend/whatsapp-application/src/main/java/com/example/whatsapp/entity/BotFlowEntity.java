@@ -23,7 +23,7 @@ public class BotFlowEntity {
     @Column(nullable = false, length = 150)
     private String name;
 
-    @Column(nullable = false)
+    @Column
     private Long templateId;
 
     @Column(length = 150)

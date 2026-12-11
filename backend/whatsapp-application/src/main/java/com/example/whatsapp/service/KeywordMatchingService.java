@@ -55,24 +55,17 @@ public class KeywordMatchingService {
         KeywordMatch best = null;
 
         for (BotFlowEntity flow : flows) {
-
             JsonNode node = keywordNode(flow);
-
             if (node == null) {
                 continue;
             }
-
             String matchType = node.path("data").path("matchType").asText("CONTAINS");
             String raw = node.path("data").path("keywords").asText("");
-
             for (String keyword : raw.split("[,;|\\n]")) {
-
                 String k = normalize(keyword);
-
                 if (k.isEmpty() || !matches(matchType, k, text)) {
                     continue;
                 }
-
                 if (best == null || k.length() > best.keyword().length()) {
                     best = new KeywordMatch(k, flow);
                 }
