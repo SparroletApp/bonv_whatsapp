@@ -3,8 +3,8 @@ import api from "./apiservice";
 export interface BotFlowResponse {
     id: number;
     name: string;
-    templateId: number;
-    templateName: string | null;
+    templateId: number | null;      // null = keyword bot
+    templateName: string | null;    // null = keyword bot
     active: boolean;
     graphJson: string;
     createdAt: string;
@@ -14,7 +14,7 @@ export interface BotFlowResponse {
 
 export interface BotFlowRequest {
     name: string;
-    templateId: number;
+    templateId: number | null;      // null = keyword bot
     graphJson: string;
     active?: boolean;
     companyId: number;
@@ -22,7 +22,7 @@ export interface BotFlowRequest {
 
 export interface BotFlowLimit {
     planName: string;
-    limit: number;       
+    limit: number;
     used: number;
     unlimited: boolean;
     reached: boolean;
