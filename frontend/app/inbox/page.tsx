@@ -2362,8 +2362,7 @@ export default function InboxPage() {
                                     </div>
 
                                     {msgs.map((m) => {
-
-                                        const isTemplate = m.messageType === "TEMPLATE";
+                                        const isTemplate = m.messageType?.toUpperCase() === "TEMPLATE";
 
                                         const mediaType = (
                                             isTemplate ? m.headerType : m.messageType
@@ -2376,146 +2375,92 @@ export default function InboxPage() {
                                             "DOCUMENT",
                                         ].includes(mediaType || "");
 
-                                        const hasMedia = Boolean(
-                                            isMediaMessage && (m.mediaId || m.headerMediaUrl)
-                                        );
-
                                         const isMediaPlaceholder = /^\[(IMAGE|VIDEO|AUDIO|DOCUMENT)\]$/i.test(
                                             (m.text || "").trim()
                                         );
 
-                                        const hasButtons = !!m.buttons && m.buttons.length > 0;
-
+                                        const hasButtons = Boolean(m.buttons?.length);
+                                        const isOutbound = m.direction === "OUTBOUND";
 
                                         return (
                                             <div
                                                 key={m.id}
-                                                className={`wa-message-row ${m.direction === "OUTBOUND"
-                                                    ? "wa-message-outgoing"
-                                                    : "wa-message-incoming"
+                                                className={`wa-message-row ${isOutbound ? "wa-message-outgoing" : "wa-message-incoming"
                                                     }`}
                                             >
+                                                <div
+                                                    className={`wa-message-bubble ${isTemplate || hasButtons ? "wa-template-message-bubble" : ""
+                                                        }`}
+                                                >
+                                                    {m.headerText && (
+                                                        <div className="wa-message-header-text">
+                                                            {m.headerText}
+                                                        </div>
+                                                    )}
 
-                                                {msgs.map((m) => {
-                                                    const isTemplate = m.messageType?.toUpperCase() === "TEMPLATE";
+                                                    {isMediaMessage && <MediaBubble m={m} />}
 
-                                                    const mediaType = (
-                                                        isTemplate ? m.headerType : m.messageType
-                                                    )?.toUpperCase();
-
-                                                    const isMediaMessage = [
-                                                        "IMAGE",
-                                                        "VIDEO",
-                                                        "AUDIO",
-                                                        "DOCUMENT",
-                                                    ].includes(mediaType || "");
-
-                                                    const isMediaPlaceholder = /^\[(IMAGE|VIDEO|AUDIO|DOCUMENT)\]$/i.test(
-                                                        (m.text || "").trim()
-                                                    );
-
-                                                    const hasButtons = Boolean(m.buttons?.length);
-
-                                                    return (
+                                                    {m.text && !isMediaPlaceholder && (
                                                         <div
-                                                            key={m.id}
-                                                            className={`wa-message-row ${m.direction === "OUTBOUND"
-                                                                    ? "wa-message-outgoing"
-                                                                    : "wa-message-incoming"
-                                                                }`}
-                                                        >
-                                                            <div
-                                                                className={`wa-message-bubble ${isTemplate || hasButtons
-                                                                        ? "wa-template-message-bubble"
-                                                                        : ""
+                                                            className="wa-message-text"
+                                                            dangerouslySetInnerHTML={{ __html: formatWa(m.text) }}
+                                                        />
+                                                    )}
+
+                                                    {m.footerText && (
+                                                        <div className="wa-message-footer-text">
+                                                            {m.footerText}
+                                                        </div>
+                                                    )}
+
+                                                    {m.errorMessage && (
+                                                        <div className="wa-message-error">
+                                                            <i className="bi bi-exclamation-circle"></i>
+                                                            {m.errorMessage}
+                                                        </div>
+                                                    )}
+
+                                                    <div className="wa-message-meta">
+                                                        <span>{formatMessageTime(m.createdAt)}</span>
+
+                                                        {isOutbound && (
+                                                            <span
+                                                                className={`wa-message-tick ${m.status === "READ"
+                                                                        ? "wa-tick-read"
+                                                                        : m.status === "FAILED"
+                                                                            ? "wa-tick-failed"
+                                                                            : ""
                                                                     }`}
                                                             >
-                                                                {m.headerText && (
-                                                                    <div className="wa-message-header-text">
-                                                                        {m.headerText}
-                                                                    </div>
-                                                                )}
+                                                                {tick(m)}
+                                                            </span>
+                                                        )}
+                                                    </div>
 
-                                                                {isMediaMessage && (
-                                                                    <MediaBubble m={m} />
-                                                                )}
-
-                                                                {m.text && !isMediaPlaceholder && (
-                                                                    <div className="wa-message-text">
-                                                                        <div
-                                                                            dangerouslySetInnerHTML={{
-                                                                                __html: formatWa(m.text),
-                                                                            }}
-                                                                        />
-                                                                    </div>
-                                                                )}
-
-                                                                {m.footerText && (
-                                                                    <div className="wa-message-footer-text">
-                                                                        {m.footerText}
-                                                                    </div>
-                                                                )}
-
-                                                                {m.errorMessage && (
-                                                                    <div className="wa-message-error">
-                                                                        <i className="bi bi-exclamation-circle"></i>
-                                                                        {m.errorMessage}
-                                                                    </div>
-                                                                )}
-
-                                                                <div className="wa-message-meta">
-                                                                    <span>
-                                                                        {formatMessageTime(m.createdAt)}
-                                                                    </span>
-
-                                                                    {m.direction === "OUTBOUND" && (
-                                                                        <span
-                                                                            className={`wa-message-tick ${m.status === "READ"
-                                                                                    ? "wa-tick-read"
-                                                                                    : m.status === "FAILED"
-                                                                                        ? "wa-tick-failed"
-                                                                                        : ""
-                                                                                }`}
-                                                                        >
-                                                                            {tick(m)}
-                                                                        </span>
+                                                    {hasButtons && (
+                                                        <div className="wa-message-buttons">
+                                                            {m.buttons!.map((b, i) => (
+                                                                <div key={b.id ?? i} className="wa-message-button">
+                                                                    {b.type === "URL" && (
+                                                                        <i className="bi bi-box-arrow-up-right" />
                                                                     )}
+                                                                    {b.type === "PHONE_NUMBER" && (
+                                                                        <i className="bi bi-telephone" />
+                                                                    )}
+                                                                    {b.type === "LIST_ROW" && (
+                                                                        <i className="bi bi-list-ul" />
+                                                                    )}
+                                                                    {b.title}
                                                                 </div>
-                                                                {hasButtons && (
-                                                                    <div className="wa-message-buttons">
-                                                                        {m.buttons!.map((b, i) => (
-                                                                            <div
-                                                                                key={b.id ?? i}
-                                                                                className="wa-message-button"
-                                                                            >
-                                                                                {b.type === "URL" && (
-                                                                                    <i className="bi bi-box-arrow-up-right" />
-                                                                                )}
-
-                                                                                {b.type === "PHONE_NUMBER" && (
-                                                                                    <i className="bi bi-telephone" />
-                                                                                )}
-
-                                                                                {b.type === "LIST_ROW" && (
-                                                                                    <i className="bi bi-list-ul" />
-                                                                                )}
-
-                                                                                {b.title}
-                                                                            </div>
-                                                                        ))}
-                                                                    </div>
-                                                                )}
-                                                            </div>
+                                                            ))}
                                                         </div>
-                                                    );
-                                                })}
-
+                                                    )}
+                                                </div>
                                             </div>
                                         );
                                     })}
 
                                     <div ref={bottom} />
-
                                 </div>
 
                                 {error && (
