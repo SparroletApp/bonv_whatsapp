@@ -1,0 +1,1 @@
+ALTER TABLE bot_flows ALTER COLUMN template_id DROP NOT NULL;
