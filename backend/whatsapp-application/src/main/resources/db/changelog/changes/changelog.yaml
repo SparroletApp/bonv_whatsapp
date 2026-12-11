@@ -409,4 +409,13 @@ databaseChangeLog:
             relativeToChangelogFile: true
 
 
+  - changeSet:
+      id: create_keyword_table
+      author: amrutha
+      changes:
+        - sqlFile:
+            path: sql/create_keyword_table.sql
+            relativeToChangelogFile: true
+
+
 
