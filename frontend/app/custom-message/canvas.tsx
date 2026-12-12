@@ -25,6 +25,7 @@ import type { TemplateResponse } from "@/app/apiservice/templateservice";
 
 import "../custom-message/custome-message.css";
 import botMediaService from "../apiservice/botmediaservice";
+
 type Opt = {
     id: string;
     title: string;
@@ -79,21 +80,30 @@ export interface FlowInitial {
 }
 
 interface Props {
+    /** Template of an already-saved bot (used only to rebuild the canvas when editing). */
     template?: TemplateResponse | null;
+    /** Templates (with quick reply buttons) shown in the sidebar. */
+    templates?: TemplateResponse[];
     initial?: FlowInitial;
     saving?: boolean;
     error?: string;
     onSave: (
         name: string,
         active: boolean,
-        graphJson: string
+        graphJson: string,
+        templateId: TemplateResponse["id"] | null
     ) => Promise<void> | void;
     onBack: () => void;
 }
 
+const TEMPLATE_NODE_ID = "template-trigger";
+
 const uid = (prefix: string) =>
     `${prefix}_${Math.random().toString(36).slice(2, 8)}`;
 
+/* ------------------------------------------------------------------ */
+/*  Shared node pieces                                                 */
+/* ------------------------------------------------------------------ */
 
 function Shell({
     id,
@@ -116,17 +126,9 @@ function Shell({
 
     return (
         <div className="bb-node">
-            {input && (
-                <Handle
-                    type="target"
-                    position={Position.Left}
-                />
-            )}
+            {input && <Handle type="target" position={Position.Left} />}
 
-            <div
-                className="bb-node-head"
-                style={{ background: color }}
-            >
+            <div className="bb-node-head" style={{ background: color }}>
                 <span>{title}</span>
 
                 {deletable && (
@@ -134,28 +136,16 @@ function Shell({
                         type="button"
                         className="bb-x nodrag"
                         title="Delete block"
-                        onClick={() =>
-                            deleteElements({
-                                nodes: [{ id }],
-                            })
-                        }
+                        onClick={() => deleteElements({ nodes: [{ id }] })}
                     >
                         ✕
                     </button>
                 )}
             </div>
 
-            <div className="bb-node-body">
-                {children}
-            </div>
+            <div className="bb-node-body">{children}</div>
 
-            {output && (
-                <Handle
-                    type="source"
-                    position={Position.Right}
-                    id="out"
-                />
-            )}
+            {output && <Handle type="source" position={Position.Right} id="out" />}
         </div>
     );
 }
@@ -168,8 +158,26 @@ function useSet(id: string) {
     };
 }
 
+function TriggerDelete({ id }: { id: string }) {
+    const { deleteElements } = useReactFlow();
 
-function TemplateNode({ data }: NodeProps) {
+    return (
+        <button
+            type="button"
+            className="bb-x nodrag"
+            title="Remove trigger"
+            onClick={() => deleteElements({ nodes: [{ id }] })}
+        >
+            ✕
+        </button>
+    );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Trigger nodes                                                      */
+/* ------------------------------------------------------------------ */
+
+function TemplateNode({ id, data }: NodeProps) {
     const d = data as unknown as {
         templateName?: string;
         body?: string;
@@ -180,7 +188,7 @@ function TemplateNode({ data }: NodeProps) {
         <div className="bb-node bb-template-node">
             <div className="bb-node-head bb-template-head">
                 <span>WhatsApp Template</span>
-                <span className="bb-template-icon">WA</span>
+                <TriggerDelete id={id} />
             </div>
 
             <div className="bb-node-body">
@@ -192,10 +200,7 @@ function TemplateNode({ data }: NodeProps) {
 
                 <div className="bb-template-buttons">
                     {(d.buttons ?? []).map((button) => (
-                        <div
-                            className="bb-template-button"
-                            key={button.id}
-                        >
+                        <div className="bb-template-button" key={button.id}>
                             <span>{button.title}</span>
                             <Handle
                                 type="source"
@@ -218,7 +223,7 @@ function KeywordNode({ id, data }: NodeProps) {
         <div className="bb-node bb-template-node">
             <div className="bb-node-head bb-template-head">
                 <span>Keyword trigger</span>
-                <span className="bb-template-icon">KW</span>
+                <TriggerDelete id={id} />
             </div>
 
             <div className="bb-node-body">
@@ -228,17 +233,13 @@ function KeywordNode({ id, data }: NodeProps) {
                     maxLength={500}
                     placeholder="Keywords separated by commas, e.g. japan, all packages, price"
                     value={d.keywords ?? ""}
-                    onChange={(e) =>
-                        set({ keywords: e.target.value })
-                    }
+                    onChange={(e) => set({ keywords: e.target.value })}
                 />
 
                 <select
                     className="nodrag"
                     value={d.matchType ?? "CONTAINS"}
-                    onChange={(e) =>
-                        set({ matchType: e.target.value })
-                    }
+                    onChange={(e) => set({ matchType: e.target.value })}
                 >
                     <option value="CONTAINS">Message contains keyword</option>
                     <option value="EXACT">Message is exactly the keyword</option>
@@ -251,35 +252,28 @@ function KeywordNode({ id, data }: NodeProps) {
                 </small>
             </div>
 
-            <Handle
-                type="source"
-                position={Position.Right}
-                id="out"
-            />
+            <Handle type="source" position={Position.Right} id="out" />
         </div>
     );
 }
 
+/* ------------------------------------------------------------------ */
+/*  Message nodes                                                      */
+/* ------------------------------------------------------------------ */
 
 function TextNode({ id, data }: NodeProps) {
     const d = data as unknown as TextData;
     const set = useSet(id);
 
     return (
-        <Shell
-            id={id}
-            title="Text message"
-            color="#2563eb"
-        >
+        <Shell id={id} title="Text message" color="#2563eb">
             <textarea
                 className="nodrag nowheel"
                 rows={4}
                 maxLength={4096}
                 placeholder="Type your custom message. Use {{name}} for collected variables."
                 value={d.text ?? ""}
-                onChange={(e) =>
-                    set({ text: e.target.value })
-                }
+                onChange={(e) => set({ text: e.target.value })}
             />
         </Shell>
     );
@@ -312,6 +306,7 @@ function ImageNode({ id, data }: NodeProps) {
         event.target.value = "";
         if (!file) return;
         setUploadError("");
+
         const allowedTypes = ["image/jpeg", "image/png"];
         if (!allowedTypes.includes(file.type)) {
             setUploadError("Only JPG and PNG images are allowed.");
@@ -335,45 +330,30 @@ function ImageNode({ id, data }: NodeProps) {
             if (!response.url) {
                 throw new Error("Server did not return an image URL.");
             }
-            set({
-                url: response.url,
-            });
 
+            set({ url: response.url });
             setPreviewUrl(response.url);
-
         } catch (error) {
             console.error("Image upload failed:", error);
 
-            const message =
-                error instanceof Error
-                    ? error.message
-                    : "Unable to upload image.";
-
-            setUploadError(message);
+            setUploadError(
+                error instanceof Error ? error.message : "Unable to upload image."
+            );
             setPreviewUrl(previousUrl);
-
         } finally {
             setUploading(false);
         }
     };
 
     const removeImage = () => {
-        set({
-            url: "",
-        });
-
+        set({ url: "" });
         setPreviewUrl("");
         setUploadError("");
     };
 
     return (
-        <Shell
-            id={id}
-            title="Image"
-            color="#7c3aed"
-        >
+        <Shell id={id} title="Image" color="#7c3aed">
             <div className="bb-image-upload">
-
                 <input
                     ref={fileInputRef}
                     type="file"
@@ -388,12 +368,8 @@ function ImageNode({ id, data }: NodeProps) {
                         <div className="bb-image-icon">
                             <i className="bi bi-cloud-arrow-up" />
                         </div>
-
                         <strong>Select an image</strong>
-
-                        <small>
-                            JPG or PNG · Maximum 5 MB
-                        </small>
+                        <small>JPG or PNG · Maximum 5 MB</small>
                     </div>
                 ) : (
                     <div className="bb-image-preview">
@@ -435,11 +411,7 @@ function ImageNode({ id, data }: NodeProps) {
                     </div>
                 )}
 
-                {uploadError && (
-                    <div className="bb-image-error">
-                        {uploadError}
-                    </div>
-                )}
+                {uploadError && <div className="bb-image-error">{uploadError}</div>}
             </div>
 
             <input
@@ -447,14 +419,11 @@ function ImageNode({ id, data }: NodeProps) {
                 placeholder="Caption (optional)"
                 maxLength={1024}
                 value={d.caption ?? ""}
-                onChange={(e) =>
-                    set({ caption: e.target.value })
-                }
+                onChange={(e) => set({ caption: e.target.value })}
             />
         </Shell>
     );
 }
-
 
 function VideoNode({ id, data }: NodeProps) {
     const d = data as unknown as VideoData;
@@ -511,18 +480,13 @@ function VideoNode({ id, data }: NodeProps) {
 
             set({ url: response.url });
             setPreviewUrl(response.url);
-
         } catch (error) {
             console.error("Video upload failed:", error);
 
             setUploadError(
-                error instanceof Error
-                    ? error.message
-                    : "Unable to upload video."
+                error instanceof Error ? error.message : "Unable to upload video."
             );
-
             setPreviewUrl(previousUrl);
-
         } finally {
             setUploading(false);
         }
@@ -535,13 +499,8 @@ function VideoNode({ id, data }: NodeProps) {
     };
 
     return (
-        <Shell
-            id={id}
-            title="Video"
-            color="#dc2626"
-        >
+        <Shell id={id} title="Video" color="#dc2626">
             <div className="bb-image-upload">
-
                 <input
                     ref={fileInputRef}
                     type="file"
@@ -556,12 +515,8 @@ function VideoNode({ id, data }: NodeProps) {
                         <div className="bb-image-icon">
                             <i className="bi bi-camera-video" />
                         </div>
-
                         <strong>Select a video</strong>
-
-                        <small>
-                            MP4 · Maximum 16 MB
-                        </small>
+                        <small>MP4 · Maximum 16 MB</small>
                     </div>
                 ) : (
                     <div className="bb-image-preview">
@@ -603,11 +558,7 @@ function VideoNode({ id, data }: NodeProps) {
                     </div>
                 )}
 
-                {uploadError && (
-                    <div className="bb-image-error">
-                        {uploadError}
-                    </div>
-                )}
+                {uploadError && <div className="bb-image-error">{uploadError}</div>}
             </div>
 
             <input
@@ -615,14 +566,15 @@ function VideoNode({ id, data }: NodeProps) {
                 placeholder="Video caption (optional)"
                 maxLength={1024}
                 value={d.caption ?? ""}
-                onChange={(e) =>
-                    set({ caption: e.target.value })
-                }
+                onChange={(e) => set({ caption: e.target.value })}
             />
         </Shell>
     );
 }
 
+/* ------------------------------------------------------------------ */
+/*  Choice / input / logic nodes                                       */
+/* ------------------------------------------------------------------ */
 
 function QuickReplyNode({ id, data }: NodeProps) {
     const d = data as unknown as QuickReplyData;
@@ -633,13 +585,7 @@ function QuickReplyNode({ id, data }: NodeProps) {
 
     const addButton = () => {
         set({
-            buttons: [
-                ...buttons,
-                {
-                    id: uid("b"),
-                    title: "",
-                },
-            ],
+            buttons: [...buttons, { id: uid("b"), title: "" }],
         });
     };
 
@@ -650,29 +596,20 @@ function QuickReplyNode({ id, data }: NodeProps) {
 
         deleteElements({
             edges: getEdges().filter(
-                (e) =>
-                    e.source === id &&
-                    e.sourceHandle === buttonId
+                (e) => e.source === id && e.sourceHandle === buttonId
             ),
         });
     };
 
     return (
-        <Shell
-            id={id}
-            title="Interactive buttons"
-            color="#d97706"
-            output={false}
-        >
+        <Shell id={id} title="Interactive buttons" color="#d97706" output={false}>
             <textarea
                 className="nodrag nowheel"
                 rows={3}
                 maxLength={1024}
                 placeholder="Enter your message"
                 value={d.text ?? ""}
-                onChange={(e) =>
-                    set({ text: e.target.value })
-                }
+                onChange={(e) => set({ text: e.target.value })}
             />
 
             <div className="bb-button-heading">
@@ -690,12 +627,7 @@ function QuickReplyNode({ id, data }: NodeProps) {
                         onChange={(e) =>
                             set({
                                 buttons: buttons.map((x) =>
-                                    x.id === b.id
-                                        ? {
-                                            ...x,
-                                            title: e.target.value,
-                                        }
-                                        : x
+                                    x.id === b.id ? { ...x, title: e.target.value } : x
                                 ),
                             })
                         }
@@ -710,36 +642,21 @@ function QuickReplyNode({ id, data }: NodeProps) {
                         ×
                     </button>
 
-                    <Handle
-                        type="source"
-                        position={Position.Right}
-                        id={b.id}
-                    />
+                    <Handle type="source" position={Position.Right} id={b.id} />
                 </div>
             ))}
 
-            <button
-                type="button"
-                className="bb-add nodrag"
-                onClick={addButton}
-            >
+            <button type="button" className="bb-add nodrag" onClick={addButton}>
                 + Add another button
             </button>
 
             <div className="bb-opt bb-default">
                 <span>Default (typed / other reply)</span>
-
-                <Handle
-                    type="source"
-                    position={Position.Right}
-                    id="default"
-                />
+                <Handle type="source" position={Position.Right} id="default" />
             </div>
         </Shell>
     );
 }
-
-
 
 function ListNode({ id, data }: NodeProps) {
     const d = data as unknown as ListData;
@@ -755,29 +672,20 @@ function ListNode({ id, data }: NodeProps) {
 
         deleteElements({
             edges: getEdges().filter(
-                (e) =>
-                    e.source === id &&
-                    e.sourceHandle === rowId
+                (e) => e.source === id && e.sourceHandle === rowId
             ),
         });
     };
 
     return (
-        <Shell
-            id={id}
-            title="List menu"
-            color="#0891b2"
-            output={false}
-        >
+        <Shell id={id} title="List menu" color="#0891b2" output={false}>
             <textarea
                 className="nodrag nowheel"
                 rows={3}
                 maxLength={1024}
                 placeholder="Message shown above the menu"
                 value={d.text ?? ""}
-                onChange={(e) =>
-                    set({ text: e.target.value })
-                }
+                onChange={(e) => set({ text: e.target.value })}
             />
 
             <input
@@ -785,9 +693,7 @@ function ListNode({ id, data }: NodeProps) {
                 maxLength={20}
                 placeholder="Menu button label"
                 value={d.buttonLabel ?? ""}
-                onChange={(e) =>
-                    set({ buttonLabel: e.target.value })
-                }
+                onChange={(e) => set({ buttonLabel: e.target.value })}
             />
 
             {rows.map((r) => (
@@ -800,12 +706,7 @@ function ListNode({ id, data }: NodeProps) {
                         onChange={(e) =>
                             set({
                                 rows: rows.map((x) =>
-                                    x.id === r.id
-                                        ? {
-                                            ...x,
-                                            title: e.target.value,
-                                        }
-                                        : x
+                                    x.id === r.id ? { ...x, title: e.target.value } : x
                                 ),
                             })
                         }
@@ -819,11 +720,7 @@ function ListNode({ id, data }: NodeProps) {
                         ×
                     </button>
 
-                    <Handle
-                        type="source"
-                        position={Position.Right}
-                        id={r.id}
-                    />
+                    <Handle type="source" position={Position.Right} id={r.id} />
                 </div>
             ))}
 
@@ -833,13 +730,7 @@ function ListNode({ id, data }: NodeProps) {
                     className="bb-add nodrag"
                     onClick={() =>
                         set({
-                            rows: [
-                                ...rows,
-                                {
-                                    id: uid("r"),
-                                    title: "",
-                                },
-                            ],
+                            rows: [...rows, { id: uid("r"), title: "" }],
                         })
                     }
                 >
@@ -849,12 +740,7 @@ function ListNode({ id, data }: NodeProps) {
 
             <div className="bb-opt bb-default">
                 <span>Default (typed / other reply)</span>
-
-                <Handle
-                    type="source"
-                    position={Position.Right}
-                    id="default"
-                />
+                <Handle type="source" position={Position.Right} id="default" />
             </div>
         </Shell>
     );
@@ -865,19 +751,13 @@ function InputNode({ id, data }: NodeProps) {
     const set = useSet(id);
 
     return (
-        <Shell
-            id={id}
-            title="Ask & collect"
-            color="#db2777"
-        >
+        <Shell id={id} title="Ask & collect" color="#db2777">
             <textarea
                 className="nodrag nowheel"
                 rows={3}
                 placeholder="Question, e.g. What is your good name?"
                 value={d.question ?? ""}
-                onChange={(e) =>
-                    set({ question: e.target.value })
-                }
+                onChange={(e) => set({ question: e.target.value })}
             />
 
             <div className="bb-row">
@@ -887,10 +767,7 @@ function InputNode({ id, data }: NodeProps) {
                     value={d.variable ?? ""}
                     onChange={(e) =>
                         set({
-                            variable: e.target.value.replace(
-                                /[^a-zA-Z0-9_]/g,
-                                ""
-                            ),
+                            variable: e.target.value.replace(/[^a-zA-Z0-9_]/g, ""),
                         })
                     }
                 />
@@ -898,9 +775,7 @@ function InputNode({ id, data }: NodeProps) {
                 <select
                     className="nodrag"
                     value={d.inputType ?? "text"}
-                    onChange={(e) =>
-                        set({ inputType: e.target.value })
-                    }
+                    onChange={(e) => set({ inputType: e.target.value })}
                 >
                     <option value="text">Text</option>
                     <option value="number">Number</option>
@@ -921,22 +796,14 @@ function ConditionNode({ id, data }: NodeProps) {
     const set = useSet(id);
 
     return (
-        <Shell
-            id={id}
-            title="Condition"
-            color="#475569"
-            output={false}
-        >
+        <Shell id={id} title="Condition" color="#475569" output={false}>
             <input
                 className="nodrag"
                 placeholder="variable"
                 value={d.variable ?? ""}
                 onChange={(e) =>
                     set({
-                        variable: e.target.value.replace(
-                            /[^a-zA-Z0-9_]/g,
-                            ""
-                        ),
+                        variable: e.target.value.replace(/[^a-zA-Z0-9_]/g, ""),
                     })
                 }
             />
@@ -944,9 +811,7 @@ function ConditionNode({ id, data }: NodeProps) {
             <select
                 className="nodrag"
                 value={d.operator ?? "equals"}
-                onChange={(e) =>
-                    set({ operator: e.target.value })
-                }
+                onChange={(e) => set({ operator: e.target.value })}
             >
                 <option value="equals">equals</option>
                 <option value="not_equals">does not equal</option>
@@ -959,34 +824,25 @@ function ConditionNode({ id, data }: NodeProps) {
                 className="nodrag"
                 placeholder="value"
                 value={d.value ?? ""}
-                onChange={(e) =>
-                    set({ value: e.target.value })
-                }
+                onChange={(e) => set({ value: e.target.value })}
             />
 
             <div className="bb-opt bb-true">
                 <span>✓ True</span>
-
-                <Handle
-                    type="source"
-                    position={Position.Right}
-                    id="true"
-                />
+                <Handle type="source" position={Position.Right} id="true" />
             </div>
 
             <div className="bb-opt bb-false">
                 <span>✕ False</span>
-
-                <Handle
-                    type="source"
-                    position={Position.Right}
-                    id="false"
-                />
+                <Handle type="source" position={Position.Right} id="false" />
             </div>
         </Shell>
     );
 }
 
+/* ------------------------------------------------------------------ */
+/*  Registry / palette / helpers                                       */
+/* ------------------------------------------------------------------ */
 
 const nodeTypes = {
     template: TemplateNode,
@@ -1006,6 +862,12 @@ const PALETTE: {
     hint: string;
     group: string;
 }[] = [
+        {
+            type: "keyword",
+            label: "Keyword",
+            hint: "Start the bot when a customer sends a word",
+            group: "Triggers",
+        },
         {
             type: "text",
             label: "Custom Message",
@@ -1053,27 +915,16 @@ const PALETTE: {
 function defaultData(type: string): Record<string, unknown> {
     switch (type) {
         case "keyword":
-            return {
-                keywords: "",
-                matchType: "CONTAINS",
-            };
+            return { keywords: "", matchType: "CONTAINS" };
 
         case "text":
-            return {
-                text: "",
-            };
+            return { text: "" };
 
         case "image":
-            return {
-                url: "",
-                caption: "",
-            };
+            return { url: "", caption: "" };
 
         case "video":
-            return {
-                url: "",
-                caption: "",
-            };
+            return { url: "", caption: "" };
 
         case "quickReply":
             return {
@@ -1088,24 +939,14 @@ function defaultData(type: string): Record<string, unknown> {
             return {
                 text: "",
                 buttonLabel: "Choose",
-                rows: [
-                    { id: uid("r"), title: "Option 1" },
-                ],
+                rows: [{ id: uid("r"), title: "Option 1" }],
             };
 
         case "input":
-            return {
-                question: "",
-                variable: "name",
-                inputType: "text",
-            };
+            return { question: "", variable: "name", inputType: "text" };
 
         case "condition":
-            return {
-                variable: "",
-                operator: "equals",
-                value: "",
-            };
+            return { variable: "", operator: "equals", value: "" };
 
         default:
             return {};
@@ -1116,26 +957,39 @@ function quickReplyButtons(
     template: TemplateResponse
 ): { index: number; text: string }[] {
     try {
-        const all: {
-            type: string;
-            text: string;
-        }[] = template.buttonsJson
-                ? JSON.parse(template.buttonsJson)
-                : [];
+        const all: { type: string; text: string }[] = template.buttonsJson
+            ? JSON.parse(template.buttonsJson)
+            : [];
 
         return all
-            .map((b, index) => ({
-                ...b,
-                index,
-            }))
+            .map((b, index) => ({ ...b, index }))
             .filter((b) => b.type === "QUICK_REPLY")
-            .map((b) => ({
-                index: b.index,
-                text: b.text,
-            }));
+            .map((b) => ({ index: b.index, text: b.text }));
     } catch {
         return [];
     }
+}
+
+function templateNodeFor(
+    template: TemplateResponse,
+    position: { x: number; y: number }
+): Node {
+    return {
+        id: TEMPLATE_NODE_ID,
+        type: "template",
+        position,
+        data: {
+            templateId: template.id,
+            templateName: template.name,
+            body: template.body,
+            buttons: quickReplyButtons(template).map((b) => ({
+                id: `button-${b.index}`,
+                title: b.text,
+                index: b.index,
+            })),
+        },
+        deletable: true,
+    };
 }
 
 function buildInitial(
@@ -1152,14 +1006,10 @@ function buildInitial(
         }
     }
 
-    const savedNodes: Node[] = Array.isArray(saved.nodes)
-        ? saved.nodes
-        : [];
+    const savedNodes: Node[] = Array.isArray(saved.nodes) ? saved.nodes : [];
+    const savedEdges: Edge[] = Array.isArray(saved.edges) ? saved.edges : [];
 
-    const savedEdges: Edge[] = Array.isArray(saved.edges)
-        ? saved.edges
-        : [];
-
+    // New bot, keyword bot, or a saved graph that already carries its own template node.
     if (!template) {
         const nodes: Node[] = savedNodes.map((node) => ({
             ...node,
@@ -1167,28 +1017,13 @@ function buildInitial(
                 ...defaultData(node.type ?? ""),
                 ...(node.data ?? {}),
             },
-            deletable: node.type !== "keyword",
+            deletable: true,
         }));
 
-        if (!nodes.some((n) => n.type === "keyword")) {
-            nodes.push({
-                id: "keyword-start",
-                type: "keyword",
-                position: { x: 80, y: 180 },
-                data: defaultData("keyword"),
-                deletable: false,
-            });
-        }
-
-        return {
-            nodes,
-            edges: savedEdges,
-        };
+        return { nodes, edges: savedEdges };
     }
 
-    let nodes: Node[] = [];
-    let edges: Edge[] = [];
-
+    // Editing a saved template bot: rebuild the template node from the live template.
     const buttons = quickReplyButtons(template).map((button) => ({
         id: `button-${button.index}`,
         title: button.text,
@@ -1200,7 +1035,6 @@ function buildInitial(
     savedNodes.forEach((node) => {
         if (node.type === "trigger") {
             const data = node.data as Record<string, unknown>;
-
             const index = Number(data.buttonIndex);
 
             if (Number.isInteger(index)) {
@@ -1209,12 +1043,8 @@ function buildInitial(
         }
     });
 
-    nodes = savedNodes
-        .filter(
-            (node) =>
-                node.type !== "trigger" &&
-                node.type !== "template"
-        )
+    const nodes: Node[] = savedNodes
+        .filter((node) => node.type !== "trigger" && node.type !== "template")
         .map((node) => ({
             ...node,
             data: {
@@ -1224,48 +1054,31 @@ function buildInitial(
             deletable: true,
         }));
 
-    edges = savedEdges.map((edge: Edge) => {
+    const edges: Edge[] = savedEdges.map((edge: Edge) => {
         const oldIndex = oldTriggerIds.get(edge.source);
 
         if (oldIndex !== undefined) {
             return {
                 ...edge,
-                source: "template-trigger",
+                source: TEMPLATE_NODE_ID,
                 sourceHandle: `button-${oldIndex}`,
-                label:
-                    buttons.find(
-                        (b) => b.index === oldIndex
-                    )?.title ?? "",
+                label: buttons.find((b) => b.index === oldIndex)?.title ?? "",
             };
         }
 
         return edge;
     });
 
-    const savedTemplateNode = savedNodes.find(
-        (n) => n.type === "template"
+    const savedTemplateNode = savedNodes.find((n) => n.type === "template");
+
+    nodes.push(
+        templateNodeFor(
+            template,
+            savedTemplateNode?.position ?? { x: 80, y: 180 }
+        )
     );
 
-    nodes.push({
-        id: "template-trigger",
-        type: "template",
-        position: savedTemplateNode?.position ?? {
-            x: 80,
-            y: 180,
-        },
-        data: {
-            templateName: template.name,
-            body: template.body,
-            buttons,
-        },
-        deletable: false,
-        draggable: false,
-    });
-
-    return {
-        nodes,
-        edges,
-    };
+    return { nodes, edges };
 }
 
 function handlesOf(n: {
@@ -1276,21 +1089,13 @@ function handlesOf(n: {
 
     switch (n.type) {
         case "template":
-            return (d.buttons ?? []).map(
-                (b: Opt) => b.id
-            );
+            return (d.buttons ?? []).map((b: Opt) => b.id);
 
         case "quickReply":
-            return [
-                ...(d.buttons ?? []).map((b: Opt) => b.id),
-                "default",
-            ];
+            return [...(d.buttons ?? []).map((b: Opt) => b.id), "default"];
 
         case "list":
-            return [
-                ...(d.rows ?? []).map((r: Opt) => r.id),
-                "default",
-            ];
+            return [...(d.rows ?? []).map((r: Opt) => r.id), "default"];
 
         case "condition":
             return ["true", "false"];
@@ -1300,13 +1105,8 @@ function handlesOf(n: {
     }
 }
 
-function serialise(
-    nodes: Node[],
-    edges: Edge[]
-) {
-    const byId = new Map(
-        nodes.map((n) => [n.id, n])
-    );
+function serialise(nodes: Node[], edges: Edge[]) {
+    const byId = new Map(nodes.map((n) => [n.id, n]));
 
     return {
         nodes: nodes.map((n) => ({
@@ -1323,9 +1123,7 @@ function serialise(
                 return (
                     source &&
                     byId.has(e.target) &&
-                    handlesOf(source as any).includes(
-                        e.sourceHandle ?? "out"
-                    )
+                    handlesOf(source as any).includes(e.sourceHandle ?? "out")
                 );
             })
             .map((e) => ({
@@ -1338,8 +1136,13 @@ function serialise(
     };
 }
 
+/* ------------------------------------------------------------------ */
+/*  Editor                                                             */
+/* ------------------------------------------------------------------ */
+
 function Editor({
     template,
+    templates = [],
     initial,
     saving = false,
     error = "",
@@ -1350,9 +1153,7 @@ function Editor({
 
     const { screenToFlowPosition } = useReactFlow();
 
-    const defaultName = template
-        ? `${template.name} bot`
-        : "Keyword bot";
+    const defaultName = template ? `${template.name} bot` : "New bot";
 
     const initialData: FlowInitial = initial ?? {
         name: defaultName,
@@ -1361,32 +1162,50 @@ function Editor({
     };
 
     const [start] = useState(() =>
-        buildInitial(
-            template,
-            initialData.graphJson ?? null
-        )
+        buildInitial(template, initialData.graphJson ?? null)
     );
 
-    const [nodes, setNodes, onNodesChange] =
-        useNodesState<Node>(start.nodes);
+    const [nodes, setNodes, onNodesChange] = useNodesState<Node>(start.nodes);
+    const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(start.edges);
 
-    const [edges, setEdges, onEdgesChange] =
-        useEdgesState<Edge>(start.edges);
-
-    const [name, setName] = useState(
-        initialData.name || defaultName
-    );
-
-    const [active, setActive] = useState(
-        initialData.active ?? true
-    );
-
+    const [name, setName] = useState(initialData.name || defaultName);
+    const [active, setActive] = useState(initialData.active ?? true);
     const [localError, setLocalError] = useState("");
 
-    const addNode = (
-        type: string,
-        position: { x: number; y: number }
-    ) => {
+    const templateNode = nodes.find((n) => n.type === "template");
+    const keywordNode = nodes.find((n) => n.type === "keyword");
+    const selectedTemplateId = templateNode
+        ? ((templateNode.data as any).templateId ?? null)
+        : null;
+
+    const centre = () => {
+        const rect = wrap.current?.getBoundingClientRect();
+
+        const point = screenToFlowPosition({
+            x: rect ? rect.left + rect.width / 2 : 400,
+            y: rect ? rect.top + rect.height / 2 : 300,
+        });
+
+        return {
+            x: point.x + Math.random() * 60 - 30,
+            y: point.y + Math.random() * 60 - 30,
+        };
+    };
+
+    const hasTrigger = () =>
+        nodes.some((n) => n.type === "template" || n.type === "keyword");
+
+    const TRIGGER_LIMIT_MESSAGE =
+        "A bot can have only one trigger. Remove the existing one (✕) first.";
+
+    const addNode = (type: string, position: { x: number; y: number }) => {
+        if (type === "keyword" && hasTrigger()) {
+            setLocalError(TRIGGER_LIMIT_MESSAGE);
+            return;
+        }
+
+        setLocalError("");
+
         setNodes((current) => [
             ...current,
             {
@@ -1398,32 +1217,20 @@ function Editor({
         ]);
     };
 
-    const centre = () => {
-        const rect = wrap.current?.getBoundingClientRect();
+    const addTemplate = (t: TemplateResponse) => {
+        if (hasTrigger()) {
+            setLocalError(TRIGGER_LIMIT_MESSAGE);
+            return;
+        }
 
-        const point = screenToFlowPosition({
-            x: rect
-                ? rect.left + rect.width / 2
-                : 400,
-
-            y: rect
-                ? rect.top + rect.height / 2
-                : 300,
-        });
-
-        return {
-            x: point.x + Math.random() * 60 - 30,
-            y: point.y + Math.random() * 60 - 30,
-        };
+        setLocalError("");
+        setNodes((current) => [...current, templateNodeFor(t, centre())]);
     };
-
 
     const onConnect = (connection: Connection) => {
         if (!connection.source || !connection.target) return;
 
-        const sourceNode = nodes.find(
-            (n) => n.id === connection.source
-        );
+        const sourceNode = nodes.find((n) => n.id === connection.source);
 
         const handleId = connection.sourceHandle ?? "out";
 
@@ -1442,9 +1249,7 @@ function Editor({
                     sourceHandle: handleId,
                     label:
                         sourceNode?.type === "template"
-                            ? (
-                                (sourceNode.data as any).buttons ?? []
-                            ).find(
+                            ? ((sourceNode.data as any).buttons ?? []).find(
                                 (b: Opt) => b.id === handleId
                             )?.title
                             : undefined,
@@ -1465,16 +1270,12 @@ function Editor({
         );
     };
 
-    const onDrop = (
-        event: React.DragEvent<HTMLDivElement>
-    ) => {
+    const onDrop = (event: React.DragEvent<HTMLDivElement>) => {
         event.preventDefault();
 
-        const type = event.dataTransfer.getData(
-            "application/bb-node"
-        );
+        const type = event.dataTransfer.getData("application/bb-node");
 
-        if (!type || !(type in nodeTypes)) {
+        if (!type || !(type in nodeTypes) || type === "template") {
             return;
         }
 
@@ -1487,9 +1288,7 @@ function Editor({
         );
     };
 
-    const onDragOver = (
-        event: React.DragEvent<HTMLDivElement>
-    ) => {
+    const onDragOver = (event: React.DragEvent<HTMLDivElement>) => {
         event.preventDefault();
         event.dataTransfer.dropEffect = "move";
     };
@@ -1504,25 +1303,20 @@ function Editor({
 
         const graph = serialise(nodes, edges);
 
-        if (template) {
-            const hasConnectedTrigger = graph.edges.some(
-                (edge) => edge.source === "template-trigger"
-            );
+        const tplNode = graph.nodes.find((n) => n.type === "template");
+        const kwNode = graph.nodes.find((n) => n.type === "keyword");
 
-            if (!hasConnectedTrigger) {
-                setLocalError(
-                    "Connect at least one template button to a message."
-                );
+        let templateId: TemplateResponse["id"] | null = null;
+
+        if (tplNode) {
+            if (!graph.edges.some((e) => e.source === tplNode.id)) {
+                setLocalError("Connect at least one template button to a message.");
                 return;
             }
-        } else {
-            const kw = graph.nodes.find(
-                (n) => n.type === "keyword"
-            );
 
-            const keywords = String(
-                (kw?.data as any)?.keywords ?? ""
-            ).trim();
+            templateId = (tplNode.data as any).templateId ?? null;
+        } else if (kwNode) {
+            const keywords = String((kwNode.data as any)?.keywords ?? "").trim();
 
             if (!keywords) {
                 setLocalError(
@@ -1531,40 +1325,33 @@ function Editor({
                 return;
             }
 
-            if (!graph.edges.some((edge) => edge.source === kw?.id)) {
-                setLocalError(
-                    "Connect the Keyword trigger block to a message."
-                );
+            if (!graph.edges.some((e) => e.source === kwNode.id)) {
+                setLocalError("Connect the Keyword trigger block to a message.");
                 return;
             }
+        } else {
+            setLocalError(
+                "Add a trigger first: pick a template or the Keyword block from the sidebar."
+            );
+            return;
         }
 
         try {
-            await onSave(
-                name.trim(),
-                active,
-                JSON.stringify(graph)
-            );
+            await onSave(name.trim(), active, JSON.stringify(graph), templateId);
         } catch (err) {
             console.error("Bot save failed:", err);
 
             setLocalError(
-                err instanceof Error
-                    ? err.message
-                    : "Unable to save bot."
+                err instanceof Error ? err.message : "Unable to save bot."
             );
         }
     };
 
-    const groups = Array.from(
-        new Set(PALETTE.map((p) => p.group))
-    );
+    const groups = Array.from(new Set(PALETTE.map((p) => p.group)));
 
     return (
         <div className="bb-editor">
-
             <div className="bb-toolbar">
-
                 <button
                     type="button"
                     className="bb-btn bb-btn-ghost"
@@ -1577,28 +1364,28 @@ function Editor({
                     className="bb-name"
                     placeholder="Bot name"
                     value={name}
-                    onChange={(e) =>
-                        setName(e.target.value)
-                    }
+                    onChange={(e) => setName(e.target.value)}
                 />
 
                 <span className="bb-tpl">
-                    {template ? "Template:" : "Starts from:"}
-                    <strong>{template?.name ?? "Keyword"}</strong>
+                    Starts from:
+                    <strong>
+                        {templateNode
+                            ? String((templateNode.data as any).templateName ?? "Template")
+                            : keywordNode
+                                ? "Keyword"
+                                : "Not selected"}
+                    </strong>
                 </span>
 
                 <label className="bb-switch">
                     <input
                         type="checkbox"
                         checked={active}
-                        onChange={(e) =>
-                            setActive(e.target.checked)
-                        }
+                        onChange={(e) => setActive(e.target.checked)}
                     />
 
-                    <span>
-                        {active ? "Active" : "Paused"}
-                    </span>
+                    <span>{active ? "Active" : "Paused"}</span>
                 </label>
 
                 <button
@@ -1609,17 +1396,13 @@ function Editor({
                 >
                     {saving ? "Saving…" : "Save bot"}
                 </button>
-
             </div>
 
             {(localError || error) && (
-                <div className="bb-alert">
-                    {localError || error}
-                </div>
+                <div className="bb-alert">{localError || error}</div>
             )}
 
             <div className="bb-body">
-
                 <div
                     className="bb-canvas"
                     ref={wrap}
@@ -1633,10 +1416,7 @@ function Editor({
                         onEdgesChange={onEdgesChange}
                         onConnect={onConnect}
                         nodeTypes={nodeTypes}
-                        deleteKeyCode={[
-                            "Backspace",
-                            "Delete",
-                        ]}
+                        deleteKeyCode={["Backspace", "Delete"]}
                         fitView
                         fitViewOptions={{
                             maxZoom: 1,
@@ -1645,58 +1425,76 @@ function Editor({
                         minZoom={0.3}
                     >
                         <Controls />
-                        <MiniMap
-                            pannable
-                            zoomable
-                        />
+                        <MiniMap pannable zoomable />
                     </ReactFlow>
                 </div>
 
                 <aside className="bb-palette">
-
                     {groups.map((group) => (
                         <div key={group}>
-
                             <h4>{group}</h4>
 
-                            {PALETTE
-                                .filter((p) => p.group === group)
-                                .map((p) => (
-                                    <div
-                                        key={p.type}
-                                        className="bb-pal-item"
-                                        draggable
-                                        onDragStart={(event) => {
-                                            event.dataTransfer.setData(
-                                                "application/bb-node",
-                                                p.type
+                            {PALETTE.filter((p) => p.group === group).map((p) => (
+                                <div
+                                    key={p.type}
+                                    className="bb-pal-item"
+                                    draggable
+                                    onDragStart={(event) => {
+                                        event.dataTransfer.setData(
+                                            "application/bb-node",
+                                            p.type
+                                        );
+
+                                        event.dataTransfer.effectAllowed = "move";
+                                    }}
+                                    onClick={() => addNode(p.type, centre())}
+                                >
+                                    <strong>{p.label}</strong>
+                                    <small>{p.hint}</small>
+                                </div>
+                            ))}
+
+                            {group === "Triggers" && (
+                                <>
+                                    {templates.length === 0 ? (
+                                        <small className="bb-pal-empty">
+                                            No templates with Quick Reply buttons yet.
+                                        </small>
+                                    ) : (
+                                        templates.map((t) => {
+                                            const selected = selectedTemplateId === t.id;
+
+                                            return (
+                                                <div
+                                                    key={t.id}
+                                                    className={`bb-pal-item bb-pal-template${selected ? " bb-pal-selected" : ""}`}
+                                                    onClick={() => addTemplate(t)}
+                                                >
+                                                    <strong>
+                                                        {t.name}
+                                                        {selected && (
+                                                            <span className="bb-pal-check"> ✓</span>
+                                                        )}
+                                                    </strong>
+                                                    <small>
+                                                        Template · {quickReplyButtons(t).length} quick
+                                                        reply button(s)
+                                                    </small>
+                                                </div>
                                             );
-
-                                            event.dataTransfer.effectAllowed =
-                                                "move";
-                                        }}
-                                        onClick={() =>
-                                            addNode(
-                                                p.type,
-                                                centre()
-                                            )
-                                        }
-                                    >
-                                        <strong>{p.label}</strong>
-                                        <small>{p.hint}</small>
-                                    </div>
-                                ))}
-
+                                        })
+                                    )}
+                                </>
+                            )}
                         </div>
                     ))}
 
                     <p className="bb-help">
-                        Drag a block onto the canvas (or click it).
-                        Drag from a ● handle to connect blocks.
+                        Pick one trigger first: a template or the Keyword block. Then
+                        drag message blocks onto the canvas (or click them) and connect
+                        them with the ● handles.
                     </p>
-
                 </aside>
-
             </div>
         </div>
     );
