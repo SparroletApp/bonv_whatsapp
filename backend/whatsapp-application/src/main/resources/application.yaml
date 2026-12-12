@@ -7,4 +7,3 @@ spring:
 
   liquibase:
     enabled: true
-

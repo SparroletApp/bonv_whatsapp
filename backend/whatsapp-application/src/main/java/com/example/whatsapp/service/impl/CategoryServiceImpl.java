@@ -239,7 +239,13 @@ public class CategoryServiceImpl implements CategoryService {
 
         response.setId(category.getId());
         response.setCategoryName(category.getCategoryName());
-        response.setCompanyId(category.getCompany().getId());
+
+        response.setCompanyId(
+                category.getCompany() != null
+                        ? category.getCompany().getId()
+                        : null
+        );
+
         response.setCreatedAt(category.getCreatedAt());
         response.setUpdatedAt(category.getUpdatedAt());
 

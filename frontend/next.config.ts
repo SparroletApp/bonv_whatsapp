@@ -6,7 +6,6 @@ const nextConfig: NextConfig = {
         agentFeedback: true,
     },
 
-    // Disable Cache Components and instant navigation validation
     cacheComponents: false,
 
     turbopack: {
