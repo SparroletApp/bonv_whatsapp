@@ -18,6 +18,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import "./create-campaign.css";
 import categoryService, { CategoryResponseDto } from "@/app/apiservice/categoryservice";
+import contactService from "@/app/apiservice/contactservice";
 
 const CAMPAIGNS_PAGE = "/campaign";
 
@@ -126,37 +127,48 @@ export default function CampaignCreatePage() {
         setTemplates(data);
     };
 
-    const loadCategories = async () => {
-        try {
-            const storedCompanyId = sessionStorage.getItem("companyId");
-            const companyId = Number(storedCompanyId);
+    
+const loadCategories = async () => {
+    try {
+        const storedCompanyId = sessionStorage.getItem("companyId");
+        const companyId = Number(storedCompanyId);
 
-            if (
-                !storedCompanyId ||
-                !Number.isInteger(companyId) ||
-                companyId <= 0
-            ) {
-                setError("Company ID not found. Please login again.");
-                setCategories([]);
-                return;
-            }
-
-            const response = await categoryService.getCategoriesByCompanyId({
-                companyId,
-            });
-
-            setCategories(
-                response.map((category) => ({
-                    ...category,
-                    name: category.categoryName,
-                    contactCount: 0,
-                }))
-            );
-        } catch (error) {
+        if (
+            !storedCompanyId ||
+            !Number.isInteger(companyId) ||
+            companyId <= 0
+        ) {
+            setError("Company ID not found. Please login again.");
             setCategories([]);
-            setError(apiError(error));
+            return;
         }
-    };
+
+        const [categoryResponse, contacts] = await Promise.all([
+            categoryService.getCategoriesByCompanyId({ companyId }),
+            contactService.getContactsByCompanyId({ companyId })
+        ]);
+
+        const categoriesWithCount = categoryResponse.map((category) => {
+            const contactCount = contacts.filter((contact) =>
+                contact.categoryIds?.includes(category.id)
+            ).length;
+
+            return {
+                ...category,
+                name: category.categoryName,
+                contactCount
+            };
+        });
+
+        setCategories(categoriesWithCount);
+
+    } catch (error) {
+        console.error("Error loading campaign categories:", error);
+        setCategories([]);
+        setError(apiError(error));
+    }
+};
+
 
     const refreshFromMeta = async (silent = false) => {
         setSyncing(true);
