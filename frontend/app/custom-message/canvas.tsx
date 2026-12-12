@@ -1171,6 +1171,7 @@ function Editor({
     const [name, setName] = useState(initialData.name || defaultName);
     const [active, setActive] = useState(initialData.active ?? true);
     const [localError, setLocalError] = useState("");
+    const [showTemplates, setShowTemplates] = useState(false);
 
     const templateNode = nodes.find((n) => n.type === "template");
     const keywordNode = nodes.find((n) => n.type === "keyword");
@@ -1456,33 +1457,53 @@ function Editor({
 
                             {group === "Triggers" && (
                                 <>
-                                    {templates.length === 0 ? (
-                                        <small className="bb-pal-empty">
-                                            No templates with Quick Reply buttons yet.
-                                        </small>
-                                    ) : (
-                                        templates.map((t) => {
-                                            const selected = selectedTemplateId === t.id;
+                                    <div
+                                        className={`bb-pal-item bb-pal-template${showTemplates ? " bb-pal-selected" : ""}`}
+                                        onClick={() => setShowTemplates((v) => !v)}
+                                    >
+                                        <strong className="bb-pal-row">
+                                            <span>Template</span>
+                                            <span className="bb-pal-chevron">
+                                                {showTemplates ? "▲" : "▼"}
+                                            </span>
+                                        </strong>
+                                        <small>Start the bot when a customer taps a template button</small>
+                                    </div>
 
-                                            return (
-                                                <div
-                                                    key={t.id}
-                                                    className={`bb-pal-item bb-pal-template${selected ? " bb-pal-selected" : ""}`}
-                                                    onClick={() => addTemplate(t)}
-                                                >
-                                                    <strong>
-                                                        {t.name}
-                                                        {selected && (
-                                                            <span className="bb-pal-check"> ✓</span>
-                                                        )}
-                                                    </strong>
-                                                    <small>
-                                                        Template · {quickReplyButtons(t).length} quick
-                                                        reply button(s)
-                                                    </small>
-                                                </div>
-                                            );
-                                        })
+                                    {showTemplates && (
+                                        <div className="bb-pal-sublist">
+                                            {templates.length === 0 ? (
+                                                <small className="bb-pal-empty">
+                                                    No templates with Quick Reply buttons yet.
+                                                </small>
+                                            ) : (
+                                                templates.map((t) => {
+                                                    const selected = selectedTemplateId === t.id;
+
+                                                    return (
+                                                        <div
+                                                            key={t.id}
+                                                            className={`bb-pal-subitem${selected ? " bb-pal-selected" : ""}`}
+                                                            onClick={() => {
+                                                                addTemplate(t);
+                                                                setShowTemplates(false);
+                                                            }}
+                                                        >
+                                                            <strong>
+                                                                {t.name}
+                                                                {selected && (
+                                                                    <span className="bb-pal-check"> ✓</span>
+                                                                )}
+                                                            </strong>
+                                                            <small>
+                                                                {quickReplyButtons(t).length} quick reply
+                                                                button(s)
+                                                            </small>
+                                                        </div>
+                                                    );
+                                                })
+                                            )}
+                                        </div>
                                     )}
                                 </>
                             )}
