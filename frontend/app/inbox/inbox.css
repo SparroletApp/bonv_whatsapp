@@ -2956,19 +2956,25 @@
 }
 
 .wa-add-contact-header-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-    padding: 9px 13px;
-    border: 1px solid #064e45;
-    border-radius: 8px;
-    background: #064e45;
+    background-color: #064e45;
     color: #ffffff;
-    font-size: 13px;
+    border: 1px solid #064e45;
+    border-radius: 6px;
+    padding: 8px 16px;
     font-weight: 600;
     cursor: pointer;
     transition: all 0.2s ease;
+}
+
+.wa-add-contact-header-btn:hover {
+    background-color: #043c35;
+    border-color: #043c35;
+    color: #ffffff;
+}
+
+.wa-add-contact-header-btn:focus {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(6, 78, 69, 0.2);
 }
 
 .wa-add-contact-header-btn:hover {
