@@ -1206,3 +1206,70 @@
     font-size: 16px;
     margin-bottom: 10px;
 }
+
+/* ---------- tabs (Published / Drafts) ---------- */
+
+.bb-tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 4px;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.bb-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 11px 18px;
+    margin-bottom: -1px;
+    background: transparent;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    color: #94a3b8;
+    font-size: 14px;
+    font-weight: 650;
+    cursor: pointer;
+    transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+}
+
+.bb-tab:hover {
+    color: #475569;
+    background: #f1f5f9;
+    border-radius: 8px 8px 0 0;
+}
+
+.bb-tab-count {
+    min-width: 22px;
+    padding: 2px 8px;
+    background: #e2e8f0;
+    color: #64748b;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 800;
+    text-align: center;
+}
+
+/* clicked tab */
+.bb-tab-active,
+.bb-tab-active:hover {
+    color: #064e45;
+    border-bottom-color: #064e45;
+    background: transparent;
+}
+
+.bb-tab-active .bb-tab-count {
+    background: #064e45;
+    color: #ffffff;
+}
+
+.bb-drafts,
+.bb-published {
+    margin-top: 8px;
+}
+
+@media (max-width: 650px) {
+    .bb-tab {
+        padding: 10px 12px;
+        font-size: 13px;
+    }
+}
