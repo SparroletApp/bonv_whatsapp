@@ -6,6 +6,7 @@ import templateService, { TemplateResponse } from "@/app/apiservice/templateserv
 import botService, { BotFlowResponse, BotFlowLimit } from "@/app/apiservice/botservice";
 import { apiError } from "@/app/utils/apiError";
 import FlowCanvas, { FlowInitial, DraftPayload } from "./canvas";
+import Swal from "sweetalert2";
 
 type View = "list" | "edit";
 type Tab = "published" | "drafts";
@@ -189,11 +190,31 @@ export default function BotBuilderPage() {
         setView("edit");
     };
 
-    const removeDraft = (d: BotDraft) => {
-        if (!confirm(`Delete draft “${d.name || "Untitled"}”?`)) return;
+    const removeDraft = async (d: BotDraft) => {
+        const result = await Swal.fire({
+            title: "Delete draft?",
+            text: `Are you sure you want to delete "${d.name || "Untitled"}"?`,
+            icon: "warning",
+            showCancelButton: true,
+            confirmButtonText: "Yes, delete",
+            cancelButtonText: "Cancel",
+            confirmButtonColor: "#064e45",
+            cancelButtonColor: "#6c757d",
+            reverseButtons: true,
+        });
+
+        if (!result.isConfirmed) return;
 
         deleteDraftById(d.id);
+
         setInfo("Draft deleted.");
+
+        await Swal.fire({
+            title: "Deleted!",
+            text: "Your draft has been deleted successfully.",
+            icon: "success",
+            confirmButtonColor: "#064e45",
+        });
     };
 
     /* ---------------- Bot handlers ---------------- */
@@ -275,14 +296,39 @@ export default function BotBuilderPage() {
     };
 
     const remove = async (f: BotFlowResponse) => {
-        if (!confirm(`Delete bot “${f.name}”?`)) return;
+        const result = await Swal.fire({
+            title: "Delete bot?",
+            text: `Are you sure you want to delete "${f.name}"? This action cannot be undone.`,
+            icon: "warning",
+            showCancelButton: true,
+            confirmButtonText: "Yes, delete",
+            cancelButtonText: "Cancel",
+            confirmButtonColor: "#d33",
+            cancelButtonColor: "#6c757d",
+            reverseButtons: true,
+        });
+
+        if (!result.isConfirmed) return;
 
         try {
             await botService.remove(f.id);
             await loadFlows();
+
             setInfo("Bot deleted.");
+
+            await Swal.fire({
+                title: "Deleted!",
+                text: "Bot has been deleted successfully.",
+                icon: "success",
+                confirmButtonColor: "#064e45",
+            });
         } catch (e) {
-            setError(apiError(e));
+            Swal.fire({
+                title: "Unable to delete",
+                text: apiError(e),
+                icon: "error",
+                confirmButtonColor: "#064e45",
+            });
         }
     };
 
