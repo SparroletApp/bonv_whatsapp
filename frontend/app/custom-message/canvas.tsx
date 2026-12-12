@@ -1022,7 +1022,6 @@ function buildInitial(
     const savedNodes: Node[] = Array.isArray(saved.nodes) ? saved.nodes : [];
     const savedEdges: Edge[] = Array.isArray(saved.edges) ? saved.edges : [];
 
-    // New bot, keyword bot, draft, or a saved graph that already carries its own template node.
     if (!template) {
         const nodes: Node[] = savedNodes.map((node) => ({
             ...node,
@@ -1036,7 +1035,6 @@ function buildInitial(
         return { nodes, edges: savedEdges };
     }
 
-    // Editing a saved template bot: rebuild the template node from the live template.
     const buttons = quickReplyButtons(template).map((button) => ({
         id: `button-${button.index}`,
         title: button.text,
@@ -1194,14 +1192,13 @@ function Editor({
         ? ((templateNode.data as any).templateId ?? null)
         : null;
 
-    /* ---------------- Draft auto-save ---------------- */
 
     const onDraftRef = useRef(onDraft);
     onDraftRef.current = onDraft;
 
-    const baselineRef = useRef<string | null>(null); // state when the editor opened
-    const lastDraftRef = useRef<string>(""); // last saved draft snapshot
-    const pendingRef = useRef<(() => void) | null>(null); // flushes a waiting draft
+    const baselineRef = useRef<string | null>(null); 
+    const lastDraftRef = useRef<string>(""); 
+    const pendingRef = useRef<(() => void) | null>(null); 
 
     useEffect(() => {
         if (!autosave) {
@@ -1220,7 +1217,6 @@ function Editor({
 
         const snapshot = JSON.stringify(payload);
 
-        // First run = the state the editor opened with, nothing typed yet.
         if (baselineRef.current === null) {
             baselineRef.current = snapshot;
             lastDraftRef.current = snapshot;
@@ -1237,7 +1233,6 @@ function Editor({
 
         pendingRef.current = run;
 
-        // Saved 10 seconds after the last change.
         const timer = setTimeout(run, DRAFT_DELAY_MS);
 
         return () => {
@@ -1247,12 +1242,10 @@ function Editor({
     }, [nodes, edges, name, active, autosave]);
 
     const handleBack = () => {
-        // Don't lose changes made in the last 10 seconds.
         pendingRef.current?.();
         onBack();
     };
 
-    /* ------------------------------------------------- */
 
     const centre = () => {
         const rect = wrap.current?.getBoundingClientRect();

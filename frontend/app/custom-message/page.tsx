@@ -135,7 +135,6 @@ export default function BotBuilderPage() {
                     templateService.list().then(setTemplates),
                 ]);
 
-                // No published bots but there are drafts -> open the Drafts tab.
                 if (loadedFlows.length === 0 && storedDrafts.length > 0) {
                     setTab("drafts");
                 }
@@ -271,7 +270,6 @@ export default function BotBuilderPage() {
 
             setFlow(saved);
 
-            // The bot is real now, so its draft is no longer needed.
             if (draftId) {
                 deleteDraftById(draftId);
                 setDraftId(null);
@@ -331,7 +329,6 @@ export default function BotBuilderPage() {
             });
         }
     };
-
     if (view === "edit") {
         const initial: FlowInitial = flow
             ? {
