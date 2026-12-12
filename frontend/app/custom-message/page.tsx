@@ -7,7 +7,7 @@ import botService, { BotFlowResponse, BotFlowLimit } from "@/app/apiservice/bots
 import { apiError } from "@/app/utils/apiError";
 import FlowCanvas, { FlowInitial } from "./canvas";
 
-type View = "list" | "pick" | "edit";
+type View = "list" | "edit";
 
 const quickReplyCount = (t: TemplateResponse): number => {
     try {
@@ -39,6 +39,7 @@ export default function BotBuilderPage() {
     const [info, setInfo] = useState("");
     const [template, setTemplate] = useState<TemplateResponse | null>(null);
     const [flow, setFlow] = useState<BotFlowResponse | null>(null);
+    const [editorKey, setEditorKey] = useState(0);
     const [saving, setSaving] = useState(false);
     const [currentPage, setCurrentPage] = useState(1);
     const [rowsPerPage, setRowsPerPage] = useState(10);
@@ -80,7 +81,7 @@ export default function BotBuilderPage() {
 
                 await Promise.all([
                     loadFlows(),
-                    templateService.list().then(setTemplates)
+                    templateService.list().then(setTemplates),
                 ]);
             } catch (e) {
                 setError(apiError(e));
@@ -93,58 +94,46 @@ export default function BotBuilderPage() {
     const eligible = templates.filter((t) => quickReplyCount(t) > 0);
     const limitReached = limitInfo?.reached ?? false;
 
-    const startNew = () => {
-        if (limitReached) return;
-        setError("");
-        setInfo("");
-        setView("pick");
-    };
-
-    const startKeyword = () => {
+    const startCreate = () => {
         if (limitReached) return;
         setError("");
         setInfo("");
         setTemplate(null);
         setFlow(null);
-        setView("edit");
-    };
-
-    const choose = (t: TemplateResponse) => {
-        const existing = flows.find((f) => f.templateId === t.id) ?? null;
-        setTemplate(t);
-        setFlow(existing);
+        setEditorKey((k) => k + 1);
         setView("edit");
     };
 
     const edit = (f: BotFlowResponse) => {
-        if (f.templateId == null) {
-            setTemplate(null);
-            setFlow(f);
-            setError("");
-            setInfo("");
-            setView("edit");
-            return;
-        }
-
-        const t = templates.find((x) => x.id === f.templateId);
-
-        if (!t) {
-            setError("The template for this bot no longer exists in your account.");
-            return;
-        }
-
-        setTemplate(t);
-        setFlow(f);
         setError("");
         setInfo("");
+
+        if (f.templateId == null) {
+            setTemplate(null);
+        } else {
+            const t = templates.find((x) => x.id === f.templateId);
+
+            if (!t) {
+                setError("The template for this bot no longer exists in your account.");
+                return;
+            }
+
+            setTemplate(t);
+        }
+
+        setFlow(f);
+        setEditorKey((k) => k + 1);
         setView("edit");
     };
 
-    const save = async (name: string, active: boolean, graphJson: string) => {
+    const save = async (
+        name: string,
+        active: boolean,
+        graphJson: string,
+        templateId: TemplateResponse["id"] | null
+    ) => {
         setSaving(true);
         setError("");
-
-        const templateId = template?.id ?? null;
 
         try {
             const saved = flow
@@ -182,10 +171,9 @@ export default function BotBuilderPage() {
         }
     };
 
-
     if (view === "edit") {
         const initial: FlowInitial = {
-            name: flow?.name ?? (template ? `${template.name} bot` : "Keyword bot"),
+            name: flow?.name ?? (template ? `${template.name} bot` : "New bot"),
             active: flow?.active ?? true,
             graphJson: flow?.graphJson ?? null,
         };
@@ -193,8 +181,9 @@ export default function BotBuilderPage() {
         return (
             <div className="bb-page">
                 <FlowCanvas
-                    key={`${template?.id ?? "keyword"}-${flow?.id ?? "new"}`}
+                    key={editorKey}
                     template={template}
+                    templates={eligible}
                     initial={initial}
                     saving={saving}
                     error={error}
@@ -205,47 +194,6 @@ export default function BotBuilderPage() {
                     }}
                 />
                 {info && <div className="bb-info">{info}</div>}
-            </div>
-        );
-    }
-
-    if (view === "pick") {
-        return (
-            <div className="bb-page">
-                <div className="bb-head">
-                    <div>
-                        <h1>Step 1 · Select a template</h1>
-                        <p>Choose the template whose Quick Reply buttons should start the bot.</p>
-                    </div>
-                    <button className="bb-btn bb-btn-ghost" onClick={() => setView("list")}>← Back</button>
-                </div>
-
-                {eligible.length === 0 ? (
-                    <div className="bb-empty">
-                        <h3>No templates with Quick Reply buttons</h3>
-                        <p>Create a template with at least one Quick Reply button first, then come back.</p>
-                    </div>
-                ) : (
-                    <div className="bb-grid">
-                        {eligible.map((t) => {
-                            const has = flows.some((f) => f.templateId === t.id);
-
-                            return (
-                                <article key={t.id} className="bb-card" onClick={() => choose(t)}>
-                                    <div className="bb-card-top">
-                                        <h3>{t.name}</h3>
-                                        <span className={`bb-badge bb-s-${t.status.toLowerCase()}`}>{t.status}</span>
-                                    </div>
-                                    <p className="bb-snippet">{t.body}</p>
-                                    <div className="bb-card-foot">
-                                        <span>{quickReplyCount(t)} quick reply button(s)</span>
-                                        <strong>{has ? "Edit bot →" : "Design bot →"}</strong>
-                                    </div>
-                                </article>
-                            );
-                        })}
-                    </div>
-                )}
             </div>
         );
     }
@@ -261,26 +209,14 @@ export default function BotBuilderPage() {
                     </p>
                 </div>
 
-                <span
-                    className="bb-tip-wrap"
-                    style={{ display: "flex", gap: 10 }}
-                >
+                <span className="bb-tip-wrap">
                     <button
                         className="bb-btn bb-btn-primary"
-                        onClick={startNew}
+                        onClick={startCreate}
                         disabled={limitReached}
                         aria-disabled={limitReached}
                     >
-                        + Template bot
-                    </button>
-
-                    <button
-                        className="bb-btn bb-btn-primary"
-                        onClick={startKeyword}
-                        disabled={limitReached}
-                        aria-disabled={limitReached}
-                    >
-                        + Keyword bot
+                        + Create bot
                     </button>
 
                     {limitReached && (
@@ -300,8 +236,8 @@ export default function BotBuilderPage() {
                 <div className="bb-empty">
                     <h3>No bots yet</h3>
                     <p>
-                        Create a template bot to reply to button taps, or a keyword bot
-                        to reply when a customer sends words like “japan” or “price”.
+                        Create a bot that replies when a customer taps a template
+                        button, or sends a keyword like “japan” or “price”.
                     </p>
                 </div>
             ) : (

@@ -91,7 +91,7 @@ function Sidebar() {
         { name: "Campaigns", icon: "bi-megaphone", path: "/campaign" },
         { name: "Templates", icon: "bi-file-earmark-text", path: "/templates" },
         { name: "Custom Message", icon: "bi-basket", path: "/custom-message" },
-        { name: "Trigger", icon: "bi-link-45deg", path: "/trigger" },
+        // { name: "Trigger", icon: "bi-link-45deg", path: "/trigger" },
         { name: "Inbox", icon: "bi-inbox", path: "/inbox" }
     ];
 
