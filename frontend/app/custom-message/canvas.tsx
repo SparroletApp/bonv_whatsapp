@@ -79,6 +79,13 @@ export interface FlowInitial {
     graphJson: string | null;
 }
 
+export interface DraftPayload {
+    name: string;
+    active: boolean;
+    graphJson: string;
+    templateId: TemplateResponse["id"] | null;
+}
+
 interface Props {
     /** Template of an already-saved bot (used only to rebuild the canvas when editing). */
     template?: TemplateResponse | null;
@@ -87,6 +94,9 @@ interface Props {
     initial?: FlowInitial;
     saving?: boolean;
     error?: string;
+    /** Auto-save a draft while creating a new bot. */
+    autosave?: boolean;
+    onDraft?: (draft: DraftPayload) => void;
     onSave: (
         name: string,
         active: boolean,
@@ -97,6 +107,9 @@ interface Props {
 }
 
 const TEMPLATE_NODE_ID = "template-trigger";
+
+/** A draft is saved this long after the last change. */
+const DRAFT_DELAY_MS = 10_000;
 
 const uid = (prefix: string) =>
     `${prefix}_${Math.random().toString(36).slice(2, 8)}`;
@@ -1009,7 +1022,7 @@ function buildInitial(
     const savedNodes: Node[] = Array.isArray(saved.nodes) ? saved.nodes : [];
     const savedEdges: Edge[] = Array.isArray(saved.edges) ? saved.edges : [];
 
-    // New bot, keyword bot, or a saved graph that already carries its own template node.
+    // New bot, keyword bot, draft, or a saved graph that already carries its own template node.
     if (!template) {
         const nodes: Node[] = savedNodes.map((node) => ({
             ...node,
@@ -1146,6 +1159,8 @@ function Editor({
     initial,
     saving = false,
     error = "",
+    autosave = false,
+    onDraft,
     onSave,
     onBack,
 }: Props) {
@@ -1178,6 +1193,66 @@ function Editor({
     const selectedTemplateId = templateNode
         ? ((templateNode.data as any).templateId ?? null)
         : null;
+
+    /* ---------------- Draft auto-save ---------------- */
+
+    const onDraftRef = useRef(onDraft);
+    onDraftRef.current = onDraft;
+
+    const baselineRef = useRef<string | null>(null); // state when the editor opened
+    const lastDraftRef = useRef<string>(""); // last saved draft snapshot
+    const pendingRef = useRef<(() => void) | null>(null); // flushes a waiting draft
+
+    useEffect(() => {
+        if (!autosave) {
+            pendingRef.current = null;
+            return;
+        }
+
+        const tpl = nodes.find((n) => n.type === "template");
+
+        const payload: DraftPayload = {
+            name: name.trim(),
+            active,
+            graphJson: JSON.stringify(serialise(nodes, edges)),
+            templateId: tpl ? ((tpl.data as any).templateId ?? null) : null,
+        };
+
+        const snapshot = JSON.stringify(payload);
+
+        // First run = the state the editor opened with, nothing typed yet.
+        if (baselineRef.current === null) {
+            baselineRef.current = snapshot;
+            lastDraftRef.current = snapshot;
+            return;
+        }
+
+        if (snapshot === lastDraftRef.current || nodes.length === 0) return;
+
+        const run = () => {
+            lastDraftRef.current = snapshot;
+            pendingRef.current = null;
+            onDraftRef.current?.(payload);
+        };
+
+        pendingRef.current = run;
+
+        // Saved 10 seconds after the last change.
+        const timer = setTimeout(run, DRAFT_DELAY_MS);
+
+        return () => {
+            clearTimeout(timer);
+            pendingRef.current = null;
+        };
+    }, [nodes, edges, name, active, autosave]);
+
+    const handleBack = () => {
+        // Don't lose changes made in the last 10 seconds.
+        pendingRef.current?.();
+        onBack();
+    };
+
+    /* ------------------------------------------------- */
 
     const centre = () => {
         const rect = wrap.current?.getBoundingClientRect();
@@ -1356,7 +1431,7 @@ function Editor({
                 <button
                     type="button"
                     className="bb-btn bb-btn-ghost"
-                    onClick={onBack}
+                    onClick={handleBack}
                 >
                     ← Back
                 </button>

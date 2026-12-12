@@ -1196,3 +1196,13 @@
         max-width: 130px;
     }
 }
+
+.bb-drafts,
+.bb-published {
+    margin-top: 24px;
+}
+.bb-drafts h2,
+.bb-published h2 {
+    font-size: 16px;
+    margin-bottom: 10px;
+}

@@ -5,9 +5,48 @@ import "./custome-message.css";
 import templateService, { TemplateResponse } from "@/app/apiservice/templateservice";
 import botService, { BotFlowResponse, BotFlowLimit } from "@/app/apiservice/botservice";
 import { apiError } from "@/app/utils/apiError";
-import FlowCanvas, { FlowInitial } from "./canvas";
+import FlowCanvas, { FlowInitial, DraftPayload } from "./canvas";
 
 type View = "list" | "edit";
+
+interface BotDraft extends DraftPayload {
+    id: string;
+    updatedAt: string;
+}
+
+/* ---------------- Draft storage (per company, in this browser) ---------------- */
+
+const draftKey = () =>
+    `bb-drafts:${sessionStorage.getItem("companyId") ?? "none"}`;
+
+const readDrafts = (): BotDraft[] => {
+    try {
+        return JSON.parse(localStorage.getItem(draftKey()) ?? "[]");
+    } catch {
+        return [];
+    }
+};
+
+const writeDrafts = (list: BotDraft[]) =>
+    localStorage.setItem(draftKey(), JSON.stringify(list));
+
+const draftTrigger = (d: BotDraft): string => {
+    try {
+        const nodes: { type?: string; data?: any }[] =
+            JSON.parse(d.graphJson).nodes ?? [];
+
+        const tpl = nodes.find((n) => n.type === "template");
+        if (tpl) return tpl.data?.templateName ?? "Template";
+
+        if (nodes.some((n) => n.type === "keyword")) return "Keyword";
+    } catch {
+        /* ignore */
+    }
+
+    return "Not selected";
+};
+
+/* ------------------------------------------------------------------------------ */
 
 const quickReplyCount = (t: TemplateResponse): number => {
     try {
@@ -44,6 +83,10 @@ export default function BotBuilderPage() {
     const [currentPage, setCurrentPage] = useState(1);
     const [rowsPerPage, setRowsPerPage] = useState(10);
 
+    const [drafts, setDrafts] = useState<BotDraft[]>([]);
+    const [draftId, setDraftId] = useState<string | null>(null);
+    const [draftInitial, setDraftInitial] = useState<FlowInitial | null>(null);
+
     const totalPages = Math.max(1, Math.ceil(flows.length / rowsPerPage));
 
     const paginatedFlows = flows.slice(
@@ -74,6 +117,8 @@ export default function BotBuilderPage() {
     };
 
     useEffect(() => {
+        setDrafts(readDrafts());
+
         (async () => {
             try {
                 setLoading(true);
@@ -94,12 +139,63 @@ export default function BotBuilderPage() {
     const eligible = templates.filter((t) => quickReplyCount(t) > 0);
     const limitReached = limitInfo?.reached ?? false;
 
+    /* ---------------- Draft handlers ---------------- */
+
+    const saveDraft = (payload: DraftPayload) => {
+        if (!draftId) return;
+
+        const entry: BotDraft = {
+            ...payload,
+            id: draftId,
+            updatedAt: new Date().toISOString(),
+        };
+
+        const next = [entry, ...readDrafts().filter((d) => d.id !== draftId)];
+
+        writeDrafts(next);
+        setDrafts(next);
+        setInfo("Draft saved automatically.");
+    };
+
+    const deleteDraftById = (id: string) => {
+        const next = readDrafts().filter((d) => d.id !== id);
+
+        writeDrafts(next);
+        setDrafts(next);
+    };
+
+    const editDraft = (d: BotDraft) => {
+        setError("");
+        setInfo("");
+        setTemplate(null);
+        setFlow(null);
+        setDraftId(d.id);
+        setDraftInitial({
+            name: d.name,
+            active: d.active,
+            graphJson: d.graphJson,
+        });
+        setEditorKey((k) => k + 1);
+        setView("edit");
+    };
+
+    const removeDraft = (d: BotDraft) => {
+        if (!confirm(`Delete draft “${d.name || "Untitled"}”?`)) return;
+
+        deleteDraftById(d.id);
+        setInfo("Draft deleted.");
+    };
+
+    /* ---------------- Bot handlers ---------------- */
+
     const startCreate = () => {
         if (limitReached) return;
         setError("");
         setInfo("");
         setTemplate(null);
         setFlow(null);
+        setDraftId(`draft_${Date.now().toString(36)}`);
+        setDraftInitial(null);
         setEditorKey((k) => k + 1);
         setView("edit");
     };
@@ -122,6 +218,8 @@ export default function BotBuilderPage() {
         }
 
         setFlow(f);
+        setDraftId(null); // existing bots don't auto-save drafts
+        setDraftInitial(null);
         setEditorKey((k) => k + 1);
         setView("edit");
     };
@@ -141,6 +239,13 @@ export default function BotBuilderPage() {
                 : await botService.create({ name, templateId, graphJson, active });
 
             setFlow(saved);
+
+            // The bot is real now, so its draft is no longer needed.
+            if (draftId) {
+                deleteDraftById(draftId);
+                setDraftId(null);
+            }
+
             await loadFlows();
             setInfo(`Bot “${saved.name}” saved.`);
         } catch (e) {
@@ -172,11 +277,17 @@ export default function BotBuilderPage() {
     };
 
     if (view === "edit") {
-        const initial: FlowInitial = {
-            name: flow?.name ?? (template ? `${template.name} bot` : "New bot"),
-            active: flow?.active ?? true,
-            graphJson: flow?.graphJson ?? null,
-        };
+        const initial: FlowInitial = flow
+            ? {
+                name: flow.name,
+                active: flow.active,
+                graphJson: flow.graphJson ?? null,
+            }
+            : draftInitial ?? {
+                name: template ? `${template.name} bot` : "New bot",
+                active: true,
+                graphJson: null,
+            };
 
         return (
             <div className="bb-page">
@@ -187,6 +298,8 @@ export default function BotBuilderPage() {
                     initial={initial}
                     saving={saving}
                     error={error}
+                    autosave={!flow && !!draftId}
+                    onDraft={saveDraft}
                     onSave={save}
                     onBack={() => {
                         setView("list");
@@ -232,109 +345,164 @@ export default function BotBuilderPage() {
 
             {loading ? (
                 <p>Loading…</p>
-            ) : flows.length === 0 ? (
-                <div className="bb-empty">
-                    <h3>No bots yet</h3>
-                    <p>
-                        Create a bot that replies when a customer taps a template
-                        button, or sends a keyword like “japan” or “price”.
-                    </p>
-                </div>
             ) : (
                 <>
-                    <div className="bb-pagination-top">
-                        <div className="bb-rows-select">
-                            <label htmlFor="bb-rows">Rows per page:</label>
-                            <select
-                                id="bb-rows"
-                                value={rowsPerPage}
-                                onChange={(e) => {
-                                    setRowsPerPage(Number(e.target.value));
-                                    setCurrentPage(1);
-                                }}
-                            >
-                                <option value={5}>5</option>
-                                <option value={10}>10</option>
-                                <option value={25}>25</option>
-                                <option value={50}>50</option>
-                            </select>
-                        </div>
+                    {/* ---------------- Drafts ---------------- */}
+                    {drafts.length > 0 && (
+                        <section className="bb-drafts">
+                            <h2>Drafts ({drafts.length})</h2>
 
-                        <span>
-                            Showing {startRow}–{endRow} of {flows.length} bots
-                        </span>
-                    </div>
+                            <table className="bb-table">
+                                <thead>
+                                    <tr>
+                                        <th>Draft</th>
+                                        <th>Starts from</th>
+                                        <th>Last edited</th>
+                                        <th />
+                                    </tr>
+                                </thead>
 
-                    <table className="bb-table">
-                        <thead>
-                            <tr>
-                                <th>Bot</th>
-                                <th>Starts from</th>
-                                <th>Status</th>
-                                <th>Updated</th>
-                                <th />
-                            </tr>
-                        </thead>
+                                <tbody>
+                                    {drafts.map((d) => (
+                                        <tr key={d.id}>
+                                            <td>
+                                                <strong>{d.name || "Untitled"}</strong>{" "}
+                                                <em>(draft)</em>
+                                            </td>
+                                            <td>{draftTrigger(d)}</td>
+                                            <td>{new Date(d.updatedAt).toLocaleString()}</td>
+                                            <td className="bb-actions">
+                                                <button
+                                                    className="bb-btn bb-btn-ghost"
+                                                    onClick={() => editDraft(d)}
+                                                >
+                                                    Continue
+                                                </button>
 
-                        <tbody>
-                            {paginatedFlows.map((f) => (
-                                <tr key={f.id}>
-                                    <td><strong>{f.name}</strong></td>
-                                    <td>{f.templateName ?? "Keyword"}</td>
-                                    <td>
-                                        <label className="bb-switch">
-                                            <input
-                                                type="checkbox"
-                                                checked={f.active}
-                                                onChange={() => toggle(f)}
-                                            />
-                                            <span>{f.active ? "Active" : "Paused"}</span>
-                                        </label>
-                                    </td>
-                                    <td>{new Date(f.updatedAt).toLocaleString()}</td>
-                                    <td className="bb-actions">
-                                        <button
-                                            className="bb-btn bb-btn-ghost"
-                                            onClick={() => edit(f)}
-                                        >
-                                            Edit
-                                        </button>
+                                                <button
+                                                    className="bb-btn bb-btn-danger"
+                                                    onClick={() => removeDraft(d)}
+                                                >
+                                                    Delete
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </section>
+                    )}
 
-                                        <button
-                                            className="bb-btn bb-btn-danger"
-                                            onClick={() => remove(f)}
-                                        >
-                                            Delete
-                                        </button>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
+                    {/* ---------------- Published bots ---------------- */}
+                    {flows.length === 0 ? (
+                        drafts.length === 0 && (
+                            <div className="bb-empty">
+                                <h3>No bots yet</h3>
+                                <p>
+                                    Create a bot that replies when a customer taps a template
+                                    button, or sends a keyword like “japan” or “price”.
+                                </p>
+                            </div>
+                        )
+                    ) : (
+                        <section className="bb-published">
+                            <h2>Published bots</h2>
 
-                    <div className="bb-pagination-bottom">
-                        <span>
-                            Page {currentPage} of {totalPages}
-                        </span>
+                            <div className="bb-pagination-top">
+                                <div className="bb-rows-select">
+                                    <label htmlFor="bb-rows">Rows per page:</label>
+                                    <select
+                                        id="bb-rows"
+                                        value={rowsPerPage}
+                                        onChange={(e) => {
+                                            setRowsPerPage(Number(e.target.value));
+                                            setCurrentPage(1);
+                                        }}
+                                    >
+                                        <option value={5}>5</option>
+                                        <option value={10}>10</option>
+                                        <option value={25}>25</option>
+                                        <option value={50}>50</option>
+                                    </select>
+                                </div>
 
-                        <div className="bb-pagination-buttons">
-                            <button
-                                className="bb-btn bb-btn-ghost"
-                                disabled={currentPage === 1}
-                                onClick={() => setCurrentPage((p) => p - 1)}
-                            >
-                                Previous
-                            </button>
+                                <span>
+                                    Showing {startRow}–{endRow} of {flows.length} bots
+                                </span>
+                            </div>
 
-                            <button
-                                className="bb-btn bb-btn-ghost"
-                                disabled={currentPage >= totalPages}
-                                onClick={() => setCurrentPage((p) => p + 1)}
-                            >
-                                Next
-                            </button>
-                        </div>
-                    </div>
+                            <table className="bb-table">
+                                <thead>
+                                    <tr>
+                                        <th>Bot</th>
+                                        <th>Starts from</th>
+                                        <th>Status</th>
+                                        <th>Updated</th>
+                                        <th />
+                                    </tr>
+                                </thead>
+
+                                <tbody>
+                                    {paginatedFlows.map((f) => (
+                                        <tr key={f.id}>
+                                            <td><strong>{f.name}</strong></td>
+                                            <td>{f.templateName ?? "Keyword"}</td>
+                                            <td>
+                                                <label className="bb-switch">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={f.active}
+                                                        onChange={() => toggle(f)}
+                                                    />
+                                                    <span>{f.active ? "Active" : "Paused"}</span>
+                                                </label>
+                                            </td>
+                                            <td>{new Date(f.updatedAt).toLocaleString()}</td>
+                                            <td className="bb-actions">
+                                                <button
+                                                    className="bb-btn bb-btn-ghost"
+                                                    onClick={() => edit(f)}
+                                                >
+                                                    Edit
+                                                </button>
+
+                                                <button
+                                                    className="bb-btn bb-btn-danger"
+                                                    onClick={() => remove(f)}
+                                                >
+                                                    Delete
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+
+                            <div className="bb-pagination-bottom">
+                                <span>
+                                    Page {currentPage} of {totalPages}
+                                </span>
+
+                                <div className="bb-pagination-buttons">
+                                    <button
+                                        className="bb-btn bb-btn-ghost"
+                                        disabled={currentPage === 1}
+                                        onClick={() => setCurrentPage((p) => p - 1)}
+                                    >
+                                        Previous
+                                    </button>
+
+                                    <button
+                                        className="bb-btn bb-btn-ghost"
+                                        disabled={currentPage >= totalPages}
+                                        onClick={() => setCurrentPage((p) => p + 1)}
+                                    >
+                                        Next
+                                    </button>
+                                </div>
+                            </div>
+                        </section>
+                    )}
                 </>
             )}
         </div>
