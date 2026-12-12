@@ -2959,6 +2959,159 @@
     font-size: 15px;
 }
 
+
+/* ================================
+   WHATSAPP CHAT HEADER ACTIONS
+================================ */
+
+.wa-chat-header-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    flex-shrink: 0;
+}
+
+/* Claim, Release and Edit icon buttons */
+.wa-chat-header-actions > button:not(.wa-add-contact-header-btn) {
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
+    padding: 0;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    border: 1px solid #dce7e3;
+    border-radius: 9px;
+
+    background: #ffffff;
+    color: #064e45;
+
+    font-size: 16px;
+    cursor: pointer;
+
+    transition: all 0.2s ease;
+}
+
+/* Icon hover */
+.wa-chat-header-actions > button:not(.wa-add-contact-header-btn):hover {
+    background: #064e45;
+    border-color: #064e45;
+    color: #ffffff;
+    box-shadow: 0 3px 8px rgba(6, 78, 69, 0.15);
+}
+
+/* Disabled buttons */
+.wa-chat-header-actions button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    box-shadow: none;
+}
+
+/* ================================
+   ADD CONTACT BUTTON
+================================ */
+
+.wa-chat-header-actions .wa-add-contact-header-btn {
+    min-height: 38px;
+    padding: 0 14px;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+
+    border: 1px solid #064e45;
+    border-radius: 9px;
+
+    background: #064e45;
+    color: #ffffff;
+
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.wa-chat-header-actions .wa-add-contact-header-btn i {
+    font-size: 15px;
+    line-height: 1;
+}
+
+.wa-chat-header-actions .wa-add-contact-header-btn:hover {
+    background: #043c35;
+    border-color: #043c35;
+    color: #ffffff;
+    box-shadow: 0 3px 9px rgba(6, 78, 69, 0.2);
+    transform: translateY(-1px);
+}
+
+.wa-chat-header-actions .wa-add-contact-header-btn:active {
+    transform: scale(0.97);
+}
+
+/* ================================
+   ASSIGN SELECT
+================================ */
+
+.wa-chat-header-actions .wa-assign-select {
+    height: 38px;
+    max-width: 155px;
+    padding: 0 28px 0 10px;
+
+    border: 1px solid #dce7e3;
+    border-radius: 9px;
+
+    background-color: #ffffff;
+    color: #064e45;
+
+    font-size: 12px;
+    font-weight: 600;
+
+    outline: none;
+    cursor: pointer;
+}
+
+.wa-chat-header-actions .wa-assign-select:focus {
+    border-color: #064e45;
+    box-shadow: 0 0 0 3px rgba(6, 78, 69, 0.1);
+}
+
+/* ================================
+   MOBILE RESPONSIVE
+================================ */
+
+@media (max-width: 650px) {
+    .wa-chat-header-actions {
+        gap: 6px;
+    }
+
+    .wa-chat-header-actions > button:not(.wa-add-contact-header-btn) {
+        width: 34px;
+        height: 34px;
+        min-width: 34px;
+        font-size: 14px;
+    }
+
+    .wa-chat-header-actions .wa-add-contact-header-btn {
+        min-height: 34px;
+        padding: 0 9px;
+        gap: 5px;
+        font-size: 11px;
+    }
+
+    .wa-chat-header-actions .wa-assign-select {
+        max-width: 105px;
+        height: 34px;
+        font-size: 10px;
+    }
+}
+
+
 .wa-add-contact-header-btn:disabled {
     opacity: 0.6;
     cursor: not-allowed;
