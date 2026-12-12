@@ -2955,11 +2955,6 @@
     box-shadow: 0 0 0 3px rgba(6, 78, 69, 0.2);
 }
 
-.wa-add-contact-header-btn:hover {
-    background: #043c35;
-    border-color: #043c35;
-}
-
 .wa-add-contact-header-btn i {
     font-size: 15px;
 }
