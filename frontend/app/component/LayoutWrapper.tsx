@@ -52,7 +52,6 @@ export default function LayoutWrapper({
 
     const hideSidebar = isPublicLogin;
 
-    // LOAD ACTIVE PLANS
     const loadPlans = useCallback(async () => {
         try {
             const activePlans = await plansService.getActive();
@@ -67,11 +66,9 @@ export default function LayoutWrapper({
         }
     }, []);
 
-    // CHECK SUBSCRIPTION AND AUTHENTICATION
     const checkSubscription = useCallback(async () => {
         const token = sessionStorage.getItem("access_token");
 
-        // FIRST: NO TOKEN
         if (!token || !token.trim()) {
             sessionStorage.clear();
 
@@ -81,7 +78,6 @@ export default function LayoutWrapper({
             setSelectedPlan(null);
             setStatus("ACTIVE");
 
-            // Preserve separate login routes
             if (!isPublicLogin) {
                 router.replace(
                     pathname.startsWith("/super-admin")
@@ -93,14 +89,12 @@ export default function LayoutWrapper({
             return;
         }
 
-        // SECOND: CHECK ROLE
         const currentRole = (
             sessionStorage.getItem("role") || ""
         ).toUpperCase();
 
         setRole(currentRole);
 
-        // THIRD: ADMIN DOES NOT NEED SUBSCRIPTION
         if (currentRole === "ADMIN") {
             setStatus("ACTIVE");
             setPlans([]);
@@ -108,7 +102,6 @@ export default function LayoutWrapper({
             return;
         }
 
-        // OTHER ROLES DO NOT NEED SUBSCRIPTION
         if (
             currentRole !== "MANAGER" &&
             currentRole !== "STAFF"
@@ -117,7 +110,6 @@ export default function LayoutWrapper({
             return;
         }
 
-        // FOURTH: CHECK COMPANY ID
         const companyId = sessionStorage.getItem("companyId");
 
         if (
@@ -136,7 +128,6 @@ export default function LayoutWrapper({
         setStatus("CHECKING");
         setError("");
 
-        // FIFTH: CHECK ACTIVE SUBSCRIPTION
         try {
             const subscription: SubscriptionResponseDto =
                 await subscriptionService.getActive(
@@ -178,12 +169,10 @@ export default function LayoutWrapper({
 
     }, [loadPlans, router, pathname, isPublicLogin]);
 
-    // RUN AUTHENTICATION / SUBSCRIPTION CHECK
     useEffect(() => {
         checkSubscription();
     }, [checkSubscription]);
 
-    // VERIFY RAZORPAY PAYMENT
     const verifyPayment = async (
         payload: PaymentVerifyRequestDto
     ) => {
@@ -248,7 +237,6 @@ export default function LayoutWrapper({
         }
     };
 
-    // HANDLE RAZORPAY PAYMENT
     const handlePayment = async () => {
         const companyId = Number(
             sessionStorage.getItem("companyId")
@@ -341,7 +329,6 @@ export default function LayoutWrapper({
         role === "MANAGER" ||
         role === "STAFF";
 
-    // SUBSCRIPTION LOADING
     if (
         status === "CHECKING" &&
         !isPublicLogin

@@ -109,7 +109,7 @@ interface Props {
 const TEMPLATE_NODE_ID = "template-trigger";
 
 /** A draft is saved this long after the last change. */
-const DRAFT_DELAY_MS = 10_000;
+const DRAFT_DELAY_MS = 5_000;
 
 const uid = (prefix: string) =>
     `${prefix}_${Math.random().toString(36).slice(2, 8)}`;
