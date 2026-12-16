@@ -33,6 +33,7 @@ export default function LayoutWrapper({
 }) {
     const pathname = usePathname();
     const router = useRouter();
+
     const [role, setRole] = useState("");
     const [status, setStatus] = useState<CheckStatus>("CHECKING");
 
@@ -42,11 +43,16 @@ export default function LayoutWrapper({
     const [error, setError] = useState("");
     const [paymentLoading, setPaymentLoading] = useState(false);
 
-    const hideSidebar =
+    const isSuperAdminLogin = pathname === "/super-admin/login";
+
+    const isPublicLogin =
         pathname === "/" ||
         pathname === "/super-admin/login" ||
         pathname === "/forget-password";
 
+    const hideSidebar = isPublicLogin;
+
+    // LOAD ACTIVE PLANS
     const loadPlans = useCallback(async () => {
         try {
             const activePlans = await plansService.getActive();
@@ -54,16 +60,18 @@ export default function LayoutWrapper({
             setPlans(activePlans || []);
             setStatus("LOCKED");
         } catch {
-            setError("Unable to load subscription plans. Please try again.");
+            setError(
+                "Unable to load subscription plans. Please try again."
+            );
             setStatus("ERROR");
         }
     }, []);
 
-
+    // CHECK SUBSCRIPTION AND AUTHENTICATION
     const checkSubscription = useCallback(async () => {
-        // FIRST: Check access token
         const token = sessionStorage.getItem("access_token");
 
+        // FIRST: NO TOKEN
         if (!token || !token.trim()) {
             sessionStorage.clear();
 
@@ -73,38 +81,54 @@ export default function LayoutWrapper({
             setSelectedPlan(null);
             setStatus("ACTIVE");
 
-            router.replace("/");
+            // Preserve separate login routes
+            if (!isPublicLogin) {
+                router.replace(
+                    pathname.startsWith("/super-admin")
+                        ? "/super-admin/login"
+                        : "/"
+                );
+            }
+
             return;
         }
 
-        // SECOND: Check user role
+        // SECOND: CHECK ROLE
         const currentRole = (
             sessionStorage.getItem("role") || ""
         ).toUpperCase();
 
         setRole(currentRole);
 
-        // ADMIN does not need subscription verification
+        // THIRD: ADMIN DOES NOT NEED SUBSCRIPTION
         if (currentRole === "ADMIN") {
             setStatus("ACTIVE");
+            setPlans([]);
+            setSelectedPlan(null);
             return;
         }
 
-        // Other roles do not need subscription verification
-        if (currentRole !== "MANAGER" && currentRole !== "STAFF") {
+        // OTHER ROLES DO NOT NEED SUBSCRIPTION
+        if (
+            currentRole !== "MANAGER" &&
+            currentRole !== "STAFF"
+        ) {
             setStatus("ACTIVE");
             return;
         }
 
+        // FOURTH: CHECK COMPANY ID
         const companyId = sessionStorage.getItem("companyId");
 
         if (
             !companyId ||
-            !Number.isInteger(Number(companyId)) ||
-            Number(companyId) <= 0
+            !/^[1-9]\d*$/.test(companyId)
         ) {
             sessionStorage.clear();
+
+            setRole("");
             setStatus("ACTIVE");
+
             router.replace("/");
             return;
         }
@@ -112,10 +136,12 @@ export default function LayoutWrapper({
         setStatus("CHECKING");
         setError("");
 
-        // FOURTH: Check subscription
+        // FIFTH: CHECK ACTIVE SUBSCRIPTION
         try {
             const subscription: SubscriptionResponseDto =
-                await subscriptionService.getActive(Number(companyId));
+                await subscriptionService.getActive(
+                    Number(companyId)
+                );
 
             if (subscription?.status === "ACTIVE") {
                 setStatus("ACTIVE");
@@ -135,7 +161,10 @@ export default function LayoutWrapper({
 
             const httpStatus = apiError?.response?.status;
 
-            if (httpStatus === 404 || httpStatus === 204) {
+            if (
+                httpStatus === 404 ||
+                httpStatus === 204
+            ) {
                 await loadPlans();
                 return;
             }
@@ -146,13 +175,15 @@ export default function LayoutWrapper({
 
             setStatus("ERROR");
         }
-    }, [loadPlans, router]);
 
+    }, [loadPlans, router, pathname, isPublicLogin]);
 
+    // RUN AUTHENTICATION / SUBSCRIPTION CHECK
     useEffect(() => {
         checkSubscription();
     }, [checkSubscription]);
 
+    // VERIFY RAZORPAY PAYMENT
     const verifyPayment = async (
         payload: PaymentVerifyRequestDto
     ) => {
@@ -191,6 +222,7 @@ export default function LayoutWrapper({
 
                 await checkSubscription();
             }
+
         } catch (err: unknown) {
             const apiError = err as {
                 response?: {
@@ -210,11 +242,13 @@ export default function LayoutWrapper({
                     "Unable to verify your payment. Please contact support.",
                 confirmButtonColor: "#064e45",
             });
+
         } finally {
             setPaymentLoading(false);
         }
     };
 
+    // HANDLE RAZORPAY PAYMENT
     const handlePayment = async () => {
         const companyId = Number(
             sessionStorage.getItem("companyId")
@@ -227,13 +261,13 @@ export default function LayoutWrapper({
                 text: "Please select a subscription plan before proceeding.",
                 confirmButtonColor: "#064e45",
             });
+
             return;
         }
 
         try {
             setPaymentLoading(true);
             setError("");
-
 
             const scriptLoaded = await loadRazorpayScript();
 
@@ -249,12 +283,14 @@ export default function LayoutWrapper({
                     planId: selectedPlan,
                 });
 
-            if (!order?.razorpayOrderId || !order?.razorpayKeyId) {
+            if (
+                !order?.razorpayOrderId ||
+                !order?.razorpayKeyId
+            ) {
                 throw new Error(
                     "Invalid payment order received from the server."
                 );
             }
-
 
             paymentService.openCheckout(order, {
                 onSuccess: async (payload) => {
@@ -276,6 +312,7 @@ export default function LayoutWrapper({
                     });
                 },
             });
+
         } catch (err: unknown) {
             const apiError = err as {
                 response?: {
@@ -301,11 +338,13 @@ export default function LayoutWrapper({
     };
 
     const shouldCheck =
-        role === "MANAGER" || role === "STAFF";
+        role === "MANAGER" ||
+        role === "STAFF";
 
+    // SUBSCRIPTION LOADING
     if (
-        (status === "CHECKING" && role !== "ADMIN") ||
-        (!role && status === "CHECKING")
+        status === "CHECKING" &&
+        !isPublicLogin
     ) {
         return (
             <div className="subscription-loading">
@@ -318,13 +357,18 @@ export default function LayoutWrapper({
 
     return (
         <ProtectedRoute>
-            <div className={`app-layout ${hideSidebar ? "no-sidebar" : ""}`}>
+            <div
+                className={`app-layout ${
+                    hideSidebar ? "no-sidebar" : ""
+                }`}
+            >
                 {!hideSidebar && <Sidebar />}
 
                 <main className="main-content">
                     {children}
                 </main>
 
+                {/* SUBSCRIPTION LOCK */}
                 {shouldCheck && status !== "ACTIVE" && (
                     <div className="subscription-lock-overlay">
                         <div className="subscription-lock-content">
@@ -340,9 +384,11 @@ export default function LayoutWrapper({
                                 Choose a plan to unlock all Bonv features.
                             </p>
 
+                            {/* ERROR */}
                             {status === "ERROR" && (
                                 <div className="subscription-error">
                                     <i className="bi bi-exclamation-circle" />
+
                                     {error}
 
                                     <button
@@ -354,6 +400,7 @@ export default function LayoutWrapper({
                                 </div>
                             )}
 
+                            {/* PLANS */}
                             {status === "LOCKED" && (
                                 <>
                                     {plans.length === 0 ? (
@@ -365,20 +412,25 @@ export default function LayoutWrapper({
                                     ) : (
                                         <>
                                             <div className="subscription-plans-grid">
+
                                                 {plans.map((plan) => (
                                                     <div
                                                         key={plan.id}
-                                                        className={`subscription-plan-card ${selectedPlan === plan.id
+                                                        className={`subscription-plan-card ${
+                                                            selectedPlan === plan.id
                                                                 ? "selected"
                                                                 : ""
-                                                            }`}
-                                                        onClick={() =>
-                                                            !paymentLoading &&
-                                                            setSelectedPlan(plan.id)
-                                                        }
+                                                        }`}
+                                                        onClick={() => {
+                                                            if (!paymentLoading) {
+                                                                setSelectedPlan(plan.id);
+                                                            }
+                                                        }}
                                                     >
                                                         <div className="subscription-plan-header">
-                                                            <h3>{plan.planName}</h3>
+                                                            <h3>
+                                                                {plan.planName}
+                                                            </h3>
 
                                                             {selectedPlan === plan.id && (
                                                                 <i className="bi bi-check-circle-fill" />
@@ -387,9 +439,9 @@ export default function LayoutWrapper({
 
                                                         <div className="subscription-price">
                                                             ₹
-                                                            {Number(plan.price).toLocaleString(
-                                                                "en-IN"
-                                                            )}
+                                                            {Number(
+                                                                plan.price
+                                                            ).toLocaleString("en-IN")}
                                                         </div>
 
                                                         <p className="subscription-duration">
@@ -423,10 +475,13 @@ export default function LayoutWrapper({
                                                         </button>
                                                     </div>
                                                 ))}
+
                                             </div>
 
+                                            {/* PAYMENT */}
                                             {selectedPlan !== null && (
                                                 <div className="subscription-payment-section">
+
                                                     <div className="subscription-selected-info">
                                                         <i className="bi bi-check-circle-fill" />
 
@@ -455,6 +510,7 @@ export default function LayoutWrapper({
                                                         ) : (
                                                             <>
                                                                 <i className="bi bi-lock-fill" />
+
                                                                 Proceed to Payment — ₹
                                                                 {Number(
                                                                     plans.find(
@@ -470,6 +526,7 @@ export default function LayoutWrapper({
                                                         <i className="bi bi-shield-check" />
                                                         Secure payment powered by Razorpay
                                                     </p>
+
                                                 </div>
                                             )}
                                         </>
@@ -481,6 +538,7 @@ export default function LayoutWrapper({
                                 <i className="bi bi-shield-check" />
                                 Secure subscription management
                             </div>
+
                         </div>
                     </div>
                 )}
