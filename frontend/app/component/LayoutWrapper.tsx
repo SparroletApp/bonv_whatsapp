@@ -2,7 +2,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import Swal from "sweetalert2";
 
 import Sidebar from "../sidebar/page";
@@ -32,7 +32,7 @@ export default function LayoutWrapper({
     children: React.ReactNode;
 }) {
     const pathname = usePathname();
-
+    const router = useRouter();
     const [role, setRole] = useState("");
     const [status, setStatus] = useState<CheckStatus>("CHECKING");
 
@@ -59,24 +59,44 @@ export default function LayoutWrapper({
         }
     }, []);
 
+
     const checkSubscription = useCallback(async () => {
+        // FIRST: Check access token
+        const token = sessionStorage.getItem("access_token");
+
+        if (!token || !token.trim()) {
+            sessionStorage.clear();
+
+            setRole("");
+            setError("");
+            setPlans([]);
+            setSelectedPlan(null);
+            setStatus("ACTIVE");
+
+            router.replace("/");
+            return;
+        }
+
+        // SECOND: Check user role
         const currentRole = (
             sessionStorage.getItem("role") || ""
         ).toUpperCase();
 
         setRole(currentRole);
 
+        // ADMIN does not need subscription verification
         if (currentRole === "ADMIN") {
             setStatus("ACTIVE");
             return;
         }
 
-
+        // Other roles do not need subscription verification
         if (currentRole !== "MANAGER" && currentRole !== "STAFF") {
             setStatus("ACTIVE");
             return;
         }
 
+        // THIRD: Check company ID
         const companyId = sessionStorage.getItem("companyId");
 
         if (
@@ -84,14 +104,16 @@ export default function LayoutWrapper({
             !Number.isInteger(Number(companyId)) ||
             Number(companyId) <= 0
         ) {
-            setError("Company information is missing. Please login again.");
-            setStatus("ERROR");
+            sessionStorage.clear();
+            setStatus("ACTIVE");
+            router.replace("/");
             return;
         }
 
         setStatus("CHECKING");
         setError("");
 
+        // FOURTH: Check subscription
         try {
             const subscription: SubscriptionResponseDto =
                 await subscriptionService.getActive(Number(companyId));
@@ -104,6 +126,7 @@ export default function LayoutWrapper({
             }
 
             await loadPlans();
+
         } catch (err: unknown) {
             const apiError = err as {
                 response?: {
@@ -124,7 +147,8 @@ export default function LayoutWrapper({
 
             setStatus("ERROR");
         }
-    }, [loadPlans]);
+    }, [loadPlans, router]);
+
 
     useEffect(() => {
         checkSubscription();
@@ -345,11 +369,10 @@ export default function LayoutWrapper({
                                                 {plans.map((plan) => (
                                                     <div
                                                         key={plan.id}
-                                                        className={`subscription-plan-card ${
-                                                            selectedPlan === plan.id
+                                                        className={`subscription-plan-card ${selectedPlan === plan.id
                                                                 ? "selected"
                                                                 : ""
-                                                        }`}
+                                                            }`}
                                                         onClick={() =>
                                                             !paymentLoading &&
                                                             setSelectedPlan(plan.id)
