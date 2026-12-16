@@ -1049,7 +1049,155 @@ function Dashboard() {
                             ))}
                         </div>
 
-                        <div className="dashboard-middle">
+                       
+
+                        <div className="dashboard-bottom">
+                            <div className="dashboard-panel recent-activity-panel">
+                                <div className="panel-header">
+                                    <div>
+                                        <h3>Recent Activity</h3>
+                                        <p>Latest campaigns</p>
+                                    </div>
+
+                                    <button
+                                        className="view-all-btn"
+                                        onClick={() =>
+                                            nav.push(ROUTES.campaigns)
+                                        }
+                                    >
+                                        View All{" "}
+                                        <i className="bi bi-arrow-right"></i>
+                                    </button>
+                                </div>
+
+                                <div className="activity-table-wrapper">
+                                    <table className="activity-table">
+                                        <thead>
+                                            <tr>
+                                                <th>NAME</th>
+                                                <th>TEMPLATE</th>
+                                                <th>DATE</th>
+                                                <th>MESSAGES</th>
+                                                <th>STATUS</th>
+                                            </tr>
+                                        </thead>
+
+                                        <tbody>
+                                            {!loading && recent.length === 0 && (
+                                                <tr>
+                                                    <td
+                                                        colSpan={5}
+                                                        className="activity-empty"
+                                                    >
+                                                        No campaigns yet. Create
+                                                        your first campaign above.
+                                                    </td>
+                                                </tr>
+                                            )}
+
+                                            {recent.map((item) => (
+                                                <tr
+                                                    key={item.id}
+                                                    className="activity-row"
+                                                    onClick={() =>
+                                                        nav.push(ROUTES.campaigns)
+                                                    }
+                                                >
+                                                    <td>
+                                                        <div className="activity-name">
+                                                            <div className="activity-icon">
+                                                                <i className="bi bi-whatsapp"></i>
+                                                            </div>
+
+                                                            <strong>
+                                                                {item.name}
+                                                            </strong>
+                                                        </div>
+                                                    </td>
+
+                                                    <td>{item.templateName}</td>
+
+                                                    <td>
+                                                        {fmtDate(item.createdAt)}
+                                                    </td>
+
+                                                    <td>
+                                                        {num(item.sent)} /{" "}
+                                                        {num(item.total)}
+                                                    </td>
+
+                                                    <td>
+                                                        <span
+                                                            className={`activity-status ${item.status === "COMPLETED"
+                                                                    ? "completed"
+                                                                    : item.status === "FAILED"
+                                                                        ? "failed"
+                                                                        : "progress"
+                                                                }`}
+                                                        >
+                                                            {item.status === "COMPLETED"
+                                                                ? "Completed"
+                                                                : item.status === "FAILED"
+                                                                    ? "Failed"
+                                                                    : "In Progress"}
+                                                        </span>
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+
+                            <div className="dashboard-panel delivery-panel">
+                                <div className="panel-header">
+                                    <div>
+                                        <h3>Delivery Overview</h3>
+                                        <p>Message delivery performance</p>
+                                    </div>
+                                </div>
+
+                                <div className="delivery-chart">
+                                    <div
+                                        className="delivery-circle"
+                                        style={{
+                                            background: `conic-gradient(#25d366 ${circlePct * 3.6}deg, #fde2e2 0deg)`,
+                                        }}
+                                    >
+                                        <div className="delivery-circle-inner">
+                                            <h2>{circlePct}%</h2>
+                                            <span>Delivered</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="delivery-details">
+                                    <div>
+                                        <span>
+                                            <i className="legend-dot sent-dot"></i>{" "}
+                                            Delivered
+                                        </span>
+
+                                        <strong>
+                                            {num(totals.delivered)}
+                                        </strong>
+                                    </div>
+
+                                    <div>
+                                        <span>
+                                            <i className="legend-dot failed-dot"></i>{" "}
+                                            Failed ({failedPct}%)
+                                        </span>
+
+                                        <strong>
+                                            {num(totals.failed)}
+                                        </strong>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                         <div className="dashboard-middle">
                             <div className="dashboard-panel analytics-panel">
                                 <div className="panel-header">
                                     <div>
@@ -1207,152 +1355,6 @@ function Dashboard() {
 
                                         <i className="bi bi-arrow-up-right action-arrow"></i>
                                     </button>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div className="dashboard-bottom">
-                            <div className="dashboard-panel recent-activity-panel">
-                                <div className="panel-header">
-                                    <div>
-                                        <h3>Recent Activity</h3>
-                                        <p>Latest campaigns</p>
-                                    </div>
-
-                                    <button
-                                        className="view-all-btn"
-                                        onClick={() =>
-                                            nav.push(ROUTES.campaigns)
-                                        }
-                                    >
-                                        View All{" "}
-                                        <i className="bi bi-arrow-right"></i>
-                                    </button>
-                                </div>
-
-                                <div className="activity-table-wrapper">
-                                    <table className="activity-table">
-                                        <thead>
-                                            <tr>
-                                                <th>NAME</th>
-                                                <th>TEMPLATE</th>
-                                                <th>DATE</th>
-                                                <th>MESSAGES</th>
-                                                <th>STATUS</th>
-                                            </tr>
-                                        </thead>
-
-                                        <tbody>
-                                            {!loading && recent.length === 0 && (
-                                                <tr>
-                                                    <td
-                                                        colSpan={5}
-                                                        className="activity-empty"
-                                                    >
-                                                        No campaigns yet. Create
-                                                        your first campaign above.
-                                                    </td>
-                                                </tr>
-                                            )}
-
-                                            {recent.map((item) => (
-                                                <tr
-                                                    key={item.id}
-                                                    className="activity-row"
-                                                    onClick={() =>
-                                                        nav.push(ROUTES.campaigns)
-                                                    }
-                                                >
-                                                    <td>
-                                                        <div className="activity-name">
-                                                            <div className="activity-icon">
-                                                                <i className="bi bi-whatsapp"></i>
-                                                            </div>
-
-                                                            <strong>
-                                                                {item.name}
-                                                            </strong>
-                                                        </div>
-                                                    </td>
-
-                                                    <td>{item.templateName}</td>
-
-                                                    <td>
-                                                        {fmtDate(item.createdAt)}
-                                                    </td>
-
-                                                    <td>
-                                                        {num(item.sent)} /{" "}
-                                                        {num(item.total)}
-                                                    </td>
-
-                                                    <td>
-                                                        <span
-                                                            className={`activity-status ${item.status === "COMPLETED"
-                                                                    ? "completed"
-                                                                    : item.status === "FAILED"
-                                                                        ? "failed"
-                                                                        : "progress"
-                                                                }`}
-                                                        >
-                                                            {item.status === "COMPLETED"
-                                                                ? "Completed"
-                                                                : item.status === "FAILED"
-                                                                    ? "Failed"
-                                                                    : "In Progress"}
-                                                        </span>
-                                                    </td>
-                                                </tr>
-                                            ))}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </div>
-
-                            <div className="dashboard-panel delivery-panel">
-                                <div className="panel-header">
-                                    <div>
-                                        <h3>Delivery Overview</h3>
-                                        <p>Message delivery performance</p>
-                                    </div>
-                                </div>
-
-                                <div className="delivery-chart">
-                                    <div
-                                        className="delivery-circle"
-                                        style={{
-                                            background: `conic-gradient(#25d366 ${circlePct * 3.6}deg, #fde2e2 0deg)`,
-                                        }}
-                                    >
-                                        <div className="delivery-circle-inner">
-                                            <h2>{circlePct}%</h2>
-                                            <span>Delivered</span>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div className="delivery-details">
-                                    <div>
-                                        <span>
-                                            <i className="legend-dot sent-dot"></i>{" "}
-                                            Delivered
-                                        </span>
-
-                                        <strong>
-                                            {num(totals.delivered)}
-                                        </strong>
-                                    </div>
-
-                                    <div>
-                                        <span>
-                                            <i className="legend-dot failed-dot"></i>{" "}
-                                            Failed ({failedPct}%)
-                                        </span>
-
-                                        <strong>
-                                            {num(totals.failed)}
-                                        </strong>
-                                    </div>
                                 </div>
                             </div>
                         </div>

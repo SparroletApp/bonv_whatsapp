@@ -87,14 +87,11 @@ export interface DraftPayload {
 }
 
 interface Props {
-    /** Template of an already-saved bot (used only to rebuild the canvas when editing). */
     template?: TemplateResponse | null;
-    /** Templates (with quick reply buttons) shown in the sidebar. */
     templates?: TemplateResponse[];
     initial?: FlowInitial;
     saving?: boolean;
     error?: string;
-    /** Auto-save a draft while creating a new bot. */
     autosave?: boolean;
     onDraft?: (draft: DraftPayload) => void;
     onSave: (
@@ -108,15 +105,11 @@ interface Props {
 
 const TEMPLATE_NODE_ID = "template-trigger";
 
-/** A draft is saved this long after the last change. */
 const DRAFT_DELAY_MS = 1_000;
 
 const uid = (prefix: string) =>
     `${prefix}_${Math.random().toString(36).slice(2, 8)}`;
 
-/* ------------------------------------------------------------------ */
-/*  Shared node pieces                                                 */
-/* ------------------------------------------------------------------ */
 
 function Shell({
     id,
@@ -185,10 +178,6 @@ function TriggerDelete({ id }: { id: string }) {
         </button>
     );
 }
-
-/* ------------------------------------------------------------------ */
-/*  Trigger nodes                                                      */
-/* ------------------------------------------------------------------ */
 
 function TemplateNode({ id, data }: NodeProps) {
     const d = data as unknown as {
@@ -270,9 +259,6 @@ function KeywordNode({ id, data }: NodeProps) {
     );
 }
 
-/* ------------------------------------------------------------------ */
-/*  Message nodes                                                      */
-/* ------------------------------------------------------------------ */
 
 function TextNode({ id, data }: NodeProps) {
     const d = data as unknown as TextData;
@@ -585,10 +571,6 @@ function VideoNode({ id, data }: NodeProps) {
     );
 }
 
-/* ------------------------------------------------------------------ */
-/*  Choice / input / logic nodes                                       */
-/* ------------------------------------------------------------------ */
-
 function QuickReplyNode({ id, data }: NodeProps) {
     const d = data as unknown as QuickReplyData;
     const buttons = d.buttons ?? [];
@@ -852,10 +834,6 @@ function ConditionNode({ id, data }: NodeProps) {
         </Shell>
     );
 }
-
-/* ------------------------------------------------------------------ */
-/*  Registry / palette / helpers                                       */
-/* ------------------------------------------------------------------ */
 
 const nodeTypes = {
     template: TemplateNode,
@@ -1146,10 +1124,6 @@ function serialise(nodes: Node[], edges: Edge[]) {
             })),
     };
 }
-
-/* ------------------------------------------------------------------ */
-/*  Editor                                                             */
-/* ------------------------------------------------------------------ */
 
 function Editor({
     template,

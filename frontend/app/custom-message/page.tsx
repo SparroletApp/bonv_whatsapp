@@ -16,7 +16,6 @@ interface BotDraft extends DraftPayload {
     updatedAt: string;
 }
 
-/* ---------------- Draft storage (per company, in this browser) ---------------- */
 
 const draftKey = () =>
     `bb-drafts:${sessionStorage.getItem("companyId") ?? "none"}`;
@@ -42,13 +41,11 @@ const draftTrigger = (d: BotDraft): string => {
 
         if (nodes.some((n) => n.type === "keyword")) return "Keyword";
     } catch {
-        /* ignore */
     }
 
     return "Not selected";
 };
 
-/* ------------------------------------------------------------------------------ */
 
 const quickReplyCount = (t: TemplateResponse): number => {
     try {
@@ -149,7 +146,6 @@ export default function BotBuilderPage() {
     const eligible = templates.filter((t) => quickReplyCount(t) > 0);
     const limitReached = limitInfo?.reached ?? false;
 
-    /* ---------------- Draft handlers ---------------- */
 
     const saveDraft = (payload: DraftPayload) => {
         if (!draftId) return;
@@ -216,7 +212,6 @@ export default function BotBuilderPage() {
         });
     };
 
-    /* ---------------- Bot handlers ---------------- */
 
     const startCreate = () => {
         if (limitReached) return;
@@ -400,7 +395,6 @@ export default function BotBuilderPage() {
                 <p>Loading…</p>
             ) : (
                 <>
-                    {/* ---------------- Tabs ---------------- */}
                     <div className="bb-tabs" role="tablist">
                         <button
                             type="button"
@@ -425,7 +419,6 @@ export default function BotBuilderPage() {
                         </button>
                     </div>
 
-                    {/* ---------------- Drafts tab ---------------- */}
                     {tab === "drafts" &&
                         (drafts.length === 0 ? (
                             <div className="bb-empty">
@@ -478,7 +471,6 @@ export default function BotBuilderPage() {
                             </section>
                         ))}
 
-                    {/* ---------------- Published tab ---------------- */}
                     {tab === "published" &&
                         (flows.length === 0 ? (
                             <div className="bb-empty">

@@ -355,7 +355,6 @@ export default function LayoutWrapper({
                     {children}
                 </main>
 
-                {/* SUBSCRIPTION LOCK */}
                 {shouldCheck && status !== "ACTIVE" && (
                     <div className="subscription-lock-overlay">
                         <div className="subscription-lock-content">
@@ -371,7 +370,6 @@ export default function LayoutWrapper({
                                 Choose a plan to unlock all Bonv features.
                             </p>
 
-                            {/* ERROR */}
                             {status === "ERROR" && (
                                 <div className="subscription-error">
                                     <i className="bi bi-exclamation-circle" />
@@ -387,7 +385,6 @@ export default function LayoutWrapper({
                                 </div>
                             )}
 
-                            {/* PLANS */}
                             {status === "LOCKED" && (
                                 <>
                                     {plans.length === 0 ? (
@@ -465,7 +462,6 @@ export default function LayoutWrapper({
 
                                             </div>
 
-                                            {/* PAYMENT */}
                                             {selectedPlan !== null && (
                                                 <div className="subscription-payment-section">
 
