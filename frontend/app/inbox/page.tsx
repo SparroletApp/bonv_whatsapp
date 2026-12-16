@@ -1991,7 +1991,7 @@ export default function InboxPage() {
                                                 title="New chat"
                                                 onClick={openNewChat}
                                             >
-                                                <i className="bi bi-chat-square-plus"></i>
+                                             <i className="bi bi-plus-lg"></i>
                                             </button>
                                         </div>
 
