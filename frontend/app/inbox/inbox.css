@@ -119,10 +119,14 @@
     transition: all .2s ease;
 }
 
-.wa-top-actions button i,
+
 .wa-chat-header-actions button:not(.wa-add-contact-header-btn) i {
     color: inherit;
     line-height: 1;
+}
+
+.wa-top-actions button i{
+    color: #043c35;
 }
 
 .wa-top-actions button:hover,
