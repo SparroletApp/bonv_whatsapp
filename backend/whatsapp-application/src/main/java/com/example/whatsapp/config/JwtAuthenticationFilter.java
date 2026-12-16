@@ -1,4 +1,3 @@
-
 package com.example.whatsapp.config;
 
 import com.example.whatsapp.service.JwtService;
@@ -35,6 +34,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         String authHeader = request.getHeader("Authorization");
 
+        // No token: continue to Spring Security authorization
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
             filterChain.doFilter(request, response);
             return;
@@ -43,6 +43,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         try {
             String token = authHeader.substring(7);
 
+            // Validate JWT signature and subject
             if (jwtService.isTokenValid(token)
                     && SecurityContextHolder.getContext()
                     .getAuthentication() == null) {
