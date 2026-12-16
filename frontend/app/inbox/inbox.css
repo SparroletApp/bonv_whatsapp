@@ -1,6 +1,3 @@
-/* ==========================================================
-   WhatsApp Inbox
-   ========================================================== */
 
 .wa-app {
     display: flex;
@@ -31,10 +28,6 @@
         opacity: .25;
     }
 }
-
-/* ==========================================================
-   Sidebar
-   ========================================================== */
 
 .wa-sidebar {
     width: 360px;
@@ -93,7 +86,6 @@
     color: #879992;
 }
 
-/* ---------- icon buttons (sidebar top + chat header) ---------- */
 
 .wa-top-actions {
     display: flex;
@@ -147,7 +139,6 @@
     color: #4f665c;
 }
 
-/* ---------- search ---------- */
 
 .wa-search-area {
     padding: 16px 15px 10px;
@@ -202,7 +193,6 @@
     color: #075c49;
 }
 
-/* ---------- filters ---------- */
 
 .wa-filter-loading {
     padding: 4px 14px;
@@ -336,12 +326,10 @@
     color: #fff;
 }
 
-/* ---------- conversation list ---------- */
-
 .wa-conversation-list {
     flex: 1;
     min-height: 0;
-    max-height: 500px;
+    max-height: 430px;
     overflow-y: auto;
     overflow-x: hidden;
     padding: 5px 9px;
@@ -583,8 +571,6 @@
     line-height: 1.6;
 }
 
-/* ---------- sidebar footer ---------- */
-
 .wa-sidebar-footer {
     display: flex;
     align-items: center;
@@ -634,10 +620,6 @@
     background: #08765d;
     transform: translateY(-2px);
 }
-
-/* ==========================================================
-   New chat (contact picker)
-   ========================================================== */
 
 .wa-newchat {
     display: flex;
@@ -756,10 +738,6 @@
     animation: waContactSpin .7s linear infinite;
 }
 
-/* ==========================================================
-   Chat panel
-   ========================================================== */
-
 .wa-chat-panel {
     flex: 1;
     min-width: 0;
@@ -852,7 +830,6 @@
     cursor: not-allowed;
 }
 
-/* "Add to Contact" button (unchanged) */
 .wa-add-contact-header-btn {
     background-color: #064e45;
     color: #ffffff;
@@ -884,7 +861,6 @@
     cursor: not-allowed;
 }
 
-/* ---------- messages ---------- */
 
 .wa-chat-messages {
     flex: 1;
@@ -1036,7 +1012,6 @@
     border-bottom: none;
 }
 
-/* ---------- media ---------- */
 
 .wa-media-image {
     max-width: 260px;
@@ -1095,7 +1070,6 @@
     color: #dc5555;
 }
 
-/* ---------- notices ---------- */
 
 .wa-chat-error {
     padding: 10px 16px;
@@ -1130,10 +1104,6 @@
 .wa-window-closed i {
     margin-right: 6px;
 }
-
-/* ==========================================================
-   Composer
-   ========================================================== */
 
 .wa-composer {
     min-height: 82px;
@@ -1340,10 +1310,6 @@
     animation: wa-blink 1s infinite;
 }
 
-/* ==========================================================
-   Welcome screen
-   ========================================================== */
-
 .wa-welcome-screen {
     flex: 1;
     display: flex;
@@ -1413,10 +1379,6 @@
 .wa-welcome-bottom i {
     margin-right: 6px;
 }
-
-/* ==========================================================
-   Template modal
-   ========================================================== */
 
 .wa-template-header-btn {
     display: flex;
@@ -1786,10 +1748,6 @@
     border-radius: 50%;
     animation: waInboxSpin .7s linear infinite;
 }
-
-/* ==========================================================
-   Responsive
-   ========================================================== */
 
 @media (max-width: 900px) {
     .wa-sidebar {

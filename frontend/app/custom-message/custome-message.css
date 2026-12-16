@@ -1,6 +1,3 @@
-/* ==========================================================
-   Bot builder – page
-   ========================================================== */
 
 .bb-page {
     width: 100%;
@@ -43,7 +40,6 @@
     line-height: 1.5;
 }
 
-/* ---------- buttons ---------- */
 
 .bb-page .bb-btn {
     display: inline-flex;
@@ -107,7 +103,6 @@
     pointer-events: none;
 }
 
-/* ---------- alerts / empty ---------- */
 
 .bb-page .bb-alert {
     margin: 15px 0;
@@ -174,7 +169,6 @@
     line-height: 1.6;
 }
 
-/* ---------- bots table ---------- */
 
 .bb-table {
     width: 100%;
@@ -273,7 +267,6 @@
     cursor: pointer;
 }
 
-/* ---------- pagination ---------- */
 
 .bb-pagination-top {
     display: flex;
@@ -324,7 +317,6 @@
     cursor: not-allowed;
 }
 
-/* ---------- limit tooltip ---------- */
 
 .bb-tip-wrap {
     position: relative;
@@ -360,10 +352,6 @@
     visibility: visible;
     transform: translateY(0);
 }
-
-/* ==========================================================
-   Editor layout
-   ========================================================== */
 
 .bb-page:has(.bb-editor) {
     padding: 12px;
@@ -445,7 +433,6 @@
     overflow: hidden;
 }
 
-/* ---------- sidebar ---------- */
 
 .bb-palette {
     grid-column: 1;
@@ -511,7 +498,6 @@
     line-height: 1.4;
 }
 
-/* template entries in the sidebar (click only, not draggable) */
 .bb-pal-template {
     cursor: pointer;
     border-left: 3px solid #16a34a;
@@ -608,7 +594,6 @@
     line-height: 1.6;
 }
 
-/* ---------- canvas ---------- */
 
 .bb-canvas {
     grid-column: 2;
@@ -680,10 +665,6 @@
     fill: #ffffff;
     fill-opacity: 0.95;
 }
-
-/* ==========================================================
-   Nodes
-   ========================================================== */
 
 .bb-node {
     min-width: 245px;
@@ -780,7 +761,6 @@
     background: rgba(255, 255, 255, 0.35);
 }
 
-/* ---------- trigger nodes (template / keyword) ---------- */
 
 .bb-template-node {
     width: 270px;
@@ -850,7 +830,6 @@
     border-color: #16a34a;
 }
 
-/* ---------- option rows ---------- */
 
 .bb-button-heading {
     display: flex;
@@ -949,7 +928,6 @@
     min-width: 0;
 }
 
-/* ---------- media nodes ---------- */
 
 .bb-thumb {
     display: block;
@@ -1059,10 +1037,6 @@
     font-size: 12px;
     overflow-wrap: anywhere;
 }
-
-/* ==========================================================
-   Responsive
-   ========================================================== */
 
 @media (max-width: 900px) {
     .bb-page {
@@ -1207,7 +1181,6 @@
     margin-bottom: 10px;
 }
 
-/* ---------- tabs (Published / Drafts) ---------- */
 
 .bb-tabs {
     display: flex;
@@ -1249,7 +1222,6 @@
     text-align: center;
 }
 
-/* clicked tab */
 .bb-tab-active,
 .bb-tab-active:hover {
     color: #064e45;
