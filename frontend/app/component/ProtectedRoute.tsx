@@ -33,19 +33,18 @@ export default function ProtectedRoute({
             pathname === "/super-admin" ||
             pathname.startsWith("/super-admin/");
 
+        // FORGOT PASSWORD
         if (pathname === "/forget-password") {
             setIsChecking(false);
             return;
         }
 
-        if (
-            pathname === "/" ||
-            pathname === "/super-admin/login"
-        ) {
+        // SUPER ADMIN LOGIN MUST BE ACCESSIBLE WITHOUT TOKEN
+        if (pathname === "/super-admin/login") {
             if (token && isValidRole) {
                 if (isAdmin) {
                     router.replace("/super-admin/dashboard");
-                } else {
+                } else if (isManager || isStaff) {
                     if (!companyId || !/^[1-9]\d*$/.test(companyId)) {
                         sessionStorage.clear();
                         setIsChecking(false);
@@ -57,6 +56,30 @@ export default function ProtectedRoute({
                 return;
             }
 
+            setIsChecking(false);
+            return;
+        }
+
+        // NORMAL LOGIN PAGE
+        if (pathname === "/") {
+            if (token && isValidRole) {
+                if (isAdmin) {
+                    router.replace("/super-admin/dashboard");
+                    return;
+                }
+
+                if (isManager || isStaff) {
+                    if (!companyId || !/^[1-9]\d*$/.test(companyId)) {
+                        sessionStorage.clear();
+                        setIsChecking(false);
+                        return;
+                    }
+
+                    router.replace("/dashboard");
+                    return;
+                }
+            }
+
             if (token && !isValidRole) {
                 sessionStorage.clear();
             }
@@ -65,6 +88,7 @@ export default function ProtectedRoute({
             return;
         }
 
+        // NO TOKEN: REDIRECT BASED ON ROUTE
         if (!token) {
             sessionStorage.clear();
 
@@ -76,21 +100,25 @@ export default function ProtectedRoute({
             return;
         }
 
+        // INVALID ROLE
         if (!isValidRole) {
             sessionStorage.clear();
             router.replace("/");
             return;
         }
 
+        // ADMIN ACCESS
         if (isAdmin) {
             if (!isSuperAdminRoute) {
                 router.replace("/super-admin/dashboard");
                 return;
             }
+
             setIsChecking(false);
             return;
         }
 
+        // MANAGER / STAFF ACCESS
         if (isManager || isStaff) {
             if (!companyId || !/^[1-9]\d*$/.test(companyId)) {
                 sessionStorage.clear();
@@ -106,6 +134,8 @@ export default function ProtectedRoute({
             setIsChecking(false);
             return;
         }
+
+        setIsChecking(false);
 
     }, [pathname, router]);
 
