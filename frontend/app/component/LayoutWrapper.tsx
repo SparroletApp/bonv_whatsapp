@@ -96,7 +96,6 @@ export default function LayoutWrapper({
             return;
         }
 
-        // THIRD: Check company ID
         const companyId = sessionStorage.getItem("companyId");
 
         if (
