@@ -248,6 +248,7 @@
 
 .dashboard-middle {
     display: grid;
+    padding-top: 30px;
     grid-template-columns: 1.45fr 1fr;
     gap: 20px;
     margin-bottom: 24px;
