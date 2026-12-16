@@ -329,7 +329,7 @@
 .wa-conversation-list {
     flex: 1;
     min-height: 0;
-    max-height: 500px;
+    max-height: 430px;
     overflow-y: auto;
     overflow-x: hidden;
     padding: 5px 9px;
