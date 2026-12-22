@@ -6,6 +6,7 @@ import "./globals.css";
 import "bootstrap/dist/css/bootstrap.min.css";
 import "bootstrap-icons/font/bootstrap-icons.css";
 import LayoutWrapper from "./component/LayoutWrapper";
+import IncomingCall from "./IncomingCall/incomingcall";
 
 
 const geistSans = Geist({
@@ -38,6 +39,7 @@ export default function RootLayout({
                 <LayoutWrapper>
                     {children}
                 </LayoutWrapper>
+                <IncomingCall />
             </body>
         </html>
     );
