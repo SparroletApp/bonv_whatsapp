@@ -26,10 +26,6 @@ import "./subscription-luck.css";
 
 type CheckStatus = "CHECKING" | "ACTIVE" | "LOCKED" | "ERROR";
 
-// ==========================================
-// JWT TOKEN VALIDATION
-// ==========================================
-
 function isTokenValid(token: string | null): boolean {
     if (!token) return false;
 
@@ -64,17 +60,10 @@ function isTokenValid(token: string | null): boolean {
     }
 }
 
-// ==========================================
-// CLEAR SESSION
-// ==========================================
 
 function clearAuthSession() {
     sessionStorage.clear();
 }
-
-// ==========================================
-// LAYOUT WRAPPER
-// ==========================================
 
 export default function LayoutWrapper({
     children,
@@ -119,9 +108,6 @@ export default function LayoutWrapper({
     }, [router]);
     const hideSidebar = isPublicLogin;
 
-    // ==========================================
-    // REDIRECT IF TOKEN EXPIRED
-    // ==========================================
 
     const redirectToLogin = useCallback(() => {
         clearAuthSession();
@@ -139,9 +125,6 @@ export default function LayoutWrapper({
 
     }, [pathname, router]);
 
-    // ==========================================
-    // CHECK TOKEN
-    // ==========================================
 
     const validateCurrentToken = useCallback(() => {
         const token =
@@ -156,9 +139,6 @@ export default function LayoutWrapper({
 
     }, [redirectToLogin]);
 
-    // ==========================================
-    // LOAD ACTIVE PLANS
-    // ==========================================
 
     const loadPlans = useCallback(async () => {
         try {
@@ -199,13 +179,9 @@ export default function LayoutWrapper({
 
     }, [validateCurrentToken, redirectToLogin]);
 
-    // ==========================================
-    // CHECK SUBSCRIPTION
-    // ==========================================
 
     const checkSubscription = useCallback(async () => {
 
-        // Check token before anything else
         if (!validateCurrentToken()) return;
 
         const currentRole = (
@@ -214,7 +190,6 @@ export default function LayoutWrapper({
 
         setRole(currentRole);
 
-        // ADMIN
         if (currentRole === "ADMIN") {
             setStatus("ACTIVE");
             setPlans([]);
@@ -222,7 +197,6 @@ export default function LayoutWrapper({
             return;
         }
 
-        // Validate role
         if (
             currentRole !== "MANAGER" &&
             currentRole !== "STAFF"
@@ -231,7 +205,6 @@ export default function LayoutWrapper({
             return;
         }
 
-        // Validate company
         const companyId =
             sessionStorage.getItem("companyId");
 
@@ -252,7 +225,6 @@ export default function LayoutWrapper({
                     Number(companyId)
                 );
 
-            // Check token after API response
             if (!validateCurrentToken()) return;
 
             if (subscription?.status === "ACTIVE") {
@@ -275,7 +247,7 @@ export default function LayoutWrapper({
             const httpStatus =
                 apiError?.response?.status;
 
-            // Unauthorized
+        
             if (
                 httpStatus === 401 ||
                 !isTokenValid(
@@ -286,7 +258,6 @@ export default function LayoutWrapper({
                 return;
             }
 
-            // No active subscription
             if (
                 httpStatus === 404 ||
                 httpStatus === 204
@@ -308,9 +279,6 @@ export default function LayoutWrapper({
         loadPlans,
     ]);
 
-    // ==========================================
-    // INITIAL SUBSCRIPTION CHECK
-    // ==========================================
 
     useEffect(() => {
 
@@ -322,10 +290,6 @@ export default function LayoutWrapper({
         checkSubscription();
 
     }, [checkSubscription, pathname]);
-
-    // ==========================================
-    // AUTOMATIC TOKEN EXPIRY CHECK
-    // ==========================================
 
     useEffect(() => {
 
@@ -341,16 +305,13 @@ export default function LayoutWrapper({
             }
         };
 
-        // Check immediately
         checkExpiry();
 
-        // Check every 5 seconds
         const interval = window.setInterval(
             checkExpiry,
             5000
         );
 
-        // Check when returning to the tab
         const handleVisibilityChange = () => {
             if (document.visibilityState === "visible") {
                 checkExpiry();
@@ -372,10 +333,6 @@ export default function LayoutWrapper({
         };
 
     }, [redirectToLogin]);
-
-    // ==========================================
-    // VERIFY PAYMENT
-    // ==========================================
 
     const verifyPayment = async (
         payload: PaymentVerifyRequestDto
@@ -465,9 +422,6 @@ export default function LayoutWrapper({
         }
     };
 
-    // ==========================================
-    // HANDLE PAYMENT
-    // ==========================================
 
     const handlePayment = async () => {
 
@@ -580,17 +534,10 @@ export default function LayoutWrapper({
         }
     };
 
-    // ==========================================
-    // SUBSCRIPTION ROLE CHECK
-    // ==========================================
 
     const shouldCheck =
         role === "MANAGER" ||
         role === "STAFF";
-
-    // ==========================================
-    // LOADING
-    // ==========================================
 
     if (
         status === "CHECKING" &&
@@ -604,10 +551,6 @@ export default function LayoutWrapper({
             </div>
         );
     }
-
-    // ==========================================
-    // RENDER
-    // ==========================================
 
     return (
         <ProtectedRoute>

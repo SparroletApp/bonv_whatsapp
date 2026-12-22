@@ -26,7 +26,6 @@ export default function IncomingCall() {
         setMuted(false);
     };
 
-    // Check for ringing calls every 2 seconds.
     useEffect(() => {
         let stopped = false;
         let timer: number;
@@ -49,7 +48,6 @@ export default function IncomingCall() {
         };
     }, []);
 
-    // Ringtone and desktop notification.
     const ringingId = call && phase === "ringing" ? call.callId : null;
     useEffect(() => {
         if (!ringingId) return;
@@ -82,7 +80,6 @@ export default function IncomingCall() {
         };
     }, [ringingId]);
 
-    // Ask once for notification permission, on the first click.
     useEffect(() => {
         const ask = () => {
             if ("Notification" in window && Notification.permission === "default") {
@@ -101,7 +98,6 @@ export default function IncomingCall() {
 
     const accept = async () => {
         if (!call || busyRef.current) return;
-        // The inbox shows .wa-call-bar while you are on an outgoing call.
         if (document.querySelector(".wa-call-bar")) {
             setError("Hang up your current call first.");
             return;
@@ -113,7 +109,6 @@ export default function IncomingCall() {
             activeRef.current = await incomingCallService.accept(call, (status) => {
                 if (status === "ENDED") reset();
             });
-            // Skip if the call already ended while we were connecting.
             if (busyRef.current) setPhase("live");
         } catch (e) {
             setError(apiError(e));
