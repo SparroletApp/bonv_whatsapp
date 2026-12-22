@@ -25,13 +25,13 @@ public class CallService {
 
     // In memory: fine for one server instance. Use a DB table or Redis for more.
     private final Map<String, CallState> states = new ConcurrentHashMap<>();
-    private final Map<String, Long> owners = new ConcurrentHashMap<>();
+    private final Map<String, String> owners = new ConcurrentHashMap<>();
 
-    public JsonNode permission(Long companyId, String phone, UserEntity viewer) {
+    public Map<String, Object> permission(Long companyId, String phone, UserEntity viewer) {
         return client.permissionState(authorize(companyId, phone, viewer), phone);
     }
 
-    public JsonNode requestPermission(Long companyId, String phone, UserEntity viewer) {
+    public Map<String, Object> requestPermission(Long companyId, String phone, UserEntity viewer) {
         return client.requestPermission(
                 authorize(companyId, phone, viewer),
                 phone,
@@ -46,20 +46,20 @@ public class CallService {
         }
 
         String callId = client.connect(company, phone, sdp);
-        owners.put(callId, companyId);
+        owners.put(callId, companyId + ":" + phone);
         states.putIfAbsent(callId, new CallState("CALLING", null));
         return callId;
     }
 
     public CallState state(Long companyId, String phone, String callId, UserEntity viewer) {
         authorize(companyId, phone, viewer);
-        checkOwner(companyId, callId);
+        checkOwner(companyId, phone, callId);
         return states.get(callId);
     }
 
     public void end(Long companyId, String phone, String callId, UserEntity viewer) {
         Company company = authorize(companyId, phone, viewer);
-        checkOwner(companyId, callId);
+        checkOwner(companyId, phone, callId);
         client.terminate(company, callId);
     }
 
@@ -70,7 +70,10 @@ public class CallService {
             String id = call.path("id").asText();
             String event = call.path("event").asText();
 
-            if ("connect".equals(event)) {
+            // Only an "answer" belongs to a call we started.
+            if ("connect".equals(event)
+                    && "answer".equals(call.path("session").path("sdp_type").asText())) {
+
                 String sdp = call.path("session").path("sdp").asText(null);
                 states.merge(id, new CallState("CALLING", sdp),
                         (old, now) -> new CallState(old.status(), sdp));
@@ -91,8 +94,8 @@ public class CallService {
         }
     }
 
-    private void checkOwner(Long companyId, String callId) {
-        if (!companyId.equals(owners.get(callId))) {
+    private void checkOwner(Long companyId, String phone, String callId) {
+        if (!(companyId + ":" + phone).equals(owners.get(callId))) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Call not found.");
         }
     }

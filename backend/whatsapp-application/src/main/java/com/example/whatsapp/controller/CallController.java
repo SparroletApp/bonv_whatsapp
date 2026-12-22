@@ -3,7 +3,6 @@ package com.example.whatsapp.controller;
 import com.example.whatsapp.entity.UserEntity;
 import com.example.whatsapp.repository.UserRepository;
 import com.example.whatsapp.service.CallService;
-import com.fasterxml.jackson.databind.JsonNode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -21,16 +20,16 @@ public class CallController {
     private final UserRepository users;
 
     @GetMapping("/permission")
-    public JsonNode permission(@PathVariable Long companyId,
-                               @PathVariable String phone,
-                               Authentication auth) {
+    public Map<String, Object> permission(@PathVariable Long companyId,
+                                          @PathVariable String phone,
+                                          Authentication auth) {
         return calls.permission(companyId, phone, currentUser(auth));
     }
 
     @PostMapping("/permission")
-    public JsonNode requestPermission(@PathVariable Long companyId,
-                                      @PathVariable String phone,
-                                      Authentication auth) {
+    public Map<String, Object> requestPermission(@PathVariable Long companyId,
+                                                 @PathVariable String phone,
+                                                 Authentication auth) {
         return calls.requestPermission(companyId, phone, currentUser(auth));
     }
 
