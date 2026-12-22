@@ -68,7 +68,7 @@ public class WebhookService {
                             botEngine.processWebhook(root, company);
                         }
 
-                        case "calls" -> callService.onWebhook(value);
+                        case "calls" -> callService.onWebhook(value, company);
 
                         case "message_template_status_update" ->
                                 templateService.applyWebhookStatus(
