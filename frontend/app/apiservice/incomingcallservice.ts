@@ -48,7 +48,6 @@ export const incomingCallService = {
                 speaker.srcObject = e.streams[0];
             };
 
-            // The customer sent the offer, so we reply with an answer.
             await pc.setRemoteDescription({ type: "offer", sdp: c.sdpOffer });
             mic.getTracks().forEach((t) => pc.addTrack(t, mic));
             await pc.setLocalDescription(await pc.createAnswer());

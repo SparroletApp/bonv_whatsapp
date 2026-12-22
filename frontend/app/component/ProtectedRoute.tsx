@@ -67,13 +67,11 @@ export default function ProtectedRoute({
             sessionStorage.removeItem("userName");
         };
 
-        // Public forgot-password page
         if (pathname === "/forget-password") {
             setIsChecking(false);
             return;
         }
 
-        // Check token existence and expiry
         if (token && !isTokenValid(token)) {
             clearSession();
 
@@ -110,7 +108,6 @@ export default function ProtectedRoute({
             return;
         }
 
-        // Main login page
         if (pathname === "/") {
             if (token && isValidRole) {
                 if (isAdmin) {
@@ -138,7 +135,6 @@ export default function ProtectedRoute({
             return;
         }
 
-        // No token
         if (!token) {
             clearSession();
 
@@ -151,14 +147,12 @@ export default function ProtectedRoute({
             return;
         }
 
-        // Invalid role
         if (!isValidRole) {
             clearSession();
             router.replace("/");
             return;
         }
 
-        // Admin restrictions
         if (isAdmin) {
             if (!isSuperAdminRoute) {
                 router.replace("/super-admin/dashboard");
@@ -169,7 +163,6 @@ export default function ProtectedRoute({
             return;
         }
 
-        // Manager and staff restrictions
         if (isManager || isStaff) {
             if (!companyId || !/^[1-9]\d*$/.test(companyId)) {
                 clearSession();

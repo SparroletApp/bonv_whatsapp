@@ -1885,8 +1885,6 @@
     }
 }
 
-/* ---------- Voice call ---------- */
-
 @keyframes waCallPulse {
     0% {
         box-shadow: 0 0 0 0 rgba(255, 255, 255, .45);
