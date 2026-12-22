@@ -44,6 +44,7 @@ public class WhatsappCallingClient {
                         "body", Map.of("text", text))));
     }
 
+    /** Outgoing call. */
     public String connect(Company c, String phone, String sdpOffer) {
         Map<String, Object> response = post(c, "calls", Map.of(
                 "messaging_product", "whatsapp",
@@ -61,6 +62,22 @@ public class WhatsappCallingClient {
 
         throw new ResponseStatusException(
                 HttpStatus.BAD_GATEWAY, "Meta did not return a call ID.");
+    }
+
+    /** Incoming call: action is "pre_accept" or "accept". */
+    public void answer(Company c, String callId, String action, String sdpAnswer) {
+        post(c, "calls", Map.of(
+                "messaging_product", "whatsapp",
+                "call_id", callId,
+                "action", action,
+                "session", Map.of("sdp_type", "answer", "sdp", sdpAnswer)));
+    }
+
+    public void reject(Company c, String callId) {
+        post(c, "calls", Map.of(
+                "messaging_product", "whatsapp",
+                "call_id", callId,
+                "action", "reject"));
     }
 
     public void terminate(Company c, String callId) {
