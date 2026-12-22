@@ -241,6 +241,45 @@
     cursor: not-allowed;
 }
 
+.subscription-error-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 15px;
+}
+
+.subscription-error-actions button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 10px 20px;
+    border: none;
+    border-radius: 7px;
+    cursor: pointer;
+    font-weight: 600;
+    transition: 0.2s ease;
+}
+
+.subscription-error-actions button:first-child {
+    background: #064e45;
+    color: #fff;
+}
+
+.subscription-error-actions button:first-child:hover {
+    background: #043c35;
+}
+
+.subscription-error-actions .subscription-logout-button {
+    background: #dc3545;
+    color: #fff;
+}
+
+.subscription-error-actions .subscription-logout-button:hover {
+    background: #bb2d3b;
+}
+
 
 .subscription-loading p {
     color: #71817c;

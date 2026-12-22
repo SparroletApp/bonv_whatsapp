@@ -104,7 +104,19 @@ export default function LayoutWrapper({
         pathname === "/" ||
         pathname === "/super-admin/login" ||
         pathname === "/forget-password";
+    const handleLogout = useCallback(() => {
+        sessionStorage.clear();
+        localStorage.clear();
 
+        setRole("");
+        setError("");
+        setPlans([]);
+        setSelectedPlan(null);
+        setPaymentLoading(false);
+        setStatus("ACTIVE");
+
+        router.replace("/");
+    }, [router]);
     const hideSidebar = isPublicLogin;
 
     // ==========================================
@@ -601,9 +613,8 @@ export default function LayoutWrapper({
         <ProtectedRoute>
 
             <div
-                className={`app-layout ${
-                    hideSidebar ? "no-sidebar" : ""
-                }`}
+                className={`app-layout ${hideSidebar ? "no-sidebar" : ""
+                    }`}
             >
 
                 {!hideSidebar && <Sidebar />}
@@ -628,22 +639,30 @@ export default function LayoutWrapper({
                                 Your company doesn't have an active subscription.
                                 Choose a plan to unlock all Bonv features.
                             </p>
-
                             {status === "ERROR" && (
-
                                 <div className="subscription-error">
-
                                     <i className="bi bi-exclamation-circle" />
 
-                                    {error}
+                                    <span>{error}</span>
 
-                                    <button
-                                        type="button"
-                                        onClick={checkSubscription}
-                                    >
-                                        Retry
-                                    </button>
+                                    <div className="subscription-error-actions">
+                                        <button
+                                            type="button"
+                                            onClick={checkSubscription}
+                                        >
+                                            <i className="bi bi-arrow-clockwise" />
+                                            Retry
+                                        </button>
 
+                                        <button
+                                            type="button"
+                                            className="subscription-logout-button"
+                                            onClick={handleLogout}
+                                        >
+                                            <i className="bi bi-box-arrow-right" />
+                                            Logout
+                                        </button>
+                                    </div>
                                 </div>
                             )}
 
@@ -669,11 +688,10 @@ export default function LayoutWrapper({
 
                                                     <div
                                                         key={plan.id}
-                                                        className={`subscription-plan-card ${
-                                                            selectedPlan === plan.id
-                                                                ? "selected"
-                                                                : ""
-                                                        }`}
+                                                        className={`subscription-plan-card ${selectedPlan === plan.id
+                                                            ? "selected"
+                                                            : ""
+                                                            }`}
                                                         onClick={() => {
                                                             if (!paymentLoading) {
                                                                 setSelectedPlan(plan.id);
