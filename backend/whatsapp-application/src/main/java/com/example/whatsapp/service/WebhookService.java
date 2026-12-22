@@ -1,4 +1,3 @@
-
 package com.example.whatsapp.service;
 
 import com.example.whatsapp.entity.Company;
@@ -40,6 +39,7 @@ public class WebhookService {
     private final AutoReplyService autoReplyService;
     private final ObjectMapper mapper;
     private final BotEngine botEngine;
+    private final CallService callService;
 
     @Transactional
     public void handle(String rawBody, Company company) {
@@ -67,6 +67,8 @@ public class WebhookService {
                             handleInbound(value, company);
                             botEngine.processWebhook(root, company);
                         }
+
+                        case "calls" -> callService.onWebhook(value);
 
                         case "message_template_status_update" ->
                                 templateService.applyWebhookStatus(
@@ -301,6 +303,16 @@ public class WebhookService {
             case "interactive" -> {
 
                 JsonNode i = msg.path("interactive");
+
+                if ("call_permission_reply".equals(i.path("type").asText())) {
+
+                    String response = i.path("call_permission_reply")
+                            .path("response").asText();
+
+                    yield "accept".equals(response)
+                            ? "[call permission accepted]"
+                            : "[call permission declined]";
+                }
 
                 yield i.path("button_reply").path("title")
                         .asText(
