@@ -1,7 +1,7 @@
 package com.example.whatsapp.client;
 
 import com.example.whatsapp.entity.Company;
-import com.fasterxml.jackson.databind.JsonNode;
+import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -9,6 +9,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
@@ -16,19 +17,22 @@ import java.util.function.Supplier;
 @Component
 public class WhatsappCallingClient {
 
+    private static final ParameterizedTypeReference<Map<String, Object>> JSON =
+            new ParameterizedTypeReference<>() {};
+
     private final RestClient http = RestClient.create("https://graph.facebook.com");
 
-    public JsonNode permissionState(Company c, String phone) {
+    public Map<String, Object> permissionState(Company c, String phone) {
         return run(() -> http.get()
                 .uri("/{v}/{id}/call_permissions?user_wa_id={phone}",
                         c.getWhatsappApiVersion(), c.getWhatsappPhoneNumberId(), phone)
                 .headers(h -> h.setBearerAuth(c.getWhatsappAccessToken()))
                 .retrieve()
-                .body(JsonNode.class));
+                .body(JSON));
     }
 
     /** Free-form request: only works inside the 24-hour customer service window. */
-    public JsonNode requestPermission(Company c, String phone, String text) {
+    public Map<String, Object> requestPermission(Company c, String phone, String text) {
         return post(c, "messages", Map.of(
                 "messaging_product", "whatsapp",
                 "recipient_type", "individual",
@@ -41,13 +45,22 @@ public class WhatsappCallingClient {
     }
 
     public String connect(Company c, String phone, String sdpOffer) {
-        JsonNode response = post(c, "calls", Map.of(
+        Map<String, Object> response = post(c, "calls", Map.of(
                 "messaging_product", "whatsapp",
                 "to", phone,
                 "action", "connect",
                 "session", Map.of("sdp_type", "offer", "sdp", sdpOffer)));
 
-        return response.path("calls").path(0).path("id").asText();
+        if (response != null
+                && response.get("calls") instanceof List<?> calls
+                && !calls.isEmpty()
+                && calls.get(0) instanceof Map<?, ?> call
+                && call.get("id") instanceof String id) {
+            return id;
+        }
+
+        throw new ResponseStatusException(
+                HttpStatus.BAD_GATEWAY, "Meta did not return a call ID.");
     }
 
     public void terminate(Company c, String callId) {
@@ -57,7 +70,7 @@ public class WhatsappCallingClient {
                 "action", "terminate"));
     }
 
-    private JsonNode post(Company c, String path, Object body) {
+    private Map<String, Object> post(Company c, String path, Object body) {
         return run(() -> http.post()
                 .uri("/{v}/{id}/{path}",
                         c.getWhatsappApiVersion(), c.getWhatsappPhoneNumberId(), path)
@@ -65,10 +78,10 @@ public class WhatsappCallingClient {
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(body)
                 .retrieve()
-                .body(JsonNode.class));
+                .body(JSON));
     }
 
-    private JsonNode run(Supplier<JsonNode> call) {
+    private Map<String, Object> run(Supplier<Map<String, Object>> call) {
         try {
             return call.get();
         } catch (RestClientResponseException e) {
