@@ -17,6 +17,11 @@ import inboxService, {
     StaffOption,
 } from "../apiservice/inboxservice";
 
+import whatsappCallService, {
+    ActiveCall,
+    CallStatus,
+} from "../apiservice/callservice";
+
 import templateService, {
     TemplateResponse,
 } from "../apiservice/templateservice";
@@ -490,6 +495,13 @@ export default function InboxPage() {
     const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
     const bottom = useRef<HTMLDivElement>(null);
     const activePhoneRef = useRef<string | null>(null);
+    const [call, setCall] = useState<{
+        name: string;
+        status: CallStatus | "CONNECTING";
+    } | null>(null);
+    const callRef = useRef<ActiveCall | null>(null);
+    const callBusyRef = useRef(false);
+    const leftPageRef = useRef(false);
     const loadCategoriesAndContacts = async () => {
         try {
             setLoadingFilters(true);
@@ -1102,6 +1114,119 @@ export default function InboxPage() {
         });
     };
 
+
+    const endCallState = () => {
+        callRef.current = null;
+        callBusyRef.current = false;
+        setCall(null);
+    };
+
+    const startCall = async () => {
+        if (!active || !canWrite || callBusyRef.current) return;
+
+        const phone = active.phone;
+        const name = active.name || phone;
+
+        callBusyRef.current = true;
+        setError("");
+
+        try {
+            const data = await whatsappCallService.permission(phone);
+
+            const allowed = (action: string) =>
+                data.actions.some(
+                    (a) => a.action_name === action && a.can_perform_action
+                );
+
+            if (!allowed("start_call")) {
+                callBusyRef.current = false;
+
+                if (!allowed("send_call_permission_request")) {
+                    setError("You cannot call this customer or send another permission request right now.");
+                    return;
+                }
+
+                if (!windowOpen) {
+                    setError("Reply window is closed. Send a call permission template instead.");
+                    return;
+                }
+
+                const result = await Swal.fire({
+                    title: "Ask permission to call?",
+                    text: `${name} must allow calls before you can call.`,
+                    icon: "question",
+                    showCancelButton: true,
+                    confirmButtonText: "Send Request",
+                    confirmButtonColor: "#064e45",
+                });
+
+                if (result.isConfirmed) {
+                    await whatsappCallService.requestPermission(phone);
+
+                    Swal.fire({
+                        icon: "success",
+                        title: "Request Sent",
+                        text: "Call again after the customer accepts.",
+                        confirmButtonColor: "#064e45",
+                    });
+                }
+
+                return;
+            }
+
+            setCall({ name, status: "CONNECTING" });
+
+            const started = await whatsappCallService.startCall(
+                phone,
+                (status) => {
+                    if (status === "ENDED" || status === "REJECTED") {
+                        endCallState();
+
+                        if (status === "REJECTED") {
+                            setError(`${name} declined the call.`);
+                        }
+
+                        return;
+                    }
+
+                    setCall({ name, status });
+                }
+            );
+
+            if (leftPageRef.current) {
+                await started.hangUp();
+                return;
+            }
+
+            callRef.current = started;
+        } catch (e) {
+            endCallState();
+            setError(apiError(e));
+        }
+    };
+
+    const hangUpCall = async () => {
+        const current = callRef.current;
+
+        if (!current) return;
+
+        try {
+            await current.hangUp();
+        } catch (e) {
+            setError(apiError(e));
+        } finally {
+            endCallState();
+        }
+    };
+
+    useEffect(() => {
+        leftPageRef.current = false;
+
+        return () => {
+            leftPageRef.current = true;
+            callRef.current?.hangUp().catch(console.error);
+        };
+    }, []);
 
     const open = async (c: Conversation) => {
         activePhoneRef.current = c.phone;
@@ -2280,6 +2405,16 @@ export default function InboxPage() {
 
                                     <div className="wa-chat-header-actions">
 
+                                        <button
+                                            type="button"
+                                            className="wa-call-btn"
+                                            title={canWrite ? "Voice call" : "Claim this chat to call"}
+                                            disabled={!canWrite || call !== null}
+                                            onClick={startCall}
+                                        >
+                                            <i className="bi bi-telephone"></i>
+                                        </button>
+
                                         {!isAssigned && (
                                             <button
                                                 type="button"
@@ -2949,6 +3084,38 @@ export default function InboxPage() {
                             </div>
                         </div>
                     )}
+                </div>
+            )}
+
+            {call && (
+                <div
+                    role="status"
+                    className={`wa-call-bar ${call.status === "ACCEPTED" ? "" : "wa-call-ringing"}`}
+                >
+                    <div className="wa-call-icon">
+                        <i className="bi bi-telephone-fill"></i>
+                    </div>
+
+                    <div className="wa-call-info">
+                        <strong>{call.name}</strong>
+                        <span>
+                            {call.status === "ACCEPTED"
+                                ? "On call"
+                                : call.status === "RINGING"
+                                    ? "Ringing..."
+                                    : "Calling..."}
+                        </span>
+                    </div>
+
+                    <button
+                        type="button"
+                        className="wa-call-hangup"
+                        disabled={call.status === "CONNECTING"}
+                        onClick={hangUpCall}
+                    >
+                        <i className="bi bi-telephone-x-fill"></i>
+                        Hang up
+                    </button>
                 </div>
             )}
 

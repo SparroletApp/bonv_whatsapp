@@ -4,6 +4,30 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+function isTokenValid(token: string | null): boolean {
+    if (!token) return false;
+
+    try {
+        const payload = token.split(".")[1];
+
+        if (!payload) return false;
+
+        const base64 = payload
+            .replace(/-/g, "+")
+            .replace(/_/g, "/");
+
+        const decoded = JSON.parse(
+            atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, "="))
+        );
+
+        if (!decoded.exp) return false;
+
+        return decoded.exp * 1000 > Date.now();
+    } catch {
+        return false;
+    }
+}
+
 export default function ProtectedRoute({
     children,
 }: {
@@ -33,31 +57,60 @@ export default function ProtectedRoute({
             pathname === "/super-admin" ||
             pathname.startsWith("/super-admin/");
 
+        const clearSession = () => {
+            sessionStorage.removeItem("access_token");
+            sessionStorage.removeItem("role");
+            sessionStorage.removeItem("companyId");
+            sessionStorage.removeItem("companyName");
+            sessionStorage.removeItem("userId");
+            sessionStorage.removeItem("userEmail");
+            sessionStorage.removeItem("userName");
+        };
+
+        // Public forgot-password page
         if (pathname === "/forget-password") {
             setIsChecking(false);
             return;
         }
 
+        // Check token existence and expiry
+        if (token && !isTokenValid(token)) {
+            clearSession();
+
+            router.replace(
+                isSuperAdminRoute
+                    ? "/super-admin/login"
+                    : "/"
+            );
+
+            return;
+        }
+
+        // Super admin login
         if (pathname === "/super-admin/login") {
             if (token && isValidRole) {
                 if (isAdmin) {
                     router.replace("/super-admin/dashboard");
-                } else if (isManager || isStaff) {
+                    return;
+                }
+
+                if (isManager || isStaff) {
                     if (!companyId || !/^[1-9]\d*$/.test(companyId)) {
-                        sessionStorage.clear();
+                        clearSession();
                         setIsChecking(false);
                         return;
                     }
 
                     router.replace("/dashboard");
+                    return;
                 }
-                return;
             }
 
             setIsChecking(false);
             return;
         }
 
+        // Main login page
         if (pathname === "/") {
             if (token && isValidRole) {
                 if (isAdmin) {
@@ -67,7 +120,7 @@ export default function ProtectedRoute({
 
                 if (isManager || isStaff) {
                     if (!companyId || !/^[1-9]\d*$/.test(companyId)) {
-                        sessionStorage.clear();
+                        clearSession();
                         setIsChecking(false);
                         return;
                     }
@@ -78,30 +131,34 @@ export default function ProtectedRoute({
             }
 
             if (token && !isValidRole) {
-                sessionStorage.clear();
+                clearSession();
             }
 
             setIsChecking(false);
             return;
         }
 
+        // No token
         if (!token) {
-            sessionStorage.clear();
+            clearSession();
 
             router.replace(
                 isSuperAdminRoute
                     ? "/super-admin/login"
                     : "/"
             );
+
             return;
         }
 
+        // Invalid role
         if (!isValidRole) {
-            sessionStorage.clear();
+            clearSession();
             router.replace("/");
             return;
         }
 
+        // Admin restrictions
         if (isAdmin) {
             if (!isSuperAdminRoute) {
                 router.replace("/super-admin/dashboard");
@@ -112,9 +169,10 @@ export default function ProtectedRoute({
             return;
         }
 
+        // Manager and staff restrictions
         if (isManager || isStaff) {
             if (!companyId || !/^[1-9]\d*$/.test(companyId)) {
-                sessionStorage.clear();
+                clearSession();
                 router.replace("/");
                 return;
             }
