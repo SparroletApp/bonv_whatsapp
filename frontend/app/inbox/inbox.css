@@ -1,4 +1,3 @@
-
 .wa-app {
     display: flex;
     width: 100%;
@@ -1883,5 +1882,114 @@
 
     .wa-chat-header-actions {
         gap: 5px;
+    }
+}
+
+/* ---------- Voice call ---------- */
+
+@keyframes waCallPulse {
+    0% {
+        box-shadow: 0 0 0 0 rgba(255, 255, 255, .45);
+    }
+
+    100% {
+        box-shadow: 0 0 0 9px rgba(255, 255, 255, 0);
+    }
+}
+
+.wa-chat-header-actions button.wa-call-btn:not(:disabled) {
+    background: #e1f2eb;
+    border-color: #c8e5d9;
+    color: #08765d;
+}
+
+.wa-chat-header-actions button.wa-call-btn:not(:disabled):hover {
+    background: #075c49;
+    border-color: #075c49;
+    color: #fff;
+}
+
+.wa-call-bar {
+    position: fixed;
+    top: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    max-width: calc(100vw - 24px);
+    padding: 9px 10px 9px 14px;
+    border-radius: 40px;
+    background: #064e45;
+    color: #fff;
+    font-family: Inter, Arial, sans-serif;
+    box-shadow: 0 12px 32px rgba(14, 35, 28, .28);
+}
+
+.wa-call-icon {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, .16);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+}
+
+.wa-call-ringing .wa-call-icon {
+    animation: waCallPulse 1.2s ease-out infinite;
+}
+
+.wa-call-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.wa-call-info strong {
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.wa-call-info span {
+    font-size: 11px;
+    color: #b9e2d3;
+}
+
+.wa-call-hangup {
+    flex-shrink: 0;
+    height: 36px;
+    padding: 0 16px;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    border: none;
+    border-radius: 20px;
+    background: #e5484d;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .2s;
+}
+
+.wa-call-hangup:hover:not(:disabled) {
+    background: #c93a3f;
+}
+
+.wa-call-hangup:disabled {
+    opacity: .55;
+    cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .wa-call-ringing .wa-call-icon {
+        animation: none;
     }
 }

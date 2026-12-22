@@ -26,6 +26,56 @@ import "./subscription-luck.css";
 
 type CheckStatus = "CHECKING" | "ACTIVE" | "LOCKED" | "ERROR";
 
+// ==========================================
+// JWT TOKEN VALIDATION
+// ==========================================
+
+function isTokenValid(token: string | null): boolean {
+    if (!token) return false;
+
+    try {
+        const payload = token.split(".")[1];
+
+        if (!payload) return false;
+
+        const base64 = payload
+            .replace(/-/g, "+")
+            .replace(/_/g, "/");
+
+        const decoded = JSON.parse(
+            atob(
+                base64.padEnd(
+                    Math.ceil(base64.length / 4) * 4,
+                    "="
+                )
+            )
+        );
+
+        if (
+            typeof decoded.exp !== "number"
+        ) {
+            return false;
+        }
+
+        return decoded.exp * 1000 > Date.now();
+
+    } catch {
+        return false;
+    }
+}
+
+// ==========================================
+// CLEAR SESSION
+// ==========================================
+
+function clearAuthSession() {
+    sessionStorage.clear();
+}
+
+// ==========================================
+// LAYOUT WRAPPER
+// ==========================================
+
 export default function LayoutWrapper({
     children,
 }: {
@@ -35,15 +85,20 @@ export default function LayoutWrapper({
     const router = useRouter();
 
     const [role, setRole] = useState("");
-    const [status, setStatus] = useState<CheckStatus>("CHECKING");
 
-    const [plans, setPlans] = useState<PlanResponseDto[]>([]);
-    const [selectedPlan, setSelectedPlan] = useState<number | null>(null);
+    const [status, setStatus] =
+        useState<CheckStatus>("CHECKING");
+
+    const [plans, setPlans] =
+        useState<PlanResponseDto[]>([]);
+
+    const [selectedPlan, setSelectedPlan] =
+        useState<number | null>(null);
 
     const [error, setError] = useState("");
-    const [paymentLoading, setPaymentLoading] = useState(false);
 
-    const isSuperAdminLogin = pathname === "/super-admin/login";
+    const [paymentLoading, setPaymentLoading] =
+        useState(false);
 
     const isPublicLogin =
         pathname === "/" ||
@@ -52,42 +107,94 @@ export default function LayoutWrapper({
 
     const hideSidebar = isPublicLogin;
 
+    // ==========================================
+    // REDIRECT IF TOKEN EXPIRED
+    // ==========================================
+
+    const redirectToLogin = useCallback(() => {
+        clearAuthSession();
+
+        setRole("");
+        setError("");
+        setPlans([]);
+        setSelectedPlan(null);
+        setStatus("ACTIVE");
+        setPaymentLoading(false);
+
+        if (pathname !== "/") {
+            router.replace("/");
+        }
+
+    }, [pathname, router]);
+
+    // ==========================================
+    // CHECK TOKEN
+    // ==========================================
+
+    const validateCurrentToken = useCallback(() => {
+        const token =
+            sessionStorage.getItem("access_token");
+
+        if (!isTokenValid(token)) {
+            redirectToLogin();
+            return false;
+        }
+
+        return true;
+
+    }, [redirectToLogin]);
+
+    // ==========================================
+    // LOAD ACTIVE PLANS
+    // ==========================================
+
     const loadPlans = useCallback(async () => {
         try {
-            const activePlans = await plansService.getActive();
+            if (!validateCurrentToken()) return;
+
+            const activePlans =
+                await plansService.getActive();
+
+            if (!validateCurrentToken()) return;
 
             setPlans(activePlans || []);
             setStatus("LOCKED");
-        } catch {
+
+        } catch (err: unknown) {
+
+            const apiError = err as {
+                response?: {
+                    status?: number;
+                };
+            };
+
+            if (
+                apiError?.response?.status === 401 ||
+                !isTokenValid(
+                    sessionStorage.getItem("access_token")
+                )
+            ) {
+                redirectToLogin();
+                return;
+            }
+
             setError(
                 "Unable to load subscription plans. Please try again."
             );
+
             setStatus("ERROR");
         }
-    }, []);
+
+    }, [validateCurrentToken, redirectToLogin]);
+
+    // ==========================================
+    // CHECK SUBSCRIPTION
+    // ==========================================
 
     const checkSubscription = useCallback(async () => {
-        const token = sessionStorage.getItem("access_token");
 
-        if (!token || !token.trim()) {
-            sessionStorage.clear();
-
-            setRole("");
-            setError("");
-            setPlans([]);
-            setSelectedPlan(null);
-            setStatus("ACTIVE");
-
-            if (!isPublicLogin) {
-                router.replace(
-                    pathname.startsWith("/super-admin")
-                        ? "/super-admin/login"
-                        : "/"
-                );
-            }
-
-            return;
-        }
+        // Check token before anything else
+        if (!validateCurrentToken()) return;
 
         const currentRole = (
             sessionStorage.getItem("role") || ""
@@ -95,6 +202,7 @@ export default function LayoutWrapper({
 
         setRole(currentRole);
 
+        // ADMIN
         if (currentRole === "ADMIN") {
             setStatus("ACTIVE");
             setPlans([]);
@@ -102,26 +210,24 @@ export default function LayoutWrapper({
             return;
         }
 
+        // Validate role
         if (
             currentRole !== "MANAGER" &&
             currentRole !== "STAFF"
         ) {
-            setStatus("ACTIVE");
+            redirectToLogin();
             return;
         }
 
-        const companyId = sessionStorage.getItem("companyId");
+        // Validate company
+        const companyId =
+            sessionStorage.getItem("companyId");
 
         if (
             !companyId ||
             !/^[1-9]\d*$/.test(companyId)
         ) {
-            sessionStorage.clear();
-
-            setRole("");
-            setStatus("ACTIVE");
-
-            router.replace("/");
+            redirectToLogin();
             return;
         }
 
@@ -134,6 +240,9 @@ export default function LayoutWrapper({
                     Number(companyId)
                 );
 
+            // Check token after API response
+            if (!validateCurrentToken()) return;
+
             if (subscription?.status === "ACTIVE") {
                 setStatus("ACTIVE");
                 setPlans([]);
@@ -144,14 +253,28 @@ export default function LayoutWrapper({
             await loadPlans();
 
         } catch (err: unknown) {
+
             const apiError = err as {
                 response?: {
                     status?: number;
                 };
             };
 
-            const httpStatus = apiError?.response?.status;
+            const httpStatus =
+                apiError?.response?.status;
 
+            // Unauthorized
+            if (
+                httpStatus === 401 ||
+                !isTokenValid(
+                    sessionStorage.getItem("access_token")
+                )
+            ) {
+                redirectToLogin();
+                return;
+            }
+
+            // No active subscription
             if (
                 httpStatus === 404 ||
                 httpStatus === 204
@@ -167,16 +290,88 @@ export default function LayoutWrapper({
             setStatus("ERROR");
         }
 
-    }, [loadPlans, router, pathname, isPublicLogin]);
+    }, [
+        validateCurrentToken,
+        redirectToLogin,
+        loadPlans,
+    ]);
+
+    // ==========================================
+    // INITIAL SUBSCRIPTION CHECK
+    // ==========================================
 
     useEffect(() => {
+
+        if (pathname === "/forget-password") {
+            setStatus("ACTIVE");
+            return;
+        }
+
         checkSubscription();
-    }, [checkSubscription]);
+
+    }, [checkSubscription, pathname]);
+
+    // ==========================================
+    // AUTOMATIC TOKEN EXPIRY CHECK
+    // ==========================================
+
+    useEffect(() => {
+
+        const checkExpiry = () => {
+
+            const token =
+                sessionStorage.getItem("access_token");
+
+            if (!token) return;
+
+            if (!isTokenValid(token)) {
+                redirectToLogin();
+            }
+        };
+
+        // Check immediately
+        checkExpiry();
+
+        // Check every 5 seconds
+        const interval = window.setInterval(
+            checkExpiry,
+            5000
+        );
+
+        // Check when returning to the tab
+        const handleVisibilityChange = () => {
+            if (document.visibilityState === "visible") {
+                checkExpiry();
+            }
+        };
+
+        document.addEventListener(
+            "visibilitychange",
+            handleVisibilityChange
+        );
+
+        return () => {
+            window.clearInterval(interval);
+
+            document.removeEventListener(
+                "visibilitychange",
+                handleVisibilityChange
+            );
+        };
+
+    }, [redirectToLogin]);
+
+    // ==========================================
+    // VERIFY PAYMENT
+    // ==========================================
 
     const verifyPayment = async (
         payload: PaymentVerifyRequestDto
     ) => {
         try {
+
+            if (!validateCurrentToken()) return;
+
             Swal.fire({
                 title: "Verifying Payment",
                 text: "Please wait while we activate your subscription.",
@@ -190,7 +385,13 @@ export default function LayoutWrapper({
             const subscription =
                 await paymentService.verify(payload);
 
+            if (!validateCurrentToken()) {
+                Swal.close();
+                return;
+            }
+
             if (subscription?.status === "ACTIVE") {
+
                 setStatus("ACTIVE");
                 setSelectedPlan(null);
                 setPlans([]);
@@ -201,7 +402,9 @@ export default function LayoutWrapper({
                     text: "Your subscription has been activated successfully.",
                     confirmButtonColor: "#064e45",
                 });
+
             } else {
+
                 Swal.fire({
                     icon: "warning",
                     title: "Payment Received",
@@ -213,14 +416,27 @@ export default function LayoutWrapper({
             }
 
         } catch (err: unknown) {
+
             const apiError = err as {
                 response?: {
+                    status?: number;
                     data?: {
                         message?: string;
                     };
                 };
                 message?: string;
             };
+
+            if (
+                apiError?.response?.status === 401 ||
+                !isTokenValid(
+                    sessionStorage.getItem("access_token")
+                )
+            ) {
+                Swal.close();
+                redirectToLogin();
+                return;
+            }
 
             Swal.fire({
                 icon: "error",
@@ -237,7 +453,14 @@ export default function LayoutWrapper({
         }
     };
 
+    // ==========================================
+    // HANDLE PAYMENT
+    // ==========================================
+
     const handlePayment = async () => {
+
+        if (!validateCurrentToken()) return;
+
         const companyId = Number(
             sessionStorage.getItem("companyId")
         );
@@ -254,10 +477,14 @@ export default function LayoutWrapper({
         }
 
         try {
+
             setPaymentLoading(true);
             setError("");
 
-            const scriptLoaded = await loadRazorpayScript();
+            const scriptLoaded =
+                await loadRazorpayScript();
+
+            if (!validateCurrentToken()) return;
 
             if (!scriptLoaded) {
                 throw new Error(
@@ -271,6 +498,8 @@ export default function LayoutWrapper({
                     planId: selectedPlan,
                 });
 
+            if (!validateCurrentToken()) return;
+
             if (
                 !order?.razorpayOrderId ||
                 !order?.razorpayKeyId
@@ -281,6 +510,7 @@ export default function LayoutWrapper({
             }
 
             paymentService.openCheckout(order, {
+
                 onSuccess: async (payload) => {
                     await verifyPayment(payload);
                 },
@@ -290,6 +520,7 @@ export default function LayoutWrapper({
                 },
 
                 onFailed: (message) => {
+
                     setPaymentLoading(false);
 
                     Swal.fire({
@@ -302,14 +533,26 @@ export default function LayoutWrapper({
             });
 
         } catch (err: unknown) {
+
             const apiError = err as {
                 response?: {
+                    status?: number;
                     data?: {
                         message?: string;
                     };
                 };
                 message?: string;
             };
+
+            if (
+                apiError?.response?.status === 401 ||
+                !isTokenValid(
+                    sessionStorage.getItem("access_token")
+                )
+            ) {
+                redirectToLogin();
+                return;
+            }
 
             setPaymentLoading(false);
 
@@ -325,9 +568,17 @@ export default function LayoutWrapper({
         }
     };
 
+    // ==========================================
+    // SUBSCRIPTION ROLE CHECK
+    // ==========================================
+
     const shouldCheck =
         role === "MANAGER" ||
         role === "STAFF";
+
+    // ==========================================
+    // LOADING
+    // ==========================================
 
     if (
         status === "CHECKING" &&
@@ -342,13 +593,19 @@ export default function LayoutWrapper({
         );
     }
 
+    // ==========================================
+    // RENDER
+    // ==========================================
+
     return (
         <ProtectedRoute>
+
             <div
                 className={`app-layout ${
                     hideSidebar ? "no-sidebar" : ""
                 }`}
             >
+
                 {!hideSidebar && <Sidebar />}
 
                 <main className="main-content">
@@ -356,7 +613,9 @@ export default function LayoutWrapper({
                 </main>
 
                 {shouldCheck && status !== "ACTIVE" && (
+
                     <div className="subscription-lock-overlay">
+
                         <div className="subscription-lock-content">
 
                             <div className="subscription-lock-icon">
@@ -371,7 +630,9 @@ export default function LayoutWrapper({
                             </p>
 
                             {status === "ERROR" && (
+
                                 <div className="subscription-error">
+
                                     <i className="bi bi-exclamation-circle" />
 
                                     {error}
@@ -382,22 +643,30 @@ export default function LayoutWrapper({
                                     >
                                         Retry
                                     </button>
+
                                 </div>
                             )}
 
                             {status === "LOCKED" && (
+
                                 <>
+
                                     {plans.length === 0 ? (
+
                                         <div className="subscription-no-plans">
                                             No active subscription plans are
                                             currently available. Please contact
                                             your administrator.
                                         </div>
+
                                     ) : (
+
                                         <>
+
                                             <div className="subscription-plans-grid">
 
                                                 {plans.map((plan) => (
+
                                                     <div
                                                         key={plan.id}
                                                         className={`subscription-plan-card ${
@@ -411,7 +680,9 @@ export default function LayoutWrapper({
                                                             }
                                                         }}
                                                     >
+
                                                         <div className="subscription-plan-header">
+
                                                             <h3>
                                                                 {plan.planName}
                                                             </h3>
@@ -419,6 +690,7 @@ export default function LayoutWrapper({
                                                             {selectedPlan === plan.id && (
                                                                 <i className="bi bi-check-circle-fill" />
                                                             )}
+
                                                         </div>
 
                                                         <div className="subscription-price">
@@ -434,14 +706,18 @@ export default function LayoutWrapper({
                                                         </p>
 
                                                         <div className="subscription-features">
+
                                                             {plan.features?.map(
                                                                 (feature, index) => (
+
                                                                     <div key={index}>
                                                                         <i className="bi bi-check-circle-fill" />
                                                                         {feature}
                                                                     </div>
+
                                                                 )
                                                             )}
+
                                                         </div>
 
                                                         <button
@@ -457,15 +733,19 @@ export default function LayoutWrapper({
                                                                 ? "Selected"
                                                                 : "Select Plan"}
                                                         </button>
+
                                                     </div>
+
                                                 ))}
 
                                             </div>
 
                                             {selectedPlan !== null && (
+
                                                 <div className="subscription-payment-section">
 
                                                     <div className="subscription-selected-info">
+
                                                         <i className="bi bi-check-circle-fill" />
 
                                                         <span>
@@ -477,6 +757,7 @@ export default function LayoutWrapper({
                                                             }{" "}
                                                             selected
                                                         </span>
+
                                                     </div>
 
                                                     <button
@@ -485,13 +766,18 @@ export default function LayoutWrapper({
                                                         onClick={handlePayment}
                                                         disabled={paymentLoading}
                                                     >
+
                                                         {paymentLoading ? (
+
                                                             <>
                                                                 <span className="payment-spinner" />
                                                                 Processing...
                                                             </>
+
                                                         ) : (
+
                                                             <>
+
                                                                 <i className="bi bi-lock-fill" />
 
                                                                 Proceed to Payment — ₹
@@ -501,8 +787,11 @@ export default function LayoutWrapper({
                                                                             p.id === selectedPlan
                                                                     )?.price || 0
                                                                 ).toLocaleString("en-IN")}
+
                                                             </>
+
                                                         )}
+
                                                     </button>
 
                                                     <p className="subscription-secure-text">
@@ -511,10 +800,15 @@ export default function LayoutWrapper({
                                                     </p>
 
                                                 </div>
+
                                             )}
+
                                         </>
+
                                     )}
+
                                 </>
+
                             )}
 
                             <div className="subscription-lock-footer">
@@ -523,9 +817,13 @@ export default function LayoutWrapper({
                             </div>
 
                         </div>
+
                     </div>
+
                 )}
+
             </div>
+
         </ProtectedRoute>
     );
 }
