@@ -1,11 +1,14 @@
 package com.example.whatsapp.controller;
 
 import com.example.whatsapp.entity.UserEntity;
+import com.example.whatsapp.repository.UserRepository;
 import com.example.whatsapp.service.CallService;
 import com.fasterxml.jackson.databind.JsonNode;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Map;
 
@@ -15,43 +18,51 @@ import java.util.Map;
 public class CallController {
 
     private final CallService calls;
+    private final UserRepository users;
 
     @GetMapping("/permission")
     public JsonNode permission(@PathVariable Long companyId,
                                @PathVariable String phone,
-                               @AuthenticationPrincipal UserEntity user) {
-        return calls.permission(companyId, phone, user);
+                               Authentication auth) {
+        return calls.permission(companyId, phone, currentUser(auth));
     }
 
     @PostMapping("/permission")
     public JsonNode requestPermission(@PathVariable Long companyId,
                                       @PathVariable String phone,
-                                      @AuthenticationPrincipal UserEntity user) {
-        return calls.requestPermission(companyId, phone, user);
+                                      Authentication auth) {
+        return calls.requestPermission(companyId, phone, currentUser(auth));
     }
 
     @PostMapping
     public Map<String, String> start(@PathVariable Long companyId,
                                      @PathVariable String phone,
                                      @RequestBody Map<String, String> body,
-                                     @AuthenticationPrincipal UserEntity user) {
+                                     Authentication auth) {
         return Map.of("callId",
-                calls.start(companyId, phone, body.get("sdp"), user));
+                calls.start(companyId, phone, body.get("sdp"), currentUser(auth)));
     }
 
     @GetMapping("/{callId}")
     public CallService.CallState state(@PathVariable Long companyId,
                                        @PathVariable String phone,
                                        @PathVariable String callId,
-                                       @AuthenticationPrincipal UserEntity user) {
-        return calls.state(companyId, phone, callId, user);
+                                       Authentication auth) {
+        return calls.state(companyId, phone, callId, currentUser(auth));
     }
 
     @DeleteMapping("/{callId}")
     public void end(@PathVariable Long companyId,
                     @PathVariable String phone,
                     @PathVariable String callId,
-                    @AuthenticationPrincipal UserEntity user) {
-        calls.end(companyId, phone, callId, user);
+                    Authentication auth) {
+        calls.end(companyId, phone, callId, currentUser(auth));
+    }
+
+    private UserEntity currentUser(Authentication auth) {
+        return users.findByEmail(auth.getName())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.UNAUTHORIZED,
+                        "Logged-in user not found. Please login again."));
     }
 }
