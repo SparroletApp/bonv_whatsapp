@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Swal from "sweetalert2";
 
@@ -47,9 +47,7 @@ function isTokenValid(token: string | null): boolean {
             )
         );
 
-        if (
-            typeof decoded.exp !== "number"
-        ) {
+        if (typeof decoded.exp !== "number") {
             return false;
         }
 
@@ -59,7 +57,6 @@ function isTokenValid(token: string | null): boolean {
         return false;
     }
 }
-
 
 function clearAuthSession() {
     sessionStorage.clear();
@@ -72,6 +69,12 @@ export default function LayoutWrapper({
 }) {
     const pathname = usePathname();
     const router = useRouter();
+
+    // Tracks whether the first protected-page check has completed.
+    const initialCheckCompleteRef = useRef(false);
+
+    const [initialCheckComplete, setInitialCheckComplete] =
+        useState(false);
 
     const [role, setRole] = useState("");
 
@@ -93,6 +96,10 @@ export default function LayoutWrapper({
         pathname === "/" ||
         pathname === "/super-admin/login" ||
         pathname === "/forget-password";
+
+    const hideSidebar = isPublicLogin;
+
+    // LOGOUT
     const handleLogout = useCallback(() => {
         sessionStorage.clear();
         localStorage.clear();
@@ -106,9 +113,8 @@ export default function LayoutWrapper({
 
         router.replace("/");
     }, [router]);
-    const hideSidebar = isPublicLogin;
 
-
+    // REDIRECT TO LOGIN
     const redirectToLogin = useCallback(() => {
         clearAuthSession();
 
@@ -125,7 +131,7 @@ export default function LayoutWrapper({
 
     }, [pathname, router]);
 
-
+    // TOKEN VALIDATION
     const validateCurrentToken = useCallback(() => {
         const token =
             sessionStorage.getItem("access_token");
@@ -139,7 +145,7 @@ export default function LayoutWrapper({
 
     }, [redirectToLogin]);
 
-
+    // LOAD SUBSCRIPTION PLANS
     const loadPlans = useCallback(async () => {
         try {
             if (!validateCurrentToken()) return;
@@ -179,7 +185,7 @@ export default function LayoutWrapper({
 
     }, [validateCurrentToken, redirectToLogin]);
 
-
+    // CHECK SUBSCRIPTION
     const checkSubscription = useCallback(async () => {
 
         if (!validateCurrentToken()) return;
@@ -216,7 +222,13 @@ export default function LayoutWrapper({
             return;
         }
 
-        setStatus("CHECKING");
+        // IMPORTANT:
+        // Only show the full-page loader during the first check.
+        // Do not unmount Sidebar during later route changes.
+        if (!initialCheckCompleteRef.current) {
+            setStatus("CHECKING");
+        }
+
         setError("");
 
         try {
@@ -247,7 +259,6 @@ export default function LayoutWrapper({
             const httpStatus =
                 apiError?.response?.status;
 
-        
             if (
                 httpStatus === 401 ||
                 !isTokenValid(
@@ -279,18 +290,29 @@ export default function LayoutWrapper({
         loadPlans,
     ]);
 
-
+    // SUBSCRIPTION CHECK ON ROUTE CHANGE
     useEffect(() => {
 
-        if (pathname === "/forget-password") {
+        // Public pages do not need the subscription loading screen.
+        if (isPublicLogin) {
             setStatus("ACTIVE");
             return;
         }
 
-        checkSubscription();
+        checkSubscription().finally(() => {
 
-    }, [checkSubscription, pathname]);
+            // Mark the first protected-page check as complete.
+            // This stays true during future page navigation.
+            if (!initialCheckCompleteRef.current) {
+                initialCheckCompleteRef.current = true;
+                setInitialCheckComplete(true);
+            }
 
+        });
+
+    }, [checkSubscription, pathname, isPublicLogin]);
+
+    // AUTOMATIC TOKEN EXPIRY CHECK
     useEffect(() => {
 
         const checkExpiry = () => {
@@ -334,6 +356,7 @@ export default function LayoutWrapper({
 
     }, [redirectToLogin]);
 
+    // VERIFY PAYMENT
     const verifyPayment = async (
         payload: PaymentVerifyRequestDto
     ) => {
@@ -422,7 +445,7 @@ export default function LayoutWrapper({
         }
     };
 
-
+    // HANDLE PAYMENT
     const handlePayment = async () => {
 
         if (!validateCurrentToken()) return;
@@ -534,13 +557,13 @@ export default function LayoutWrapper({
         }
     };
 
-
     const shouldCheck =
         role === "MANAGER" ||
         role === "STAFF";
 
+    // SHOW LOADER ONLY FOR THE FIRST PROTECTED-PAGE CHECK
     if (
-        status === "CHECKING" &&
+        !initialCheckComplete &&
         !isPublicLogin
     ) {
         return (
@@ -556,8 +579,9 @@ export default function LayoutWrapper({
         <ProtectedRoute>
 
             <div
-                className={`app-layout ${hideSidebar ? "no-sidebar" : ""
-                    }`}
+                className={`app-layout ${
+                    hideSidebar ? "no-sidebar" : ""
+                }`}
             >
 
                 {!hideSidebar && <Sidebar />}
@@ -582,13 +606,16 @@ export default function LayoutWrapper({
                                 Your company doesn't have an active subscription.
                                 Choose a plan to unlock all Bonv features.
                             </p>
+
                             {status === "ERROR" && (
                                 <div className="subscription-error">
+
                                     <i className="bi bi-exclamation-circle" />
 
                                     <span>{error}</span>
 
                                     <div className="subscription-error-actions">
+
                                         <button
                                             type="button"
                                             onClick={checkSubscription}
@@ -605,6 +632,7 @@ export default function LayoutWrapper({
                                             <i className="bi bi-box-arrow-right" />
                                             Logout
                                         </button>
+
                                     </div>
                                 </div>
                             )}
@@ -631,10 +659,11 @@ export default function LayoutWrapper({
 
                                                     <div
                                                         key={plan.id}
-                                                        className={`subscription-plan-card ${selectedPlan === plan.id
-                                                            ? "selected"
-                                                            : ""
-                                                            }`}
+                                                        className={`subscription-plan-card ${
+                                                            selectedPlan === plan.id
+                                                                ? "selected"
+                                                                : ""
+                                                        }`}
                                                         onClick={() => {
                                                             if (!paymentLoading) {
                                                                 setSelectedPlan(plan.id);

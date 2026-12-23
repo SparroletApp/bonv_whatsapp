@@ -12,6 +12,8 @@ function Sidebar() {
     const router = useRouter();
 
     const [collapsed, setCollapsed] = useState(false);
+    const [sidebarLoaded, setSidebarLoaded] = useState(false);
+
     const [role, setRole] = useState("");
     const [companyId, setCompanyId] = useState("");
     const [companyName, setCompanyName] = useState("Company");
@@ -19,6 +21,28 @@ function Sidebar() {
 
     const profileRef = useRef<HTMLDivElement>(null);
 
+    // Load saved sidebar state
+    useEffect(() => {
+        const savedState = localStorage.getItem("bonv_sidebar_collapsed");
+
+        if (savedState !== null) {
+            setCollapsed(savedState === "true");
+        }
+
+        setSidebarLoaded(true);
+    }, []);
+
+    // Save sidebar state whenever it changes
+    useEffect(() => {
+        if (!sidebarLoaded) return;
+
+        localStorage.setItem(
+            "bonv_sidebar_collapsed",
+            String(collapsed)
+        );
+    }, [collapsed, sidebarLoaded]);
+
+    // Load user and company information
     useEffect(() => {
         const userRole = sessionStorage.getItem("role") || "";
         const storedCompanyId = sessionStorage.getItem("companyId") || "";
@@ -28,7 +52,12 @@ function Sidebar() {
 
         try {
             const user = JSON.parse(sessionStorage.getItem("user") || "{}");
-            name = storedCompanyName || user.companyName || user.name || "Company";
+
+            name =
+                storedCompanyName ||
+                user.companyName ||
+                user.name ||
+                "Company";
         } catch {
             name = storedCompanyName || "Company";
         }
@@ -38,6 +67,7 @@ function Sidebar() {
         setCompanyName(name);
     }, []);
 
+    // Update sidebar width
     useEffect(() => {
         document.documentElement.style.setProperty(
             "--sidebar-width",
@@ -49,6 +79,7 @@ function Sidebar() {
         };
     }, [collapsed]);
 
+    // Close profile dropdown when clicking outside
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
             if (
@@ -106,6 +137,7 @@ function Sidebar() {
 
     const showCompanyProfile = role === "MANAGER" && !!companyId;
 
+    // Logout
     const handleLogout = async () => {
         const result = await Swal.fire({
             title: "Are you sure?",
@@ -144,10 +176,17 @@ function Sidebar() {
         }
     };
 
+    // Prevent showing incorrect width before saved state loads
+    if (!sidebarLoaded) {
+        return null;
+    }
+
     return (
         <aside className={`sidebar ${collapsed ? "collapsed" : "expanded"}`}>
 
+            {/* Logo and Toggle */}
             <div className={`sidebar-logo ${collapsed ? "logo-collapsed" : "logo-expanded"}`}>
+
                 <div className="bonv-brand">
                     {collapsed ? (
                         <img
@@ -174,6 +213,7 @@ function Sidebar() {
                 </button>
             </div>
 
+            {/* Sidebar Menu */}
             <div className="sidebar-menu">
 
                 {!collapsed && (
@@ -189,6 +229,7 @@ function Sidebar() {
                 )}
 
                 <nav className="sidebar-nav">
+
                     {menuItems.map(item => (
                         <Link
                             href={item.path}
@@ -211,11 +252,15 @@ function Sidebar() {
                             )}
                         </Link>
                     ))}
+
                 </nav>
             </div>
+
+            {/* Sidebar Bottom */}
             <div className="sidebar-bottom">
 
                 {showCompanyProfile ? (
+
                     <div className="company-profile" ref={profileRef}>
 
                         <button
@@ -233,6 +278,7 @@ function Sidebar() {
                                         <span className="company-profile-name">
                                             {companyName}
                                         </span>
+
                                         <span className="company-profile-label">
                                             Company Account
                                         </span>
@@ -253,6 +299,7 @@ function Sidebar() {
                             <div className={`company-profile-dropdown ${collapsed ? "dropdown-collapsed" : ""}`}>
 
                                 <div className="profile-dropdown-header">
+
                                     <div className="company-avatar">
                                         {companyName.charAt(0).toUpperCase()}
                                     </div>
@@ -261,6 +308,7 @@ function Sidebar() {
                                         <strong>{companyName}</strong>
                                         <small>Company Account</small>
                                     </div>
+
                                 </div>
 
                                 <div className="profile-dropdown-divider" />
@@ -299,8 +347,11 @@ function Sidebar() {
 
                             </div>
                         )}
+
                     </div>
+
                 ) : (
+
                     <button
                         type="button"
                         className="sidebar-logout"
@@ -321,6 +372,7 @@ function Sidebar() {
                             </span>
                         )}
                     </button>
+
                 )}
 
             </div>
