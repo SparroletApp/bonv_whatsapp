@@ -11,7 +11,7 @@ function Sidebar() {
     const pathname = usePathname();
     const router = useRouter();
 
-    const [collapsed, setCollapsed] = useState(true);
+    const [collapsed, setCollapsed] = useState(false);
     const [role, setRole] = useState("");
     const [companyId, setCompanyId] = useState("");
     const [companyName, setCompanyName] = useState("Company");
