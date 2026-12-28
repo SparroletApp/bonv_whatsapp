@@ -54,7 +54,7 @@ public class UserServiceImpl implements UserService {
         UserEntity user = new UserEntity();
         user.setName(dto.getName());
         user.setEmail(dto.getEmail());
-        user.setPassword(passwordEncoder.encode(dto.getPassword()));
+        user.setPassword(dto.getPassword());
         user.setPhone(dto.getPhone());
         user.setRole(dto.getRole());
         user.setStatus(true);
