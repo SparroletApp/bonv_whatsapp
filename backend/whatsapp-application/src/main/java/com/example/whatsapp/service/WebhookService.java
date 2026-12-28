@@ -40,14 +40,14 @@ public class WebhookService {
     private final ObjectMapper mapper;
     private final BotEngine botEngine;
     private final CallService callService;
+    private final PushService pushService;
 
     @Transactional
     public void handle(String rawBody, Company company) {
         try {
             JsonNode root = mapper.readTree(rawBody);
 
-            log.info("Processing webhook for company: {}",
-                    company.getCompanyName());
+            log.info("Processing webhook for company: {}", company.getCompanyName());
 
             for (JsonNode entry : root.path("entry")) {
 
@@ -68,7 +68,10 @@ public class WebhookService {
                             botEngine.processWebhook(root, company);
                         }
 
-                        case "calls" -> callService.onWebhook(value, company);
+                        case "calls" -> {
+                            callService.onWebhook(value, company);
+                            notifyIncomingCalls(value, company);
+                        }
 
                         case "message_template_status_update" ->
                                 templateService.applyWebhookStatus(
@@ -79,9 +82,7 @@ public class WebhookService {
                                         value.path("reason").asText(null)
                                 );
 
-                        default -> log.debug(
-                                "Ignored webhook field: {}", field
-                        );
+                        default -> log.debug("Ignored webhook field: {}", field);
                     }
                 }
             }
@@ -89,6 +90,24 @@ public class WebhookService {
         } catch (Exception e) {
             log.error("Webhook processing failed", e);
             throw new RuntimeException("Webhook processing failed", e);
+        }
+    }
+
+    // Push only for new calls from customers
+    private void notifyIncomingCalls(JsonNode value, Company company) {
+
+        for (JsonNode c : value.path("calls")) {
+
+            if (!"connect".equals(c.path("event").asText())
+                    || !"USER_INITIATED".equals(c.path("direction").asText())) {
+                continue;
+            }
+
+            String from = c.path("from").asText();
+            String name = value.path("contacts").path(0)
+                    .path("profile").path("name").asText(from);
+
+            pushService.notifyCall(company.getId(), name);
         }
     }
 
@@ -101,12 +120,9 @@ public class WebhookService {
 
             long ts = s.path("timestamp").asLong(0);
 
-            LocalDateTime when = ts > 0
-                    ? toLocal(ts)
-                    : LocalDateTime.now();
+            LocalDateTime when = ts > 0 ? toLocal(ts) : LocalDateTime.now();
 
-            log.info("WhatsApp status received: {} -> {}",
-                    wamid, status);
+            log.info("WhatsApp status received: {} -> {}", wamid, status);
 
             repo.findByWhatsappMessageId(wamid).ifPresentOrElse(m -> {
 
@@ -135,28 +151,20 @@ public class WebhookService {
                     case "failed" -> {
                         m.setStatus("FAILED");
 
-                        log.error(
-                                "WhatsApp delivery failed for {}: {}",
-                                wamid,
-                                s.toPrettyString()
-                        );
+                        log.error("WhatsApp delivery failed for {}: {}",
+                                wamid, s.toPrettyString());
 
                         m.setErrorMessage(buildFailureMessage(s));
                     }
 
-                    default -> log.debug(
-                            "Unknown message status: {}", status
-                    );
+                    default -> log.debug("Unknown message status: {}", status);
                 }
 
                 repo.save(m);
 
                 log.info("Message status updated: {}", status);
 
-            }, () -> log.warn(
-                    "No outgoing message found for WhatsApp ID: {}",
-                    wamid
-            ));
+            }, () -> log.warn("No outgoing message found for WhatsApp ID: {}", wamid));
         }
     }
 
@@ -170,8 +178,7 @@ public class WebhookService {
                 err.path("message").asText("Delivery failed")
         );
 
-        String details = err.path("error_data")
-                .path("details").asText("");
+        String details = err.path("error_data").path("details").asText("");
 
         StringBuilder sb = new StringBuilder();
 
@@ -243,9 +250,7 @@ public class WebhookService {
             String profile = names.get(from);
 
             m.setRecipientName(
-                    profile == null || profile.isBlank()
-                            ? from
-                            : profile
+                    profile == null || profile.isBlank() ? from : profile
             );
 
             m.setMessageType(type.toUpperCase());
@@ -268,23 +273,18 @@ public class WebhookService {
 
             WhatsappEntity saved = repo.save(m);
 
-            log.info(
-                    "Incoming WhatsApp message saved. ID={}, company={}, sender={}",
-                    saved.getId(),
-                    company.getCompanyName(),
-                    from
-            );
+            log.info("Incoming WhatsApp message saved. ID={}, company={}, sender={}",
+                    saved.getId(), company.getCompanyName(), from);
+
+            // Notify staff about the new message
+            pushService.notifyMessage(company.getId(), m.getRecipientName(), m.getMessage());
 
             if ("button".equals(type)) {
                 try {
                     autoReplyService.onButtonClick(company, msg);
 
                 } catch (Exception e) {
-                    log.error(
-                            "Auto-reply failed for message {}",
-                            wamid,
-                            e
-                    );
+                    log.error("Auto-reply failed for message {}", wamid, e);
                 }
             }
         }
@@ -294,11 +294,9 @@ public class WebhookService {
 
         return switch (type) {
 
-            case "text" ->
-                    msg.path("text").path("body").asText();
+            case "text" -> msg.path("text").path("body").asText();
 
-            case "button" ->
-                    msg.path("button").path("text").asText();
+            case "button" -> msg.path("button").path("text").asText();
 
             case "interactive" -> {
 
@@ -323,17 +321,13 @@ public class WebhookService {
 
             case "image", "video", "document", "audio", "sticker" -> {
 
-                String caption = msg.path(type)
-                        .path("caption").asText("");
+                String caption = msg.path(type).path("caption").asText("");
 
-                yield "[" + type + "]" +
-                        (caption.isEmpty() ? "" : " " + caption);
+                yield "[" + type + "]" + (caption.isEmpty() ? "" : " " + caption);
             }
 
             case "location" ->
-                    "[location] " +
-                            msg.path("location")
-                                    .path("name").asText("");
+                    "[location] " + msg.path("location").path("name").asText("");
 
             default -> "[" + type + " message]";
         };
