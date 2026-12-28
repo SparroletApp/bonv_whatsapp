@@ -1,4 +1,3 @@
-
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
@@ -8,11 +7,11 @@ function isTokenValid(token: string | null): boolean {
     if (!token) return false;
 
     try {
-        const payload = token.split(".")[1];
+        const parts = token.split(".");
 
-        if (!payload) return false;
+        if (parts.length !== 3) return false;
 
-        const base64 = payload
+        const base64 = parts[1]
             .replace(/-/g, "+")
             .replace(/_/g, "/");
 
@@ -20,12 +19,27 @@ function isTokenValid(token: string | null): boolean {
             atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, "="))
         );
 
-        if (!decoded.exp) return false;
+        if (!decoded.sub) return false;
 
-        return decoded.exp * 1000 > Date.now();
+        // Check expiry only when the token has one.
+        if (typeof decoded.exp === "number") {
+            return decoded.exp * 1000 > Date.now();
+        }
+
+        return true;
     } catch {
         return false;
     }
+}
+
+function clearSession() {
+    sessionStorage.removeItem("access_token");
+    sessionStorage.removeItem("role");
+    sessionStorage.removeItem("companyId");
+    sessionStorage.removeItem("companyName");
+    sessionStorage.removeItem("userId");
+    sessionStorage.removeItem("userEmail");
+    sessionStorage.removeItem("userName");
 }
 
 export default function ProtectedRoute({
@@ -39,6 +53,11 @@ export default function ProtectedRoute({
     const [isChecking, setIsChecking] = useState(true);
 
     useEffect(() => {
+        if (pathname === "/forget-password") {
+            setIsChecking(false);
+            return;
+        }
+
         const token = sessionStorage.getItem("access_token");
 
         const role = (
@@ -48,139 +67,56 @@ export default function ProtectedRoute({
         const companyId = sessionStorage.getItem("companyId");
 
         const isAdmin = role === "ADMIN";
-        const isManager = role === "MANAGER";
-        const isStaff = role === "STAFF";
+        const isCompanyUser = role === "MANAGER" || role === "STAFF";
+        const hasCompanyId = /^[1-9]\d*$/.test(companyId || "");
 
-        const isValidRole = isAdmin || isManager || isStaff;
+        const isLoginPage =
+            pathname === "/" || pathname === "/super-admin/login";
 
         const isSuperAdminRoute =
             pathname === "/super-admin" ||
             pathname.startsWith("/super-admin/");
 
-        const clearSession = () => {
-            sessionStorage.removeItem("access_token");
-            sessionStorage.removeItem("role");
-            sessionStorage.removeItem("companyId");
-            sessionStorage.removeItem("companyName");
-            sessionStorage.removeItem("userId");
-            sessionStorage.removeItem("userEmail");
-            sessionStorage.removeItem("userName");
-        };
+        const loginPath = isSuperAdminRoute ? "/super-admin/login" : "/";
 
-        if (pathname === "/forget-password") {
-            setIsChecking(false);
+        const hasValidSession =
+            isTokenValid(token) &&
+            (isAdmin || (isCompanyUser && hasCompanyId));
+
+        // No session, or a broken one
+        if (!hasValidSession) {
+            clearSession();
+
+            if (isLoginPage) {
+                // Already on a login page, so show it.
+                setIsChecking(false);
+            } else {
+                router.replace(loginPath);
+            }
+
             return;
         }
 
-        if (token && !isTokenValid(token)) {
-            clearSession();
-
+        // Logged-in users skip the login pages
+        if (isLoginPage) {
             router.replace(
-                isSuperAdminRoute
-                    ? "/super-admin/login"
-                    : "/"
+                isAdmin ? "/super-admin/dashboard" : "/dashboard"
             );
-
             return;
         }
 
-        // Super admin login
-        if (pathname === "/super-admin/login") {
-            if (token && isValidRole) {
-                if (isAdmin) {
-                    router.replace("/super-admin/dashboard");
-                    return;
-                }
-
-                if (isManager || isStaff) {
-                    if (!companyId || !/^[1-9]\d*$/.test(companyId)) {
-                        clearSession();
-                        setIsChecking(false);
-                        return;
-                    }
-
-                    router.replace("/dashboard");
-                    return;
-                }
-            }
-
-            setIsChecking(false);
+        // Keep each role in its own area
+        if (isAdmin && !isSuperAdminRoute) {
+            router.replace("/super-admin/dashboard");
             return;
         }
 
-        if (pathname === "/") {
-            if (token && isValidRole) {
-                if (isAdmin) {
-                    router.replace("/super-admin/dashboard");
-                    return;
-                }
-
-                if (isManager || isStaff) {
-                    if (!companyId || !/^[1-9]\d*$/.test(companyId)) {
-                        clearSession();
-                        setIsChecking(false);
-                        return;
-                    }
-
-                    router.replace("/dashboard");
-                    return;
-                }
-            }
-
-            if (token && !isValidRole) {
-                clearSession();
-            }
-
-            setIsChecking(false);
-            return;
-        }
-
-        if (!token) {
-            clearSession();
-
-            router.replace(
-                isSuperAdminRoute
-                    ? "/super-admin/login"
-                    : "/"
-            );
-
-            return;
-        }
-
-        if (!isValidRole) {
-            clearSession();
-            router.replace("/");
-            return;
-        }
-
-        if (isAdmin) {
-            if (!isSuperAdminRoute) {
-                router.replace("/super-admin/dashboard");
-                return;
-            }
-
-            setIsChecking(false);
-            return;
-        }
-
-        if (isManager || isStaff) {
-            if (!companyId || !/^[1-9]\d*$/.test(companyId)) {
-                clearSession();
-                router.replace("/");
-                return;
-            }
-
-            if (isSuperAdminRoute) {
-                router.replace("/dashboard");
-                return;
-            }
-
-            setIsChecking(false);
+        if (isCompanyUser && isSuperAdminRoute) {
+            router.replace("/dashboard");
             return;
         }
 
         setIsChecking(false);
-
     }, [pathname, router]);
 
     if (isChecking) {
