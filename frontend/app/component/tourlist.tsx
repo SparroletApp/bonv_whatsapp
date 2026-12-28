@@ -70,9 +70,6 @@ export default function TourList({
 
                 const token = sessionStorage.getItem("tms_access_token");
 
-                if (!token) {
-                    throw new Error("TMS session expired. Please connect again.");
-                }
 
                 const response = await fetch(
                     "https://tmsapi.rayloop.com/api/tours/get-by-company",
