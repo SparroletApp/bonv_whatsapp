@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "533579269060",
+    "project_id": "r-fsm-6f8e1",
+    "storage_bucket": "r-fsm-6f8e1.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:533579269060:android:38a4849d0a2909fc351a91",
+        "android_client_info": {
+          "package_name": "com.rayloop.fsm"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCMFfw5CHXRn6oonJWW4j4Ir4wGuir_zN8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

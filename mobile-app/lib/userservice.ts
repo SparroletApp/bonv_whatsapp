@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { api } from "./api";
+import { getPushToken } from "./pushtoken";
 
 export interface UserCreateDto {
     name: string;
@@ -14,6 +15,7 @@ export interface UserCreateDto {
 export interface LoginUserDto {
     email: string;
     password: string;
+    pushToken?: string;
 }
 
 export interface UserIdDto {
@@ -99,7 +101,14 @@ const userService = {
         api.post<AuthResponseDto>("/user/register", data, { auth: false }),
 
     login: async (data: LoginUserDto): Promise<AuthResponseDto> => {
-        const response = await api.post<AuthResponseDto>("/user/login", data, { auth: false });
+        // undefined if permission is denied or not on a real phone
+        const pushToken = await getPushToken();
+
+        const response = await api.post<AuthResponseDto>(
+            "/user/login",
+            { ...data, pushToken },
+            { auth: false },
+        );
         await saveSession(response);
         return response;
     },

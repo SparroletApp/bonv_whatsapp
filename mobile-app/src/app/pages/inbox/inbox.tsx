@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import {
     RecordingPresets,
     requestRecordingPermissionsAsync,
@@ -30,6 +30,8 @@ import {
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 
+import { ImageBackground } from "expo-image";
+import { StatusBar } from "expo-status-bar";
 import { useCall } from "../../../../lib/call";
 import categoryService from "../../../../lib/categoryservice";
 import companyService from "../../../../lib/companyservice";
@@ -288,7 +290,6 @@ function IconButton(props: {
         </Pressable>
     );
 }
-
 function Sheet({ visible, title, onClose, children }: {
     visible: boolean;
     title: string;
@@ -298,6 +299,12 @@ function Sheet({ visible, title, onClose, children }: {
     return (
         <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
             <KeyboardAvoidingView style={styles.overlay} behavior="padding">
+                {/* Dark area behind the popup: tap to close */}
+                <Pressable
+                    style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0 }}
+                    onPress={onClose}
+                    accessibilityLabel="Close popup"
+                />
                 <View style={styles.sheet}>
                     <View style={styles.between}>
                         <Text style={styles.sheetTitle}>{title}</Text>
@@ -718,16 +725,6 @@ function Inbox() {
                         {isManager ? "Manager · all conversations" : "Staff · unassigned + yours"}
                     </Text>
                 </View>
-                <IconButton
-                    icon="add-circle"
-                    label="New chat"
-                    color={COLORS.white}
-                    onPress={() => {
-                        setContactSearch("");
-                        setSheet("newChat");
-                        loadContacts().catch((e) => Alert.alert("Unable to load contacts", errorText(e)));
-                    }}
-                />
             </View>
 
             <TextInput style={styles.search} placeholder="Search name or number" placeholderTextColor={COLORS.muted} value={search} onChangeText={setSearch} />
@@ -791,6 +788,18 @@ function Inbox() {
                 )}
             />
 
+            <Pressable
+                style={styles.fab}
+                accessibilityLabel="New chat"
+                onPress={() => {
+                    setContactSearch("");
+                    setSheet("newChat");
+                    loadContacts().catch((e) => Alert.alert("Unable to load contacts", errorText(e)));
+                }}
+            >
+                <MaterialCommunityIcons name="message-plus" size={26} color="#ffffff" />
+            </Pressable>
+
             <Sheet visible={sheet === "newChat"} title="New chat" onClose={() => setSheet(null)}>
                 <TextInput style={styles.field} placeholder="Search contacts" placeholderTextColor={COLORS.muted} value={contactSearch} onChangeText={setContactSearch} />
                 {visibleContacts.map((c) => (
@@ -801,32 +810,29 @@ function Inbox() {
                 ))}
                 {visibleContacts.length === 0 ? <Text style={styles.empty}>No contacts found</Text> : null}
             </Sheet>
-
-            <Modal visible={active !== null} animationType="slide" onRequestClose={closeChat}>
+            <Modal visible={active !== null} animationType="slide" onRequestClose={closeChat} statusBarTranslucent>
                 <SafeAreaProvider>
-                    <SafeAreaView style={styles.container}>
+                    <StatusBar style="light" />
+                    <SafeAreaView style={styles.container} edges={["bottom", "left", "right"]}>
+                        <SafeAreaView style={styles.chatTop} edges={["top"]} />
                         <KeyboardAvoidingView style={styles.flex} behavior="padding">
                             <View style={styles.chatHeader}>
-                                <IconButton icon="arrow-back" label="Back" onPress={closeChat} />
+                                <IconButton icon="arrow-back" label="Back" color={COLORS.white} onPress={closeChat} />
                                 <View style={styles.flex}>
-                                    <Text style={styles.name} numberOfLines={1}>{active?.name || active?.phone}</Text>
-                                    <Text style={styles.muted} numberOfLines={1}>+{active?.phone}</Text>
+                                    <Text style={styles.chatName} numberOfLines={1}>{active?.name || active?.phone}</Text>
+                                    <Text style={styles.chatPhone} numberOfLines={1}>+{active?.phone}</Text>
                                 </View>
                                 {canWrite && active ? (
-                                    <IconButton
-                                        icon="call-outline"
-                                        label="Voice call"
-                                        onPress={() => startCall({ phone: active.phone, name: active.name }, windowOpen)}
-                                    />
+                                    <IconButton icon="call-outline" label="Voice call" color={COLORS.white} onPress={() => startCall({ phone: active.phone, name: active.name }, windowOpen)} />
                                 ) : null}
                                 {!isAssigned ? (
-                                    <IconButton icon="hand-left-outline" label="Claim chat" onPress={claim} disabled={busy} />
+                                    <IconButton icon="hand-left-outline" label="Claim chat" color={COLORS.white} onPress={claim} disabled={busy} />
                                 ) : (
-                                    <IconButton icon="person-remove-outline" label="Unassign" onPress={unassign} disabled={busy} />
+                                    <IconButton icon="person-remove-outline" label="Unassign" color={COLORS.white} onPress={unassign} disabled={busy} />
                                 )}
-                                <IconButton icon="swap-horizontal" label="Assign to" onPress={() => setSheet("assign")} disabled={busy} />
+                                <IconButton icon="swap-horizontal" label="Assign to" color={COLORS.white} onPress={() => setSheet("assign")} disabled={busy} />
                                 {!activeContact ? (
-                                    <IconButton icon="person-add-outline" label="Add to contacts" onPress={openAddContact} />
+                                    <IconButton icon="person-add-outline" label="Add to contacts" color={COLORS.white} onPress={openAddContact} />
                                 ) : null}
                             </View>
 
@@ -836,15 +842,20 @@ function Inbox() {
                                 {!isAssigned ? "Unassigned" : current?.assignedToMe ? "Assigned to you" : `Assigned: ${current?.assignedToName}`}
                             </Text>
 
-                            <FlatList
+                            <ImageBackground
+                                source={require("../../../../assets/images/whatsapp-bg.jpg")}
                                 style={[styles.flex, styles.chat]}
-                                contentContainerStyle={styles.messages}
-                                inverted
-                                data={[...msgs].reverse()}
-                                keyExtractor={(m) => String(m.id)}
-                                renderItem={({ item }) => <MessageBubble m={item} />}
-                            />
-
+                                resizeMode="cover"
+                            >
+                                <FlatList
+                                    style={styles.flex}
+                                    contentContainerStyle={styles.messages}
+                                    inverted
+                                    data={[...msgs].reverse()}
+                                    keyExtractor={(m) => String(m.id)}
+                                    renderItem={({ item }) => <MessageBubble m={item} />}
+                                />
+                            </ImageBackground>
                             {error ? <Text style={styles.errorBanner}>{error}</Text> : null}
                             {!canWrite ? <Text style={styles.banner}>Claim this conversation to reply.</Text> : null}
 

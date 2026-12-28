@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Whatsapp Connect",
-    "slug": "Whatsapp Connect",
+    "slug": "whatsapp-connect",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -18,7 +18,8 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.anonymous.mobileapp"
+      "package": "com.rayloop.whatsappconnect",
+      "googleServicesFile": "./google-services.json"
     },
     "web": {
       "output": "server",
@@ -34,6 +35,7 @@
           "imageWidth": 76
         }
       ],
+      "expo-notifications",
       "@config-plugins/react-native-webrtc"
     ],
     "experiments": {
