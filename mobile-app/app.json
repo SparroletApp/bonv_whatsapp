@@ -47,7 +47,15 @@
         }
       ],
       "expo-notifications",
-      "@config-plugins/react-native-webrtc"
+      "@config-plugins/react-native-webrtc",
+      "expo-callkit-telecom",
+      [
+        "expo-callkit-telecom",
+        {
+          "supportsVideo": false,
+          "incomingCallTimeout": 30
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
