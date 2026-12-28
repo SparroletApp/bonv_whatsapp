@@ -426,3 +426,11 @@ databaseChangeLog:
             relativeToChangelogFile: true
 
 
+  - changeSet:
+      id: create_push_token
+      author: amrutha
+      changes:
+        - sqlFile:
+            path: sql/create_push_token.sql
+            relativeToChangelogFile: true
+
