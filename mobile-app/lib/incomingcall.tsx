@@ -1,110 +1,76 @@
 import { Ionicons } from "@expo/vector-icons";
+import {
+    addCallAnsweredListener, addCallEndedListener, addReportedCallEndedListener, addSetMutedActionListener,
+    CallSession, endCall, failIncomingCallConnected, fulfillIncomingCallConnected, getActiveCallSession,
+    reportCallEnded, setMuted as setNativeMuted,
+} from "expo-callkit-telecom";
 import { useEffect, useRef, useState } from "react";
-import { Alert, Modal, Pressable, Text, Vibration, View } from "react-native";
+import { Alert, Modal, Pressable, Text, View } from "react-native";
 import { mediaDevices, RTCPeerConnection, RTCSessionDescription } from "react-native-webrtc";
 
 import { IncomingCallInfo, incomingCallService } from "./incomingcallservice";
 import { logIncoming } from "./incominglog";
 
+type Current = {
+    nativeId: string;
+    info: IncomingCallInfo;
+    startedAt: number;
+    answeredAt: number;
+    pc?: any;
+    mic?: any;
+};
+
+const toInfo = (s: CallSession): IncomingCallInfo | null => {
+    const e = s.incomingCallEvent;
+    if (!e) return null;
+    return { callId: e.serverCallId, phone: e.caller.id, name: e.caller.displayName || e.caller.id, sdpOffer: "" };
+};
 
 export default function IncomingCall() {
-    const [call, setCall] = useState<IncomingCallInfo | null>(null);
-    const [phase, setPhase] = useState<"ringing" | "connecting" | "live">("ringing");
+    const [current, setCurrent] = useState<Current | null>(null);
+    const [live, setLive] = useState(false);
     const [muted, setMuted] = useState(false);
-    const busy = useRef(false);
-    const media = useRef<{ pc: any; mic: any } | null>(null);
-    const ring = useRef<{ info: IncomingCallInfo; at: number } | null>(null);
-    const answeredAt = useRef(0);
+    const ref = useRef<Current | null>(null);
 
-    // Save the finished call to the history
-    const record = () => {
-        const current = ring.current;
-        if (!current) return;
-        const answered = answeredAt.current;
-        ring.current = null;
-        answeredAt.current = 0;
-        logIncoming(
-            current.info,
-            answered ? "ANSWERED" : "MISSED",
-            current.at,
-            answered ? Math.round((Date.now() - answered) / 1000) : 0,
-        ).catch(console.log);
-    };
-
-    const reset = () => {
-        record();
-        media.current?.mic.getTracks().forEach((t: any) => t.stop());
-        media.current?.pc.close();
-        media.current = null;
-        busy.current = false;
-        setCall(null);
-        setPhase("ringing");
+    const close = () => {
+        const c = ref.current;
+        if (!c) return;
+        ref.current = null;
+        c.mic?.getTracks().forEach((t: any) => t.stop());
+        c.pc?.close();
+        logIncoming(c.info, c.answeredAt ? "ANSWERED" : "MISSED", c.startedAt,
+            c.answeredAt ? Math.round((Date.now() - c.answeredAt) / 1000) : 0).catch(console.log);
+        setCurrent(null);
+        setLive(false);
         setMuted(false);
     };
 
-    // Look for incoming calls every 2 seconds
-    useEffect(() => {
-        let stopped = false;
-        let timer: ReturnType<typeof setTimeout>;
-        const poll = async () => {
-            try {
-                if (!busy.current) {
-                    const list = await incomingCallService.list();
-                    if (!stopped && !busy.current) {
-                        const next = list[0] ?? null;
-                        // The ringing call stopped before anyone answered
-                        if (ring.current && ring.current.info.callId !== next?.callId) record();
-                        if (next && !ring.current) ring.current = { info: next, at: Date.now() };
-                        setCall(next);
-                    }
-                }
-            } catch (e) {
-                console.log("Unable to check incoming calls", e);
-            }
-            if (!stopped) timer = setTimeout(poll, 2000);
-        };
-        poll();
-        return () => {
-            stopped = true;
-            clearTimeout(timer);
-            reset();
-        };
-    }, []);
+    const applyMute = (value: boolean) => {
+        ref.current?.mic?.getAudioTracks().forEach((t: any) => (t.enabled = !value));
+        setMuted(value);
+    };
 
-    // Notice when the customer hangs up
-    useEffect(() => {
-        if (phase !== "live" || !call) return;
-        const timer = setInterval(async () => {
-            try {
-                const state = await incomingCallService.state(call);
-                if (!state?.status || state.status === "ENDED") reset();
-            } catch (e) {
-                console.log("Unable to read call state", e);
-            }
-        }, 1000);
-        return () => clearInterval(timer);
-    }, [phase, call]);
-
-    const ringingId = call && phase === "ringing" ? call.callId : null;
-    useEffect(() => {
-        if (!ringingId) return;
-        Vibration.vibrate([0, 700, 900], true);
-        return () => Vibration.cancel();
-    }, [ringingId]);
-
-    const accept = async () => {
-        if (!call || busy.current) return;
-        busy.current = true;
-        setPhase("connecting");
+    // The user pressed Answer on the native call screen
+    const answer = async (nativeId: string, requestId: string) => {
         try {
-            const mic: any = await mediaDevices.getUserMedia({ audio: true });
-            const pc: any = new RTCPeerConnection({
-                iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
-            });
-            media.current = { pc, mic };
+            const session = await getActiveCallSession();
+            const info = session && toInfo(session);
+            if (!info) throw new Error("Call not found");
 
-            await pc.setRemoteDescription(new RTCSessionDescription({ type: "offer", sdp: call.sdpOffer }));
-            mic.getTracks().forEach((t: any) => pc.addTrack(t, mic));
+            const c: Current = { nativeId, info, startedAt: Date.now(), answeredAt: 0 };
+            ref.current = c;
+            setCurrent(c);
+
+            // The SDP offer is too big for a push, so get it from the server
+            const found = (await incomingCallService.list()).find((x) => x.callId === info.callId);
+            if (!found) throw new Error("The call already ended");
+
+            c.mic = await mediaDevices.getUserMedia({ audio: true });
+            c.pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
+            const pc = c.pc;
+
+            await pc.setRemoteDescription(new RTCSessionDescription({ type: "offer", sdp: found.sdpOffer }));
+            c.mic.getTracks().forEach((t: any) => pc.addTrack(t, c.mic));
             await pc.setLocalDescription(await pc.createAnswer());
 
             await new Promise<void>((resolve) => {
@@ -115,38 +81,71 @@ export default function IncomingCall() {
                 setTimeout(resolve, 3000);
             });
 
-            await incomingCallService.accept(call, pc.localDescription.sdp);
-            answeredAt.current = Date.now();
-            setPhase("live");
+            // Hung up while we were connecting
+            if (ref.current !== c) return c.mic.getTracks().forEach((t: any) => t.stop());
+
+            await incomingCallService.accept(info, pc.localDescription.sdp);
+            c.answeredAt = Date.now();
+            await fulfillIncomingCallConnected(requestId);
+            setLive(true);
         } catch (e: any) {
-            reset();
+            await failIncomingCallConnected(nativeId, requestId).catch(console.log);
+            close();
             Alert.alert("Unable to answer", e?.message || "Something went wrong.");
         }
     };
 
-    const finish = async () => {
-        if (!call) return;
-        try {
-            if (phase === "live") await incomingCallService.terminate(call);
-            else await incomingCallService.reject(call);
-        } catch (e: any) {
-            Alert.alert("Call error", e?.message || "Something went wrong.");
-        } finally {
-            reset();
-        }
-    };
+    useEffect(() => {
+        const subs = [
+            addCallAnsweredListener(({ id, requestId }) => answer(id, requestId)),
 
-    const toggleMute = () => {
-        media.current?.mic.getAudioTracks().forEach((t: any) => (t.enabled = muted));
-        setMuted(!muted);
-    };
+            // The user declined or hung up on this phone
+            addCallEndedListener(({ session }) => {
+                const info = toInfo(session);
+                if (!info) return;
+                const mine = ref.current?.nativeId === session.id ? ref.current : null;
+                const request = mine?.answeredAt
+                    ? incomingCallService.terminate(info)
+                    : incomingCallService.reject(info);
+                request.catch(console.log);
+                if (mine) close();
+                else logIncoming(info, "MISSED", Date.now(), 0).catch(console.log);
+            }),
 
-    if (!call) return null;
+            // The server told us the call ended
+            addReportedCallEndedListener(({ session }) => {
+                const info = toInfo(session);
+                if (ref.current?.nativeId === session.id) close();
+                else if (info) logIncoming(info, "MISSED", Date.now(), 0).catch(console.log);
+            }),
+
+            addSetMutedActionListener(({ isMuted }) => applyMute(isMuted)),
+        ];
+        return () => subs.forEach((s) => s.remove());
+    }, []);
+
+    // Notice when the customer hangs up
+    useEffect(() => {
+        if (!live || !current) return;
+        const timer = setInterval(async () => {
+            try {
+                const state = await incomingCallService.state(current.info);
+                if (!state?.status || state.status === "ENDED") {
+                    await reportCallEnded(current.nativeId, "remoteEnded");
+                    close();
+                }
+            } catch (e) {
+                console.log("Unable to read call state", e);
+            }
+        }, 1000);
+        return () => clearInterval(timer);
+    }, [live, current]);
+
+    if (!current) return null;
 
     const button = (icon: any, color: string, onPress: () => void) => (
         <Pressable
             onPress={onPress}
-            disabled={phase === "connecting"}
             style={{ width: 68, height: 68, borderRadius: 34, backgroundColor: color, alignItems: "center", justifyContent: "center" }}
         >
             <Ionicons name={icon} size={30} color="#fff" />
@@ -157,17 +156,16 @@ export default function IncomingCall() {
         <Modal visible animationType="slide" onRequestClose={() => {}}>
             <View style={{ flex: 1, backgroundColor: "#0b2b26", alignItems: "center", justifyContent: "space-between", paddingVertical: 90 }}>
                 <View style={{ alignItems: "center", gap: 10 }}>
-                    <Text style={{ color: "#fff", fontSize: 26 }}>{call.name}</Text>
-                    <Text style={{ color: "#b7cbc6" }}>+{call.phone}</Text>
-                    <Text style={{ color: "#b7cbc6" }}>
-                        {phase === "ringing" ? "Incoming WhatsApp voice call" : phase === "connecting" ? "Connecting..." : "On call"}
-                    </Text>
+                    <Text style={{ color: "#fff", fontSize: 26 }}>{current.info.name}</Text>
+                    <Text style={{ color: "#b7cbc6" }}>+{current.info.phone}</Text>
+                    <Text style={{ color: "#b7cbc6" }}>{live ? "On call" : "Connecting..."}</Text>
                 </View>
                 <View style={{ flexDirection: "row", gap: 80 }}>
-                    {button("close", "#ea3b4a", finish)}
-                    {phase === "live"
-                        ? button(muted ? "mic-off" : "mic", "#667b72", toggleMute)
-                        : button("call", "#25d366", accept)}
+                    {button("close", "#ea3b4a", () => endCall(current.nativeId))}
+                    {live && button(muted ? "mic-off" : "mic", "#667b72", () => {
+                        applyMute(!muted);
+                        setNativeMuted(current.nativeId, !muted);
+                    })}
                 </View>
             </View>
         </Modal>
