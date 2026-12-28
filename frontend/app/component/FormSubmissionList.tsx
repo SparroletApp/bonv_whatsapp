@@ -103,14 +103,14 @@ export default function FormSubmissionList({
         setShowTagModal(true);
     };
 
-const handleContactsSaved = (
-    contactIds: number[],
-    categoryId: number
-) => {
-    setShowTagModal(false);
-    setPendingContacts([]);
-    setSelectedRecipients([]);
-};
+    const handleContactsSaved = (
+        contactIds: number[],
+        categoryId: number
+    ) => {
+        setShowTagModal(false);
+        setPendingContacts([]);
+        setSelectedRecipients([]);
+    };
 
 
     useEffect(() => {
@@ -138,12 +138,10 @@ const handleContactsSaved = (
                         headers: {
                             "Content-Type": "application/json",
                             Accept: "application/json",
-                            Authorization: `Bearer ${token}`,
                         },
                         body: JSON.stringify({ tourCode }),
                     }
                 );
-
                 const formData = await formResponse.json();
 
                 if (!formResponse.ok) {
@@ -275,207 +273,207 @@ const handleContactsSaved = (
     return (
         <>
             {showSubmissionModal && (
-        <div className="form-submission-overlay">
-                <section
-                    className="form-submission-modal"
-                    onClick={(e) => e.stopPropagation()}
-                >
-                    <div className="form-submission-header">
-                        <div>
-                            <h2>Form Submissions</h2>
-                            <p>
-                                Tour Code: <strong>{tourCode}</strong>
-                            </p>
+                <div className="form-submission-overlay">
+                    <section
+                        className="form-submission-modal"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="form-submission-header">
+                            <div>
+                                <h2>Form Submissions</h2>
+                                <p>
+                                    Tour Code: <strong>{tourCode}</strong>
+                                </p>
+                            </div>
+
+                            <button
+                                type="button"
+                                className="form-submission-close"
+                                onClick={onClose}
+                            >
+                                ×
+                            </button>
                         </div>
 
-                        <button
-                            type="button"
-                            className="form-submission-close"
-                            onClick={onClose}
-                        >
-                            ×
-                        </button>
-                    </div>
-
-                    <div className="form-submission-body">
-                        {loading && (
-                            <div className="form-submission-loading">
-                                <div className="form-submission-spinner" />
-                                <p>Loading published form...</p>
-                            </div>
-                        )}
-
-                        {!loading && error && (
-                            <div className="form-submission-error">
-                                <i className="bi bi-exclamation-circle" />
-                                <span>{error}</span>
-                            </div>
-                        )}
-
-                        {!loading && !error && form && (
-                            <>
-                                <div className="published-form-card">
-
-
-
-
-
-
-                                    {form.tourPackageNames?.length > 0 && (
-                                        <div className="published-package-list">
-                                            <span>Related Packages</span>
-                                            <div>
-                                                {form.tourPackageNames.map(
-                                                    (packageName, index) => (
-                                                        <span key={index}>
-                                                            {packageName}
-                                                        </span>
-                                                    )
-                                                )}
-                                            </div>
-                                        </div>
-                                    )}
+                        <div className="form-submission-body">
+                            {loading && (
+                                <div className="form-submission-loading">
+                                    <div className="form-submission-spinner" />
+                                    <p>Loading published form...</p>
                                 </div>
+                            )}
 
-                                <div className="submission-list-section">
-                                    <div className="submission-list-heading">
-                                        <div>
-                                            <h3>Submissions</h3>
-                                            <p>
-                                                Submitted customer details
-                                            </p>
-                                        </div>
+                            {!loading && error && (
+                                <div className="form-submission-error">
+                                    <i className="bi bi-exclamation-circle" />
+                                    <span>{error}</span>
+                                </div>
+                            )}
 
-                                        <span className="submission-count">
-                                            {submissions.length} Records
-                                        </span>
-                                    </div>
+                            {!loading && !error && form && (
+                                <>
+                                    <div className="published-form-card">
 
-                                    {submissionError && (
-                                        <div className="form-submission-error">
-                                            <i className="bi bi-exclamation-circle" />
-                                            <span>{submissionError}</span>
-                                        </div>
-                                    )}
 
-                                    {submissionsLoading ? (
-                                        <div className="form-submission-loading">
-                                            <div className="form-submission-spinner" />
-                                            <p>
-                                                Loading customer submissions...
-                                            </p>
-                                        </div>
-                                    ) : submissions.length === 0 ? (
-                                        <div className="submission-empty">
-                                            <i className="bi bi-inbox" />
-                                            <h4>No submissions available</h4>
-                                            <p>
-                                                No customers have submitted this
-                                                form yet.
-                                            </p>
-                                        </div>
-                                    ) : (
-                                        <div className="submission-table-wrapper">
-                                            <table className="submission-table">
-                                                <thead>
-                                                    <tr>
-                                                        <th>
-                                                            <input
-                                                                type="checkbox"
-                                                                checked={
-                                                                    validSubmissions.length > 0 &&
-                                                                    validSubmissions.every(
-                                                                        (item) =>
-                                                                            selectedRecipients.includes(
-                                                                                item.id
-                                                                            )
-                                                                    )
-                                                                }
-                                                                onChange={(e) =>
-                                                                    toggleAllRecipients(
-                                                                        e.target.checked
-                                                                    )
-                                                                }
-                                                            />
-                                                        </th>
-                                                        <th>#</th>
-                                                        <th>Name</th>
-                                                        <th>Email</th>
-                                                        <th>Phone Number</th>
-                                                    </tr>
-                                                </thead>
 
-                                                <tbody>
-                                                    {submissions.map(
-                                                        (submission, index) => (
-                                                            <tr key={submission.id}>
-                                                                <td>
-                                                                    <input
-                                                                        type="checkbox"
-                                                                        checked={selectedRecipients.includes(
-                                                                            submission.id
-                                                                        )}
-                                                                        disabled={
-                                                                            !submission.respondentPhone?.trim()
-                                                                        }
-                                                                        onChange={() =>
-                                                                            toggleRecipient(
-                                                                                submission.id
-                                                                            )
-                                                                        }
-                                                                    />
-                                                                </td>
 
-                                                                <td>{index + 1}</td>
 
-                                                                <td>
-                                                                    {submission.respondentName ||
-                                                                        "-"}
-                                                                </td>
 
-                                                                <td>
-                                                                    {submission.respondentEmail ||
-                                                                        "-"}
-                                                                </td>
-
-                                                                <td>
-                                                                    {submission.respondentPhone ||
-                                                                        "-"}
-                                                                </td>
-                                                            </tr>
+                                        {form.tourPackageNames?.length > 0 && (
+                                            <div className="published-package-list">
+                                                <span>Related Packages</span>
+                                                <div>
+                                                    {form.tourPackageNames.map(
+                                                        (packageName, index) => (
+                                                            <span key={index}>
+                                                                {packageName}
+                                                            </span>
                                                         )
                                                     )}
-                                                </tbody>
-                                            </table>
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    <div className="submission-list-section">
+                                        <div className="submission-list-heading">
+                                            <div>
+                                                <h3>Submissions</h3>
+                                                <p>
+                                                    Submitted customer details
+                                                </p>
+                                            </div>
+
+                                            <span className="submission-count">
+                                                {submissions.length} Records
+                                            </span>
                                         </div>
-                                    )}
-                                </div>
-                            </>
-                        )}
-                    </div>
 
-                    <div className="form-submission-footer">
-                        <button
-                            type="button"
-                            className="create-whatsapp-campaign-btn"
-                            disabled={
-                                selectedRecipients.length === 0 ||
-                                loading ||
-                                submissionsLoading
-                            }
-                            onClick={createCampaign}
-                        >
-                            <i className="bi bi-whatsapp" />
-                            Save Contacts ({selectedRecipients.length})
-                        </button>
+                                        {submissionError && (
+                                            <div className="form-submission-error">
+                                                <i className="bi bi-exclamation-circle" />
+                                                <span>{submissionError}</span>
+                                            </div>
+                                        )}
 
-                        <button type="button" onClick={onClose}>
-                            Close
-                        </button>
-                    </div>
-                </section>
-                    </div>
-    )}
+                                        {submissionsLoading ? (
+                                            <div className="form-submission-loading">
+                                                <div className="form-submission-spinner" />
+                                                <p>
+                                                    Loading customer submissions...
+                                                </p>
+                                            </div>
+                                        ) : submissions.length === 0 ? (
+                                            <div className="submission-empty">
+                                                <i className="bi bi-inbox" />
+                                                <h4>No submissions available</h4>
+                                                <p>
+                                                    No customers have submitted this
+                                                    form yet.
+                                                </p>
+                                            </div>
+                                        ) : (
+                                            <div className="submission-table-wrapper">
+                                                <table className="submission-table">
+                                                    <thead>
+                                                        <tr>
+                                                            <th>
+                                                                <input
+                                                                    type="checkbox"
+                                                                    checked={
+                                                                        validSubmissions.length > 0 &&
+                                                                        validSubmissions.every(
+                                                                            (item) =>
+                                                                                selectedRecipients.includes(
+                                                                                    item.id
+                                                                                )
+                                                                        )
+                                                                    }
+                                                                    onChange={(e) =>
+                                                                        toggleAllRecipients(
+                                                                            e.target.checked
+                                                                        )
+                                                                    }
+                                                                />
+                                                            </th>
+                                                            <th>#</th>
+                                                            <th>Name</th>
+                                                            <th>Email</th>
+                                                            <th>Phone Number</th>
+                                                        </tr>
+                                                    </thead>
+
+                                                    <tbody>
+                                                        {submissions.map(
+                                                            (submission, index) => (
+                                                                <tr key={submission.id}>
+                                                                    <td>
+                                                                        <input
+                                                                            type="checkbox"
+                                                                            checked={selectedRecipients.includes(
+                                                                                submission.id
+                                                                            )}
+                                                                            disabled={
+                                                                                !submission.respondentPhone?.trim()
+                                                                            }
+                                                                            onChange={() =>
+                                                                                toggleRecipient(
+                                                                                    submission.id
+                                                                                )
+                                                                            }
+                                                                        />
+                                                                    </td>
+
+                                                                    <td>{index + 1}</td>
+
+                                                                    <td>
+                                                                        {submission.respondentName ||
+                                                                            "-"}
+                                                                    </td>
+
+                                                                    <td>
+                                                                        {submission.respondentEmail ||
+                                                                            "-"}
+                                                                    </td>
+
+                                                                    <td>
+                                                                        {submission.respondentPhone ||
+                                                                            "-"}
+                                                                    </td>
+                                                                </tr>
+                                                            )
+                                                        )}
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        )}
+                                    </div>
+                                </>
+                            )}
+                        </div>
+
+                        <div className="form-submission-footer">
+                            <button
+                                type="button"
+                                className="create-whatsapp-campaign-btn"
+                                disabled={
+                                    selectedRecipients.length === 0 ||
+                                    loading ||
+                                    submissionsLoading
+                                }
+                                onClick={createCampaign}
+                            >
+                                <i className="bi bi-whatsapp" />
+                                Save Contacts ({selectedRecipients.length})
+                            </button>
+
+                            <button type="button" onClick={onClose}>
+                                Close
+                            </button>
+                        </div>
+                    </section>
+                </div>
+            )}
 
             <TagSelectionModal
                 isOpen={showTagModal}
@@ -483,7 +481,7 @@ const handleContactsSaved = (
                 onClose={() => setShowTagModal(false)}
                 onSave={handleContactsSaved}
             />
-            
+
         </>
     );
 }
