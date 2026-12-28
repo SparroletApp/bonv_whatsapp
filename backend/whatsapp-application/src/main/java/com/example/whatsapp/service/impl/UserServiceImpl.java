@@ -122,7 +122,6 @@ public class UserServiceImpl implements UserService {
             return;
         }
 
-        // Same device logging in again: reuse the row and give it to this user
         PushTokenEntity entity = pushTokenRepository.findByToken(pushToken)
                 .orElseGet(PushTokenEntity::new);
 
