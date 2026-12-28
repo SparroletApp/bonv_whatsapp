@@ -30,12 +30,14 @@ import {
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 
-import { COLORS, styles } from "./inbox.styles";
-import inboxService, { Conversation, getSession, InboxMessage, StaffOption, UploadFile } from "../../../../lib/inboxservice";
+import { useCall } from "../../../../lib/call";
 import categoryService from "../../../../lib/categoryservice";
-import contactService from "../../../../lib/contactservice";
 import companyService from "../../../../lib/companyservice";
+import contactService from "../../../../lib/contactservice";
+import inboxService, { Conversation, getSession, InboxMessage, StaffOption, UploadFile } from "../../../../lib/inboxservice";
 import templateService from "../../../../lib/templateservice";
+import { COLORS, styles } from "./inbox.styles";
+
 
 type Template = {
     id: number;
@@ -342,6 +344,7 @@ function Inbox() {
     const [template, setTemplate] = useState<Template | null>(null);
     const [parameters, setParameters] = useState<string[]>([]);
     const activePhone = useRef<string | null>(null);
+    const { startCall, screen: callScreen } = useCall();
 
     const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
     const recorderState = useAudioRecorderState(recorder);
@@ -809,6 +812,13 @@ function Inbox() {
                                     <Text style={styles.name} numberOfLines={1}>{active?.name || active?.phone}</Text>
                                     <Text style={styles.muted} numberOfLines={1}>+{active?.phone}</Text>
                                 </View>
+                                {canWrite && active ? (
+                                    <IconButton
+                                        icon="call-outline"
+                                        label="Voice call"
+                                        onPress={() => startCall({ phone: active.phone, name: active.name }, windowOpen)}
+                                    />
+                                ) : null}
                                 {!isAssigned ? (
                                     <IconButton icon="hand-left-outline" label="Claim chat" onPress={claim} disabled={busy} />
                                 ) : (
@@ -965,6 +975,8 @@ function Inbox() {
                     </SafeAreaView>
                 </SafeAreaProvider>
             </Modal>
+
+            {callScreen}
         </SafeAreaView>
     );
 }

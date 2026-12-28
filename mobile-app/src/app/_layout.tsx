@@ -9,6 +9,13 @@ import UserLogin from "./pages/login/user-login";
 
 SplashScreen.preventAutoHideAsync();
 
+const TABS = [
+  { name: "index", title: "Home", icon: "home-outline" },
+  { name: "inbox", title: "Inbox", icon: "chatbubbles-outline" },
+  { name: "calls", title: "Calls", icon: "call-outline" },
+  { name: "contacts", title: "Contacts", icon: "people-outline" },
+] as const;
+
 export default function RootLayout() {
   const colorScheme = useColorScheme();
   const [loggedIn, setLoggedIn] = useState<boolean | null>(null);
@@ -52,47 +59,31 @@ export default function RootLayout() {
             },
           }}
         >
-          <Tabs.Screen
-            name="index"
-            options={{
-              title: "Home",
-              tabBarIcon: ({ color, size }) => (
-                <Ionicons
-                  name="home-outline"
-                  size={size}
-                  color="#043c35"
-                />
-              ),
-            }}
-          />
+          {TABS.map((tab) => (
+            <Tabs.Screen
+              key={tab.name}
+              name={tab.name}
+              options={{
+                title: tab.title,
+                tabBarIcon: ({ size }) => <Ionicons name={tab.icon} size={size} color="#043c35" />,
+              }}
+            />
+          ))}
 
-          <Tabs.Screen
-            name="inbox"
-            options={{
-              title: "Inbox",
-              tabBarIcon: ({ color, size }) => (
-                <Ionicons
-                  name="chatbubbles-outline"
-                  size={size}
-                  color="#043c35"
-                />
-              ),
-            }}
-          />
-
-          <Tabs.Screen
-            name="contacts"
-            options={{
-              title: "Contacts",
-              tabBarIcon: ({ color, size }) => (
-                <Ionicons
-                  name="people-outline"
-                  size={size}
-                  color="#043c35"
-                />
-              ),
-            }}
-          />
+          {/* These files are not tabs, so hide them from the bottom bar */}
+          {[
+            "explore",
+            "pages/home/home.styles",
+            "pages/home/home",
+            "pages/inbox/inbox.styles",
+            "pages/inbox/inbox",
+            "pages/layout/footer.styles",
+            "pages/layout/footer",
+            "pages/login/user-login.styles",
+            "pages/login/user-login",
+          ].map((name) => (
+            <Tabs.Screen key={name} name={name} options={{ href: null }} />
+          ))}
         </Tabs>
       ) : (
         <UserLogin onLoginSuccess={() => setLoggedIn(true)} />

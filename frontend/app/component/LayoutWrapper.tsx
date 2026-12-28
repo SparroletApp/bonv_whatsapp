@@ -25,12 +25,15 @@ import paymentService, {
 import "./subscription-luck.css";
 
 type CheckStatus = "CHECKING" | "ACTIVE" | "LOCKED" | "ERROR";
-
 function isTokenValid(token: string | null): boolean {
     if (!token) return false;
 
     try {
-        const payload = token.split(".")[1];
+        const parts = token.split(".");
+
+        if (parts.length !== 3) return false;
+
+        const payload = parts[1];
 
         if (!payload) return false;
 
@@ -47,11 +50,16 @@ function isTokenValid(token: string | null): boolean {
             )
         );
 
-        if (typeof decoded.exp !== "number") {
+        // Backend JWT contains subject and issued-at.
+        if (!decoded.sub || !decoded.iat) {
             return false;
         }
 
-        return decoded.exp * 1000 > Date.now();
+        if (typeof decoded.exp === "number") {
+            return decoded.exp * 1000 > Date.now();
+        }
+
+        return true;
 
     } catch {
         return false;
