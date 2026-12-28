@@ -3,10 +3,12 @@ package com.example.whatsapp.service.impl;
 
 import com.example.whatsapp.dto.userdto.*;
 
+import com.example.whatsapp.entity.PushTokenEntity;
 import com.example.whatsapp.entity.SubscriptionEntity;
 import com.example.whatsapp.entity.UserEntity;
 import com.example.whatsapp.entity.Company;
 
+import com.example.whatsapp.repository.PushTokenRepository;
 import com.example.whatsapp.repository.SubscriptionRepository;
 import com.example.whatsapp.repository.UserRepository;
 import com.example.whatsapp.repository.CompanyRepository;
@@ -38,6 +40,7 @@ public class UserServiceImpl implements UserService {
     private final JwtService jwtService;
     private final MailService mailService;
     private final SubscriptionRepository subscriptionRepository;
+    private final PushTokenRepository pushTokenRepository;
 
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
@@ -87,33 +90,46 @@ public class UserServiceImpl implements UserService {
                 .map(this::mapToResponse)
                 .toList();
     }
+
+
     @Override
-    @Transactional(readOnly = true)
     public AuthResponseDto login(LoginUserDto dto) {
 
         UserEntity user = userRepository.findByEmail(dto.getEmail())
                 .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.UNAUTHORIZED,
-                        "Invalid email or password"
-                ));
+                        HttpStatus.UNAUTHORIZED, "Invalid email or password"));
 
         if (!Boolean.TRUE.equals(user.getStatus())) {
             throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "Your account is inactive"
-            );
+                    HttpStatus.FORBIDDEN, "Your account is inactive");
         }
 
         if (!dto.getPassword().equals(user.getPassword())) {
             throw new ResponseStatusException(
-                    HttpStatus.UNAUTHORIZED,
-                    "Invalid email or password"
-            );
+                    HttpStatus.UNAUTHORIZED, "Invalid email or password");
         }
+
+        savePushToken(user.getId(), dto.getPushToken());
 
         String token = jwtService.generateToken(user.getEmail());
 
         return buildAuthResponse(user, token);
+    }
+
+    private void savePushToken(Long userId, String pushToken) {
+
+        if (pushToken == null || pushToken.isBlank()) {
+            return;
+        }
+
+        // Same device logging in again: reuse the row and give it to this user
+        PushTokenEntity entity = pushTokenRepository.findByToken(pushToken)
+                .orElseGet(PushTokenEntity::new);
+
+        entity.setToken(pushToken);
+        entity.setUserId(userId);
+
+        pushTokenRepository.save(entity);
     }
 
     @Override

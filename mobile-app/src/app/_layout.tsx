@@ -3,9 +3,13 @@ import { DarkTheme, DefaultTheme, Tabs, ThemeProvider } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, View, useColorScheme } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import IncomingCall from "../../lib/incomingcall";
 
 import userService from "../../lib/userservice";
 import UserLogin from "./pages/login/user-login";
+import { registerForCalls } from "../../lib/pushnotification";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -13,15 +17,33 @@ const TABS = [
   { name: "index", title: "Home", icon: "home-outline" },
   { name: "inbox", title: "Inbox", icon: "chatbubbles-outline" },
   { name: "calls", title: "Calls", icon: "call-outline" },
-  { name: "contacts", title: "Contacts", icon: "people-outline" },
 ] as const;
+
+// Files that must not appear in the bottom bar
+const HIDDEN = [
+  "explore",
+  "pages/home/home.styles",
+  "pages/home/home",
+  "pages/inbox/inbox.styles",
+  "pages/inbox/inbox",
+  "pages/calls/calls",
+  "pages/layout/footer.styles",
+  "pages/layout/footer",
+  "pages/login/user-login.styles",
+  "pages/login/user-login",
+];
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
+  const insets = useSafeAreaInsets();
   const [loggedIn, setLoggedIn] = useState<boolean | null>(null);
 
+  // Space below the labels: system bar height plus extra padding
+  const bottomSpace = insets.bottom + 12;
+
   useEffect(() => {
-    userService.isLoggedIn()
+    userService
+      .isLoggedIn()
       .then(setLoggedIn)
       .catch(() => setLoggedIn(false));
   }, []);
@@ -29,6 +51,12 @@ export default function RootLayout() {
   useEffect(() => {
     if (loggedIn !== null) {
       SplashScreen.hideAsync();
+    }
+  }, [loggedIn]);
+
+  useEffect(() => {
+    if (loggedIn) {
+      registerForCalls().catch((e) => console.log("Push setup failed", e));
     }
   }, [loggedIn]);
 
@@ -43,48 +71,45 @@ export default function RootLayout() {
   return (
     <ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
       {loggedIn ? (
-        <Tabs
-          screenOptions={{
-            headerShown: false,
-            tabBarActiveTintColor: "#064e45",
-            tabBarInactiveTintColor: "#888888",
-            tabBarStyle: {
-              height: 65,
-              paddingTop: 8,
-              paddingBottom: 8,
-            },
-            tabBarLabelStyle: {
-              fontSize: 12,
-              fontWeight: "600",
-            },
-          }}
-        >
-          {TABS.map((tab) => (
-            <Tabs.Screen
-              key={tab.name}
-              name={tab.name}
-              options={{
-                title: tab.title,
-                tabBarIcon: ({ size }) => <Ionicons name={tab.icon} size={size} color="#043c35" />,
-              }}
-            />
-          ))}
+        <>
+          <Tabs
+            screenOptions={{
+              headerShown: false,
+              tabBarActiveTintColor: "#064e45",
+              tabBarInactiveTintColor: "#888888",
+              tabBarStyle: {
+                height: 60 + bottomSpace,
+                paddingTop: 8,
+                paddingBottom: bottomSpace,
+              },
+              tabBarLabelStyle: { fontSize: 12, fontWeight: "600" },
+            }}
+          >
+            {TABS.map((tab) => (
+              <Tabs.Screen
+                key={tab.name}
+                name={tab.name}
+                options={{
+                  title: tab.title,
+                  tabBarIcon: ({ focused, size }) => (
+                    <Ionicons
+                      name={tab.icon}
+                      size={size}
+                      color={focused ? "#064e45" : "#888888"}
+                    />
+                  ),
+                }}
+              />
+            ))}
 
-          {/* These files are not tabs, so hide them from the bottom bar */}
-          {[
-            "explore",
-            "pages/home/home.styles",
-            "pages/home/home",
-            "pages/inbox/inbox.styles",
-            "pages/inbox/inbox",
-            "pages/layout/footer.styles",
-            "pages/layout/footer",
-            "pages/login/user-login.styles",
-            "pages/login/user-login",
-          ].map((name) => (
-            <Tabs.Screen key={name} name={name} options={{ href: null }} />
-          ))}
-        </Tabs>
+            {HIDDEN.map((name) => (
+              <Tabs.Screen key={name} name={name} options={{ href: null }} />
+            ))}
+          </Tabs>
+
+          {/* Shows Accept / Decline on any tab */}
+          <IncomingCall />
+        </>
       ) : (
         <UserLogin onLoginSuccess={() => setLoggedIn(true)} />
       )}

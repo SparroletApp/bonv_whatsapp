@@ -3,6 +3,9 @@ import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Alert, FlatList, Pressable, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { LogItem, mmss, readLog, useCall } from "../../../../lib/call";
+import inboxService, { getSession } from "../../../../lib/inboxservice";
+import { GREEN, RED, styles } from "./calls.styles";
 
 
 const lastTen = (phone: unknown) => String(phone ?? "").replace(/\D/g, "").slice(-10);
@@ -50,7 +53,7 @@ export default function Calls() {
     };
 
     return (
-        <SafeAreaView style={styles.container} edges={["top"]}>
+     <SafeAreaView style={styles.container} edges={[]}>
             <View style={styles.header}>
                 <Text style={styles.headerTitle}>Calls</Text>
             </View>

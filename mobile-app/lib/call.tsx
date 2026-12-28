@@ -1,13 +1,13 @@
 import { Ionicons } from "@expo/vector-icons";
 import { File, Paths } from "expo-file-system";
 import { useEffect, useRef, useState } from "react";
-import { Alert, FlatList, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Modal, Pressable, StyleSheet, Text, View } from "react-native";
 
 import whatsappCallService, { ActiveCall, CallStatus } from "./callservice";
 import { getSession } from "./inboxservice";
 
 export type CallTarget = { phone: string; name?: string };
-type LogItem = {
+export type LogItem = {
     id: string;
     phone: string;
     name: string;
@@ -17,9 +17,8 @@ type LogItem = {
     seconds: number;
 };
 
-const GREEN = "#25D366";
 const RED = "#EA3B4A";
-const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+export const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 const errorText = (e: any): string => e?.response?.data?.message || e?.message || "Something went wrong.";
 
 /* ---------- call log saved on this phone, one per company user ---------- */
@@ -29,7 +28,7 @@ async function logFile() {
     return new File(Paths.document, `call-log-${session.companyId}-${session.userId ?? session.role}.json`);
 }
 
-async function readLog(): Promise<LogItem[]> {
+export async function readLog(): Promise<LogItem[]> {
     try {
         const file = await logFile();
         return file.exists ? JSON.parse(await file.text()) : [];
@@ -210,68 +209,7 @@ export function useCall() {
     return { startCall, screen };
 }
 
-/* ---------- Calls tab ---------- */
-
-export function CallLog({ onCall }: { onCall: (target: CallTarget) => void }) {
-    const [logs, setLogs] = useState<LogItem[]>([]);
-    const [missedOnly, setMissedOnly] = useState(false);
-
-    useEffect(() => {
-        let cancelled = false;
-        const load = () => readLog().then((list) => !cancelled && setLogs(list));
-        load();
-        const timer = setInterval(load, 3000);
-        return () => {
-            cancelled = true;
-            clearInterval(timer);
-        };
-    }, []);
-
-    return (
-        <View style={s.flex}>
-            <View style={s.filters}>
-                {[false, true].map((value) => (
-                    <Pressable key={String(value)} style={[s.chip, missedOnly === value && s.chipOn]} onPress={() => setMissedOnly(value)}>
-                        <Text style={s.chipText}>{value ? "Missed" : "All"}</Text>
-                    </Pressable>
-                ))}
-            </View>
-            <FlatList
-                data={missedOnly ? logs.filter((c) => c.status === "MISSED") : logs}
-                keyExtractor={(c) => c.id}
-                ListEmptyComponent={<Text style={s.empty}>No calls yet</Text>}
-                renderItem={({ item }) => (
-                    <View style={s.row}>
-                        <Ionicons name="person-circle" size={46} color="#8696A0" />
-                        <View style={s.flex}>
-                            <Text style={[s.name, item.status === "MISSED" && { color: RED }]}>{item.name}</Text>
-                            <View style={s.meta}>
-                                <Ionicons
-                                    name="arrow-up"
-                                    size={15}
-                                    color={item.status === "ANSWERED" ? GREEN : RED}
-                                    style={{ transform: [{ rotate: item.direction === "OUTBOUND" ? "45deg" : "225deg" }] }}
-                                />
-                                <Text style={s.muted}>
-                                    {new Date(item.startedAt).toLocaleString("en-IN", {
-                                        day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: true,
-                                    })}
-                                    {item.seconds ? ` · ${mmss(item.seconds)}` : ""}
-                                </Text>
-                            </View>
-                        </View>
-                        <Pressable style={s.callButton} onPress={() => onCall(item)} accessibilityLabel="Call">
-                            <Ionicons name="call-outline" size={23} color="#075C49" />
-                        </Pressable>
-                    </View>
-                )}
-            />
-        </View>
-    );
-}
-
 const s = StyleSheet.create({
-    flex: { flex: 1 },
     screen: { flex: 1, backgroundColor: "#0B2B26", justifyContent: "space-between", paddingVertical: 80 },
     top: { alignItems: "center", gap: 10, paddingHorizontal: 24 },
     avatar: { width: 112, height: 112, borderRadius: 56, backgroundColor: "#1D5A4F", alignItems: "center", justifyContent: "center" },
@@ -282,14 +220,4 @@ const s = StyleSheet.create({
     roundWrap: { alignItems: "center", gap: 8 },
     round: { width: 68, height: 68, borderRadius: 34, alignItems: "center", justifyContent: "center" },
     off: { opacity: 0.4 },
-    filters: { flexDirection: "row", gap: 8, padding: 12 },
-    chip: { paddingHorizontal: 16, paddingVertical: 6, borderRadius: 8, backgroundColor: "#F4F7F5" },
-    chipOn: { backgroundColor: "#E1F2EB" },
-    chipText: { color: "#18332D", fontWeight: "600" },
-    row: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 10 },
-    name: { fontSize: 15, fontWeight: "600", color: "#18332D" },
-    meta: { flexDirection: "row", alignItems: "center", gap: 4 },
-    muted: { color: "#667B72", fontSize: 12 },
-    callButton: { padding: 10 },
-    empty: { textAlign: "center", color: "#667B72", marginTop: 40 },
 });
