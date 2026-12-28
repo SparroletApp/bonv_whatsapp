@@ -127,12 +127,6 @@ const handleContactsSaved = (
 
                 const token = sessionStorage.getItem("tms_access_token");
 
-                if (!token) {
-                    throw new Error(
-                        "TMS session expired. Please connect again."
-                    );
-                }
-
                 if (!tourCode) {
                     throw new Error("Tour code is required.");
                 }
