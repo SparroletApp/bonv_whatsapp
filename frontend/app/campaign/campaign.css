@@ -75,7 +75,7 @@
 .cmp-btn:hover {
     background: var(--cmp-primary-dark);
     border-color: var(--cmp-primary-dark);
-    color: #fff;
+    color: #043b35;
     transform: translateY(-2px);
     box-shadow: 0 7px 16px rgba(6, 78, 69, 0.2);
 }
