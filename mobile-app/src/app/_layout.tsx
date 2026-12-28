@@ -6,10 +6,9 @@ import { ActivityIndicator, View, useColorScheme } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import IncomingCall from "../../lib/incomingcall";
-
+import { countUnseenMissed, onLogChange } from "../../lib/incominglog";
 import userService from "../../lib/userservice";
 import UserLogin from "./pages/login/user-login";
-import { registerForCalls } from "../../lib/pushnotification";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -26,9 +25,8 @@ const HIDDEN = [
   "pages/home/home",
   "pages/inbox/inbox.styles",
   "pages/inbox/inbox",
+  "pages/calls/calls.styles",
   "pages/calls/calls",
-  "pages/layout/footer.styles",
-  "pages/layout/footer",
   "pages/login/user-login.styles",
   "pages/login/user-login",
 ];
@@ -37,6 +35,7 @@ export default function RootLayout() {
   const colorScheme = useColorScheme();
   const insets = useSafeAreaInsets();
   const [loggedIn, setLoggedIn] = useState<boolean | null>(null);
+  const [missedCount, setMissedCount] = useState(0);
 
   // Space below the labels: system bar height plus extra padding
   const bottomSpace = insets.bottom + 12;
@@ -54,11 +53,14 @@ export default function RootLayout() {
     }
   }, [loggedIn]);
 
+  // Update the count whenever the call log changes
   useEffect(() => {
-    if (loggedIn) {
-      registerForCalls().catch((e) => console.log("Push setup failed", e));
-    }
-  }, [loggedIn]);
+    const refresh = () => {
+      countUnseenMissed().then(setMissedCount);
+    };
+    refresh();
+    return onLogChange(refresh);
+  }, []);
 
   if (loggedIn === null) {
     return (
@@ -91,6 +93,9 @@ export default function RootLayout() {
                 name={tab.name}
                 options={{
                   title: tab.title,
+                  tabBarBadge:
+                    tab.name === "calls" && missedCount > 0 ? missedCount : undefined,
+                  tabBarBadgeStyle: { backgroundColor: "#EA3B4A", color: "#FFFFFF" },
                   tabBarIcon: ({ focused, size }) => (
                     <Ionicons
                       name={tab.icon}
@@ -107,7 +112,6 @@ export default function RootLayout() {
             ))}
           </Tabs>
 
-          {/* Shows Accept / Decline on any tab */}
           <IncomingCall />
         </>
       ) : (

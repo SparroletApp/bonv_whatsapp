@@ -17,7 +17,7 @@ public interface PushTokenRepository extends JpaRepository<PushTokenEntity, Long
             where p.userId = u.id and u.company.id = :companyId and u.status = true
             """)
     List<String> findTokensByCompany(@Param("companyId") Long companyId);
-
+    Optional<PushTokenEntity> findFirstByUserIdOrderByIdDesc(Long userId);
     @Query("select count(u) > 0 from UserEntity u where u.id = :userId and u.email = :email")
     boolean isOwnUser(@Param("userId") Long userId, @Param("email") String email);
 }
