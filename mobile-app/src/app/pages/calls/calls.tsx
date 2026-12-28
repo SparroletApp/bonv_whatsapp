@@ -5,8 +5,8 @@ import { Alert, FlatList, Pressable, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { LogItem, mmss, readLog, useCall } from "../../../../lib/call";
 import inboxService, { getSession } from "../../../../lib/inboxservice";
+import { markMissedSeen, readIncomingLog } from "../../../../lib/incominglog";
 import { GREEN, RED, styles } from "./calls.styles";
-
 
 const lastTen = (phone: unknown) => String(phone ?? "").replace(/\D/g, "").slice(-10);
 
@@ -19,7 +19,25 @@ export default function Calls() {
     useFocusEffect(
         useCallback(() => {
             let cancelled = false;
-            const load = () => readLog().then((list) => !cancelled && setLogs(list));
+
+            const load = async () => {
+                try {
+                    // Opening this tab clears the missed call count
+                    await markMissedSeen();
+
+                    const [outgoing, incoming] = await Promise.all([readLog(), readIncomingLog()]);
+                    if (cancelled) return;
+                    // Both lists together, newest first
+                    setLogs(
+                        [...outgoing, ...incoming].sort(
+                            (a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime(),
+                        ),
+                    );
+                } catch (e) {
+                    console.log("Unable to load calls", e);
+                }
+            };
+
             load();
             const timer = setInterval(load, 3000);
             return () => {
@@ -53,7 +71,7 @@ export default function Calls() {
     };
 
     return (
-     <SafeAreaView style={styles.container} edges={[]}>
+        <SafeAreaView style={styles.container} edges={[]}>
             <View style={styles.header}>
                 <Text style={styles.headerTitle}>Calls</Text>
             </View>

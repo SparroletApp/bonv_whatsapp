@@ -415,6 +415,12 @@ public class UserServiceImpl implements UserService {
             dto.setCompanyId(null);
             dto.setCompanyName(null);
         }
+
+        dto.setPushToken(
+                pushTokenRepository.findFirstByUserIdOrderByIdDesc(user.getId())
+                        .map(PushTokenEntity::getToken)
+                        .orElse(null)
+        );
         return dto;
     }
 }

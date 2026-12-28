@@ -10,7 +10,6 @@ export const getPushToken = async (): Promise<string | undefined> => {
             await Notifications.setNotificationChannelAsync("calls", {
                 name: "Calls",
                 importance: Notifications.AndroidImportance.MAX,
-                sound: "default",
             });
         }
 

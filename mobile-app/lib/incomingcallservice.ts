@@ -17,7 +17,13 @@ const unwrap = (r: any) => {
     return r;
 };
 
-const getCompanyId = async () => (await getSession())?.companyId;
+const getCompanyId = async () => {
+    try {
+        return (await getSession()).companyId;
+    } catch {
+        return null;
+    }
+};
 
 const baseUrl = async () => {
     const companyId = await getCompanyId();
@@ -30,10 +36,13 @@ const callUrl = async (c: IncomingCallInfo) =>
 
 export const incomingCallService = {
     list: async (): Promise<IncomingCallInfo[]> => {
-        // Not logged in yet: nothing to check
         if (!(await getCompanyId())) return [];
 
-        const result = unwrap(await api.get(`${await baseUrl()}/incoming`));
+        const raw: any = await api.get(`${await baseUrl()}/incoming`);
+        // Temporary: remove after testing
+        console.log("INCOMING:", JSON.stringify(raw)?.slice(0, 300));
+
+        const result = unwrap(raw);
         return Array.isArray(result) ? result : [];
     },
 

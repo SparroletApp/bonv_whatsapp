@@ -20,4 +20,5 @@ public class UserResponseDto {
     private Boolean status;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    private String pushToken;
 }
