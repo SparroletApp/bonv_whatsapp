@@ -656,10 +656,6 @@
     color: #043b35;
 }
 
-/* ========================================
-   BULK UPLOAD SWEETALERT
-======================================== */
-
 .bulk-upload-swal {
     width: 550px !important;
     max-width: calc(100% - 30px) !important;
@@ -669,8 +665,6 @@
     box-shadow: 0 15px 45px rgba(6, 78, 69, 0.14) !important;
 }
 
-/* Title */
-
 .bulk-upload-title {
     color: #064e45 !important;
     font-size: 26px !important;
@@ -678,8 +672,6 @@
     letter-spacing: -0.6px !important;
     margin-bottom: 24px !important;
 }
-
-/* Content */
 
 .bulk-upload-html {
     margin: 0 !important;
@@ -691,8 +683,6 @@
 .bulk-upload-result {
     width: 100%;
 }
-
-/* Upload statistics */
 
 .bulk-upload-stats {
     display: grid;
@@ -730,8 +720,6 @@
     font-weight: 750;
     line-height: 1.2;
 }
-
-/* Validation issues */
 
 .upload-validation {
     text-align: left;
@@ -782,8 +770,6 @@
     font-weight: 650;
 }
 
-/* Confirm button */
-
 .bulk-upload-swal .swal2-confirm {
     min-width: 85px;
     padding: 11px 28px !important;
@@ -799,8 +785,6 @@
 .bulk-upload-swal .swal2-confirm:hover {
     background: #043c35 !important;
 }
-
-/* Responsive */
 
 @media (max-width: 576px) {
 

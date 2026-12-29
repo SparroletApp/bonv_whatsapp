@@ -413,6 +413,56 @@ export default function InboxPage() {
         }
     };
 
+    const deleteConversation = async (c: Conversation) => {
+        const result = await Swal.fire({
+            title: "Delete Conversation?",
+            customClass: { popup: "wa-swal" },
+            text: `Do you want to delete the conversation with ${c.name || c.phone}? This cannot be undone.`,
+            icon: "warning",
+            showCancelButton: true,
+            confirmButtonText: "Yes, Delete",
+            cancelButtonText: "Cancel",
+            confirmButtonColor: "#dc3545",
+            cancelButtonColor: "#6c757d",
+            reverseButtons: true,
+        });
+
+        if (!result.isConfirmed) return;
+
+        try {
+            await inboxService.deleteConversation(c.phone);
+
+            // close the chat if the deleted one is open
+            if (activePhoneRef.current === c.phone) {
+                activePhoneRef.current = null;
+                setActive(null);
+                setMsgs([]);
+                setText("");
+                clearImage();
+                setShowTemplateModal(false);
+            }
+
+            setConvs((previous) =>
+                previous.filter((item) => item.phone !== c.phone)
+            );
+
+            await Swal.fire({
+                title: "Deleted!",
+                text: "The conversation has been deleted.",
+                icon: "success",
+                timer: 1500,
+                showConfirmButton: false,
+            });
+        } catch (e) {
+            Swal.fire({
+                icon: "error",
+                title: "Unable to Delete",
+                text: apiError(e),
+                confirmButtonColor: "#064e45",
+            });
+        }
+    };
+
     const handleWhatsAppConnected = async () => {
         const connected = await checkWhatsAppConnection();
 
@@ -524,6 +574,34 @@ export default function InboxPage() {
     const [isManager, setIsManager] = useState(false);
     const [staffList, setStaffList] = useState<StaffOption[]>([]);
     const [assigning, setAssigning] = useState(false);
+    const [menu, setMenu] = useState<{
+        x: number;
+        y: number;
+        conv: Conversation;
+    } | null>(null);
+
+    useEffect(() => {
+        if (!menu) return;
+
+        const close = () => setMenu(null);
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key === "Escape") close();
+        };
+
+        window.addEventListener("click", close);
+        window.addEventListener("contextmenu", close, true);
+        window.addEventListener("scroll", close, true);
+        window.addEventListener("resize", close);
+        window.addEventListener("keydown", onKey);
+
+        return () => {
+            window.removeEventListener("click", close);
+            window.removeEventListener("contextmenu", close, true);
+            window.removeEventListener("scroll", close, true);
+            window.removeEventListener("resize", close);
+            window.removeEventListener("keydown", onKey);
+        };
+    }, [menu]);
     const fileInput = useRef<HTMLInputElement>(null);
     const recRef = useRef<MediaRecorder | null>(null);
     const chunksRef = useRef<Blob[]>([]);
@@ -2272,6 +2350,16 @@ export default function InboxPage() {
                                                     : ""
                                                     }`}
                                                 onClick={() => open(c)}
+                                                onContextMenu={(e) => {
+                                                    if (!isManager) return;
+
+                                                    e.preventDefault();
+                                                    setMenu({
+                                                        x: Math.min(e.clientX, window.innerWidth - 180),
+                                                        y: Math.min(e.clientY, window.innerHeight - 60),
+                                                        conv: c,
+                                                    });
+                                                }}
                                             >
                                                 <div className="wa-contact-avatar">
                                                     {getInitials(c.name)}
@@ -3156,6 +3244,21 @@ export default function InboxPage() {
                     >
                         <i className="bi bi-telephone-x-fill"></i>
                         Hang up
+                    </button>
+                </div>
+            )}
+
+            {menu && (
+                <div
+                    className="wa-context-menu"
+                    style={{ top: menu.y, left: menu.x }}
+                >
+                    <button
+                        type="button"
+                        onClick={() => deleteConversation(menu.conv)}
+                    >
+                        <i className="bi bi-trash"></i>
+                        Delete chat
                     </button>
                 </div>
             )}
