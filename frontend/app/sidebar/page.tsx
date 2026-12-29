@@ -96,7 +96,7 @@ function Sidebar() {
         { name: "Contacts", icon: "bi-people", path: "/contacts" },
         { name: "Campaigns", icon: "bi-megaphone", path: "/campaign" },
         { name: "Templates", icon: "bi-file-earmark-text", path: "/templates" },
-        { name: "Custom Message", icon: "bi-basket", path: "/custom-message" },
+        { name: "Bot", icon: "bi-basket", path: "/custom-message" },
         { name: "Inbox", icon: "bi-inbox", path: "/inbox" },
         { name: "Call Log", icon: "bi-telephone-fill", path: "/call-log" }
     ];
