@@ -17,6 +17,7 @@ function Sidebar() {
     const [role, setRole] = useState("");
     const [companyId, setCompanyId] = useState("");
     const [companyName, setCompanyName] = useState("Company");
+    const [userName, setUserName] = useState("User");
     const [profileOpen, setProfileOpen] = useState(false);
     const profileRef = useRef<HTMLDivElement>(null);
     useEffect(() => {
@@ -33,24 +34,15 @@ function Sidebar() {
             String(collapsed)
         );
     }, [collapsed, sidebarLoaded]);
+
     useEffect(() => {
         const userRole = sessionStorage.getItem("role") || "";
+        const storedUserName = sessionStorage.getItem("userName") || "User";
         const storedCompanyId = sessionStorage.getItem("companyId") || "";
-        const storedCompanyName = sessionStorage.getItem("companyName");
-        let name = storedCompanyName || "Company";
-        try {
-            const user = JSON.parse(sessionStorage.getItem("user") || "{}");
-            name =
-                storedCompanyName ||
-                user.companyName ||
-                user.name ||
-                "Company";
-        } catch {
-            name = storedCompanyName || "Company";
-        }
+
         setRole(userRole.toUpperCase());
         setCompanyId(storedCompanyId);
-        setCompanyName(name);
+        setUserName(storedUserName);
     }, []);
 
     useEffect(() => {
@@ -250,14 +242,13 @@ function Sidebar() {
                                 <>
                                     <span className="company-profile-info">
                                         <span className="company-profile-name">
-                                            {companyName}
+                                            {userName}
                                         </span>
 
                                         <span className="company-profile-label">
-                                            Company Account
+                                            User Account
                                         </span>
                                     </span>
-
                                     <i className={`bi ${profileOpen ? "bi-chevron-up" : "bi-chevron-down"}`} />
                                 </>
                             )}

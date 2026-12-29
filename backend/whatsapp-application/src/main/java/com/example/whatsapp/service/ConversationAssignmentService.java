@@ -289,6 +289,6 @@ public class ConversationAssignmentService {
 
         return repo.findByCompany_IdAndPhone(companyId, phone)
                 .map(a -> a.getAssignedTo() == null || isAssignedToUser(a, user))
-                .orElse(true); 
+                .orElse(true);
     }
 }
