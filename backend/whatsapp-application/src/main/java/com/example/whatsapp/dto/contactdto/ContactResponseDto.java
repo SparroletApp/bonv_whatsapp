@@ -16,6 +16,8 @@ public class ContactResponseDto {
     private String email;
     private List<Long> categoryIds;
     private Long companyId;
+    private String companyDetails;
+    private String role;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

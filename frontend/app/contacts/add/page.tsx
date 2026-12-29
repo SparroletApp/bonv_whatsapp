@@ -21,6 +21,8 @@ type ExcelContact = {
     name?: string | null;
     phone: string;
     email?: string | null;
+    companyDetails?: string | null;
+    role?: string | null;
     categoryIds: number[];
 };
 
@@ -32,6 +34,8 @@ function AddContact() {
         name: "",
         phone: "",
         email: "",
+        companyDetails: "",
+        role: "",
         categoryIds: [],
     });
 
@@ -153,11 +157,14 @@ function AddContact() {
         }));
     };
 
+
     const resetForm = () => {
         setFormData({
             name: "",
             phone: "",
             email: "",
+            companyDetails: "",
+            role: "",
             categoryIds: [],
         });
     };
@@ -216,16 +223,20 @@ function AddContact() {
 
         const sampleData = [
             {
-                name: "John Smith",
+                name: "John (Manager)",
                 phone: "9876543210",
-                email: "john@example.com",
-                categoryIds: `${firstCategoryId}`,
+                email: "john@gmail.com",
+                companyDetails: "Rayloop Technologies, Kochi",
+                role: "Manager",
+                categoryIds: "1,2",
             },
             {
-                name: "Jane Smith",
+                name: "ABC Pvt. Ltd.",
                 phone: "9876543211",
-                email: "jane@example.com",
-                categoryIds: `${firstCategoryId}`,
+                email: "abc@gmail.com",
+                companyDetails: "ABC Company, Kerala",
+                role: "Director",
+                categoryIds: "2,3",
             },
         ];
 
@@ -320,7 +331,11 @@ function AddContact() {
                 const name = String(row.name || "").trim();
                 const phone = String(row.phone || "").trim();
                 const email = String(row.email || "").trim();
+                const companyDetails = String(
+                    row.companyDetails ?? ""
+                ).trim();
 
+                const role = String(row.role ?? "").trim();
                 const categoryIds = String(row.categoryIds || "")
                     .split(",")
                     .map((id) => Number(id.trim()))
@@ -329,13 +344,6 @@ function AddContact() {
                 if (!phone) {
                     errors.push(
                         `Row ${rowNumber}: Phone number is required.`
-                    );
-                    return;
-                }
-
-                if (name && !/^[a-zA-Z\s.'-]+$/.test(name)) {
-                    errors.push(
-                        `Row ${rowNumber}: Invalid name. Only letters, spaces, dots, apostrophes and hyphens are allowed.`
                     );
                     return;
                 }
@@ -386,6 +394,8 @@ function AddContact() {
                     name: name || null,
                     phone,
                     email: email || null,
+                    companyDetails: companyDetails || null,
+                    role: role || null,
                     categoryIds,
                 });
             });
@@ -454,6 +464,8 @@ function AddContact() {
                         name: contact.name || "",
                         phone: contact.phone,
                         email: contact.email || "",
+                        companyDetails: contact.companyDetails || "",
+                        role: contact.role || "",
                         categoryIds: contact.categoryIds,
                         companyId,
                     });
@@ -613,6 +625,28 @@ function AddContact() {
                                 name="email"
                                 placeholder="Enter email address"
                                 value={formData.email || ""}
+                                onChange={handleChange}
+                            />
+                        </div>
+
+                        <div className="add-contact-form-group">
+                            <label>Company Details</label>
+                            <input
+                                type="text"
+                                name="companyDetails"
+                                placeholder="Enter company details"
+                                value={formData.companyDetails || ""}
+                                onChange={handleChange}
+                            />
+                        </div>
+
+                        <div className="add-contact-form-group">
+                            <label>Role</label>
+                            <input
+                                type="text"
+                                name="role"
+                                placeholder="Enter role"
+                                value={formData.role || ""}
                                 onChange={handleChange}
                             />
                         </div>

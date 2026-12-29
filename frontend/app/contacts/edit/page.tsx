@@ -35,6 +35,8 @@ function EditContact({
         name: "",
         phone: "",
         email: "",
+        companyDetails: "",
+        role: "",
         categoryIds: [],
         companyId: 0
     });
@@ -141,6 +143,8 @@ function EditContact({
                 name: contact.name,
                 phone: contact.phone,
                 email: contact.email || "",
+                companyDetails: contact.companyDetails || "",
+                role: contact.role || "",
                 categoryIds: contact.categoryIds || [],
                 companyId: companyId,
             };
@@ -245,7 +249,8 @@ function EditContact({
         const name = (formData.name ?? "").trim();
         const phone = (formData.phone ?? "").trim();
         const email = (formData.email ?? "").trim();
-
+        const companyDetails = (formData.companyDetails ?? "").trim();
+        const role = (formData.role ?? "").trim();
         if (!phone) {
             showToast("warning", "Please enter phone number.");
             return;
@@ -264,6 +269,8 @@ function EditContact({
                 name,
                 phone,
                 email,
+                companyDetails,
+                role,
                 categoryIds: formData.categoryIds,
                 companyId,
             });
@@ -422,7 +429,37 @@ function EditContact({
                                 </div>
 
                             </div>
+                            <div className="edit-drawer-field">
+                                <label>Company Details</label>
 
+                                <div className="edit-drawer-input-wrapper">
+                                    <i className="bi bi-building"></i>
+
+                                    <input
+                                        type="text"
+                                        name="companyDetails"
+                                        placeholder="Enter company details"
+                                        value={formData.companyDetails || ""}
+                                        onChange={handleChange}
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="edit-drawer-field">
+                                <label>Role</label>
+
+                                <div className="edit-drawer-input-wrapper">
+                                    <i className="bi bi-person-badge"></i>
+
+                                    <input
+                                        type="text"
+                                        name="role"
+                                        placeholder="Enter role"
+                                        value={formData.role || ""}
+                                        onChange={handleChange}
+                                    />
+                                </div>
+                            </div>
                             <div
                                 className="edit-drawer-field edit-drawer-category-field"
                                 ref={categoryDropdownRef}

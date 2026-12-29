@@ -17,6 +17,10 @@ public class ContactUpdateDto {
     @Size(max = 150, message = "Name cannot exceed 150 characters")
     private String name;
 
+    private String companyDetails;
+
+    @Size(max = 100, message = "Role cannot exceed 100 characters")
+    private String role;
     @NotBlank(message = "Phone number is required")
     @Size(max = 20, message = "Phone number cannot exceed 20 characters")
     private String phone;

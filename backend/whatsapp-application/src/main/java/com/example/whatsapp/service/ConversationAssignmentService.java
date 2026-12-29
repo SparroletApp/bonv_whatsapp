@@ -273,10 +273,6 @@ public class ConversationAssignmentService {
                 .ifPresent(repo::delete);
     }
 
-    /**
-     * Unassigned: all managers and staff.
-     * Assigned: only the assigned user (not other managers).
-     */
     @Transactional(readOnly = true)
     public boolean canReceiveCall(UserEntity user, Long companyId, String phone) {
 

@@ -27,7 +27,11 @@ public class ContactEntity extends BaseEntity {
     @JdbcTypeCode(SqlTypes.ARRAY)
     @Column(name = "category_ids", columnDefinition = "BIGINT[]")
     private Long[] categoryIds = new Long[0];
+    @Column(name = "company_details", columnDefinition = "TEXT")
+    private String companyDetails;
 
+    @Column(length = 100)
+    private String role;
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(
             name = "broadcast_id",
