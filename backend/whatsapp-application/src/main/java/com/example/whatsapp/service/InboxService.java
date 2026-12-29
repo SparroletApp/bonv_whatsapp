@@ -176,6 +176,36 @@ public class InboxService {
                 .toList();
     }
 
+    @Transactional
+    public void deleteConversation(Long companyId, String phone, UserEntity viewer) {
+
+        getWhatsappCompany(companyId);
+
+        if (viewer == null
+                || viewer.getCompany() == null
+                || !companyId.equals(viewer.getCompany().getId())
+                || !Roles.isManager(viewer)) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Only a manager of this company can delete conversations."
+            );
+        }
+
+        if (assignments.mapForCompany(companyId).containsKey(phone)) {
+            assignments.unassign(viewer, companyId, phone);
+        }
+
+        long deleted = repo.deleteByCompany_IdAndRecipientPhone(companyId, phone);
+
+        if (deleted == 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Conversation not found."
+            );
+        }
+    }
+
 
     @Transactional(readOnly = true)
     public List<InboxMessageDto> messages(

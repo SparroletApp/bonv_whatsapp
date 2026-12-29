@@ -29,6 +29,8 @@ public interface WhatsappRepository extends JpaRepository<WhatsappEntity, Long> 
             String recipientPhone
     );
 
+    long deleteByCompany_IdAndRecipientPhone(Long companyId, String recipientPhone);
+
     Optional<WhatsappEntity> findFirstByCompany_IdAndRecipientPhoneAndDirectionOrderByCreatedAtDesc(
             Long companyId,
             String recipientPhone,

@@ -68,6 +68,23 @@ public class InboxController {
         );
     }
 
+    @DeleteMapping("/conversations/{phone}")
+    public ResponseEntity<Void> deleteConversation(
+            @PathVariable String phone,
+            @RequestParam Long companyId
+    ) {
+
+        UserEntity user = authenticatedUser();
+
+        service.deleteConversation(
+                companyId,
+                phone,
+                user
+        );
+
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/conversations/{phone}/assign")
     public ResponseEntity<Void> assign(
             @PathVariable String phone,
