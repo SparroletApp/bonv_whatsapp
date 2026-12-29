@@ -235,7 +235,7 @@ function Sidebar() {
                             onClick={() => setProfileOpen(prev => !prev)}
                         >
                             <span className="company-avatar">
-                                {companyName.charAt(0).toUpperCase()}
+                                {userName.charAt(0).toUpperCase()}
                             </span>
 
                             {!collapsed && (
