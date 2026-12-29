@@ -266,12 +266,12 @@ function Sidebar() {
                                 <div className="profile-dropdown-header">
 
                                     <div className="company-avatar">
-                                        {companyName.charAt(0).toUpperCase()}
+                                        {userName.charAt(0).toUpperCase()}
                                     </div>
 
                                     <div>
-                                        <strong>{companyName}</strong>
-                                        <small>Company Account</small>
+                                        <strong>{userName}</strong>
+                                        <small>User Account</small>
                                     </div>
 
                                 </div>
