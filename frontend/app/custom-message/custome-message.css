@@ -1222,6 +1222,25 @@
     text-align: center;
 }
 
+.bb-tpl-media {
+    display: block;
+    width: 100%;
+    height: 160px;
+    object-fit: contain;
+    background: #000;
+    border-radius: 8px;
+    margin: 8px 0;
+}
+.bb-tpl-title { font-weight: 700; margin: 8px 0 4px; }
+.bb-tpl-nomedia {
+    padding: 24px 8px;
+    margin: 8px 0;
+    text-align: center;
+    background: #f1f5f9;
+    border-radius: 8px;
+    color: #64748b;
+}
+.bb-template-body { white-space: pre-wrap; }
 .bb-tab-active,
 .bb-tab-active:hover {
     color: #064e45;
