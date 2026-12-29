@@ -39,7 +39,6 @@ export interface CompanyResponseDto {
     updatedAt: string;
 }
 
-// The web app used sessionStorage; the app reads the saved login instead
 const getCompanyId = async (): Promise<number> => {
     const stored = await userService.getStoredUser();
 

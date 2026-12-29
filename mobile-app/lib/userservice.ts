@@ -88,7 +88,6 @@ const saveSession = async (data: AuthResponseDto): Promise<void> => {
     const details: StoredUser = { userId: data.userId };
 
     if (data.user) {
-        // Never store the password on the phone
         const { password, ...safeUser } = data.user;
         details.user = safeUser;
     }
@@ -102,7 +101,6 @@ const userService = {
         api.post<AuthResponseDto>("/user/register", data, { auth: false }),
 
     login: async (data: LoginUserDto): Promise<AuthResponseDto> => {
-        // undefined if permission is denied or not on a real phone
         const pushToken = await getPushToken();
 
         const response = await api.post<AuthResponseDto>(

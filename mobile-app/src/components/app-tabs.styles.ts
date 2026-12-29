@@ -8,9 +8,7 @@ export function getTabStyles(isDark: boolean) {
 
   return {
     backgroundColor: colors.background,
-    // Highlight behind the selected icon (Android)
     indicatorColor: isDark ? '#12392f' : '#d5ede8',
-    // Selected tab color (iOS)
     tintColor: PRIMARY,
     iconColor: { default: INACTIVE, selected: PRIMARY },
     labelStyle: {

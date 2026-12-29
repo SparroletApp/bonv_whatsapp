@@ -11,14 +11,13 @@ export default function InboxRoute() {
 
     useFocusEffect(
         useCallback(() => {
-            setStatusBarStyle("light"); // white time and battery
+            setStatusBarStyle("light"); 
             return () => setStatusBarStyle("dark");
         }, [])
     );
 
     return (
         <View style={{ flex: 1 }}>
-            {/* Green strip behind the time and battery */}
             <View style={{ height: insets.top, backgroundColor: "#0b806b" }} />
 
             <View style={{ flex: 1, marginTop: -insets.top }}>

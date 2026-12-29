@@ -7,7 +7,6 @@ export const getPushToken = async (): Promise<string | undefined> => {
     try {
         if (Platform.OS === "web" || !Device.isDevice) return undefined;
 
-        // Channel names must match channelId in PushService.java
         if (Platform.OS === "android") {
             await Notifications.setNotificationChannelAsync("calls", {
                 name: "Calls",

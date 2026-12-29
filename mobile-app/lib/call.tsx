@@ -21,7 +21,6 @@ const RED = "#EA3B4A";
 export const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 const errorText = (e: any): string => e?.response?.data?.message || e?.message || "Something went wrong.";
 
-/* ---------- call log saved on this phone, one per company user ---------- */
 
 async function logFile() {
     const session: any = await getSession();
@@ -48,7 +47,6 @@ async function addLog(item: LogItem) {
     }
 }
 
-/* ---------- outgoing call ---------- */
 
 export function useCall() {
     const [call, setCall] = useState<{ name: string; status: CallStatus | "CONNECTING" } | null>(null);
@@ -59,7 +57,6 @@ export function useCall() {
     const attempt = useRef(0);
     const record = useRef<{ target: CallTarget; startedAt: number; answeredAt: number } | null>(null);
 
-    // Saves the log entry once and closes the call screen
     const finish = (rejected = false) => {
         const r = record.current;
         record.current = null;
@@ -140,7 +137,6 @@ export function useCall() {
                 setCall({ name, status });
             });
 
-            // End was pressed while the call was still connecting
             if (id !== attempt.current) return void (await started.hangUp());
             active.current = started;
         } catch (e) {

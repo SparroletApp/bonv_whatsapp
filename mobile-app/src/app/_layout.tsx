@@ -18,7 +18,6 @@ const TABS = [
   { name: "calls", title: "Calls", icon: "call-outline" },
 ] as const;
 
-// Files that must not appear in the bottom bar
 const HIDDEN = [
   "explore",
   "pages/home/home.styles",
@@ -37,7 +36,6 @@ export default function RootLayout() {
   const [loggedIn, setLoggedIn] = useState<boolean | null>(null);
   const [missedCount, setMissedCount] = useState(0);
 
-  // Space below the labels: system bar height plus extra padding
   const bottomSpace = insets.bottom + 12;
 
   useEffect(() => {
@@ -53,7 +51,6 @@ export default function RootLayout() {
     }
   }, [loggedIn]);
 
-  // Update the count whenever the call log changes
   useEffect(() => {
     const refresh = () => {
       countUnseenMissed().then(setMissedCount);
@@ -62,7 +59,6 @@ export default function RootLayout() {
     return onLogChange(refresh);
   }, []);
 
-  // Save the call token for a logged-in user
   useEffect(() => {
     if (!loggedIn) return;
     userService
