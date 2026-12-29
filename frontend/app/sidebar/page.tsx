@@ -18,41 +18,28 @@ function Sidebar() {
     const [companyId, setCompanyId] = useState("");
     const [companyName, setCompanyName] = useState("Company");
     const [profileOpen, setProfileOpen] = useState(false);
-
     const profileRef = useRef<HTMLDivElement>(null);
-
-    // Load saved sidebar state
     useEffect(() => {
         const savedState = localStorage.getItem("bonv_sidebar_collapsed");
-
         if (savedState !== null) {
             setCollapsed(savedState === "true");
         }
-
         setSidebarLoaded(true);
     }, []);
-
-    // Save sidebar state whenever it changes
     useEffect(() => {
         if (!sidebarLoaded) return;
-
         localStorage.setItem(
             "bonv_sidebar_collapsed",
             String(collapsed)
         );
     }, [collapsed, sidebarLoaded]);
-
-    // Load user and company information
     useEffect(() => {
         const userRole = sessionStorage.getItem("role") || "";
         const storedCompanyId = sessionStorage.getItem("companyId") || "";
         const storedCompanyName = sessionStorage.getItem("companyName");
-
         let name = storedCompanyName || "Company";
-
         try {
             const user = JSON.parse(sessionStorage.getItem("user") || "{}");
-
             name =
                 storedCompanyName ||
                 user.companyName ||
@@ -61,13 +48,11 @@ function Sidebar() {
         } catch {
             name = storedCompanyName || "Company";
         }
-
         setRole(userRole.toUpperCase());
         setCompanyId(storedCompanyId);
         setCompanyName(name);
     }, []);
 
-    // Update sidebar width
     useEffect(() => {
         document.documentElement.style.setProperty(
             "--sidebar-width",
@@ -78,8 +63,6 @@ function Sidebar() {
             document.documentElement.style.removeProperty("--sidebar-width");
         };
     }, [collapsed]);
-
-    // Close profile dropdown when clicking outside
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
             if (
@@ -122,9 +105,9 @@ function Sidebar() {
         { name: "Campaigns", icon: "bi-megaphone", path: "/campaign" },
         { name: "Templates", icon: "bi-file-earmark-text", path: "/templates" },
         { name: "Custom Message", icon: "bi-basket", path: "/custom-message" },
-        { name: "Inbox", icon: "bi-inbox", path: "/inbox" }
+        { name: "Inbox", icon: "bi-inbox", path: "/inbox" },
+        { name: "Call Log", icon: "bi-telephone-fill", path: "/call-log" }
     ];
-
     const menuItems =
         role === "ADMIN"
             ? adminMenuItems
@@ -136,8 +119,6 @@ function Sidebar() {
         pathname === path || pathname.startsWith(path + "/");
 
     const showCompanyProfile = role === "MANAGER" && !!companyId;
-
-    // Logout
     const handleLogout = async () => {
         const result = await Swal.fire({
             title: "Are you sure?",
@@ -175,16 +156,12 @@ function Sidebar() {
             }
         }
     };
-
-    // Prevent showing incorrect width before saved state loads
     if (!sidebarLoaded) {
         return null;
     }
 
     return (
         <aside className={`sidebar ${collapsed ? "collapsed" : "expanded"}`}>
-
-            {/* Logo and Toggle */}
             <div className={`sidebar-logo ${collapsed ? "logo-collapsed" : "logo-expanded"}`}>
 
                 <div className="bonv-brand">
@@ -212,8 +189,6 @@ function Sidebar() {
                     <i className={`bi ${collapsed ? "bi-chevron-right" : "bi-chevron-left"}`} />
                 </button>
             </div>
-
-            {/* Sidebar Menu */}
             <div className="sidebar-menu">
 
                 {!collapsed && (
@@ -256,7 +231,6 @@ function Sidebar() {
                 </nav>
             </div>
 
-            {/* Sidebar Bottom */}
             <div className="sidebar-bottom">
 
                 {showCompanyProfile ? (
