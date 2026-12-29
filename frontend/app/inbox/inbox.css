@@ -1885,6 +1885,56 @@
     }
 }
 
+/* Contact and location cards */
+.wa-card {
+    min-width: 220px;
+    max-width: 320px;
+    padding: 10px 12px;
+    margin-bottom: 4px;
+    background: rgba(0, 0, 0, 0.05);
+    border-left: 4px solid #064e45;
+    border-radius: 8px;
+    color: #111b21;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.wa-card b {
+    display: block;
+    margin-bottom: 4px;
+    color: #064e45;
+}
+
+.wa-card a {
+    color: #027eb5;
+    text-decoration: none;
+}
+
+.wa-card a:hover {
+    text-decoration: underline;
+}
+
+/* File download row */
+.wa-document-link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    max-width: 320px;
+    padding: 10px 12px;
+    margin-bottom: 4px;
+    background: rgba(0, 0, 0, 0.05);
+    border-radius: 8px;
+    color: #111b21;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+
+.wa-document-link i {
+    flex-shrink: 0;
+    font-size: 24px;
+    color: #064e45;
+}
+
 @keyframes waCallPulse {
     0% {
         box-shadow: 0 0 0 0 rgba(255, 255, 255, .45);

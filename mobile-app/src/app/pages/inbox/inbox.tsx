@@ -21,6 +21,7 @@ import {
     FlatList,
     Image,
     KeyboardAvoidingView,
+    Linking,
     Modal,
     Pressable,
     ScrollView,
@@ -239,17 +240,57 @@ function MediaMessage({ m, type }: { m: InboxMessage; type: string }) {
     );
 }
 
+const isSpecial = (text?: string) =>
+    /^\[(contact\]|location\]|poll|unsupported)/i.test(text || "");
+
+function SpecialContent({ text }: { text: string }) {
+    const [first, ...lines] = text.split("\n");
+
+    if (first !== "[contact]" && first !== "[location]") {
+        return <Text style={styles.muted}>{text.replace(/^\[|\]$/g, "")}</Text>;
+    }
+
+       return (
+        <View style={styles.card}>
+            <Text style={styles.cardTitle}>
+                {first === "[contact]" ? "👤 Contact" : "📍 Location"}
+            </Text>
+            {lines.map((line, i) => {
+                const url = line.startsWith("https://maps.google.com/")
+                    ? line
+                    : line.startsWith("Phone: ")
+                        ? `tel:${line.slice(7).replace(/[^\d+]/g, "")}`
+                        : null;
+
+                return (
+                    <Text
+                        key={i}
+                        style={[styles.messageText, url ? styles.link : null]}
+                        onPress={url ? () => Linking.openURL(url) : undefined}
+                    >
+                        {line.startsWith("https://") ? "Open in Maps" : line}
+                    </Text>
+                );
+            })}
+        </View>
+    );
+}
 function MessageBubble({ m }: { m: InboxMessage }) {
     const outgoing = m.direction === "OUTBOUND";
     const type = (m.messageType?.toUpperCase() === "TEMPLATE" ? m.headerType : m.messageType)?.toUpperCase() ?? "";
     const isMedia = ["IMAGE", "VIDEO", "AUDIO", "DOCUMENT"].includes(type);
     const placeholder = /^\[(IMAGE|VIDEO|AUDIO|DOCUMENT)\]$/i.test((m.text || "").trim());
-
+    const isDoc = m.messageType?.toUpperCase() === "DOCUMENT" && m.text?.startsWith("[document] ");
+    const [docLine, ...captionLines] = (m.text || "").split("\n");
+    const body = isDoc ? captionLines.join("\n") : m.text;
     return (
         <View style={[styles.bubble, outgoing ? styles.bubbleOut : styles.bubbleIn]}>
             {m.headerText ? <Text style={styles.headerText}>{m.headerText}</Text> : null}
             {isMedia ? <MediaMessage m={m} type={type} /> : null}
-            {m.text && !placeholder ? <FormattedText text={m.text} /> : null}
+            {isDoc ? <Text style={styles.fileText}>{docLine.slice(11)}</Text> : null}
+            {isSpecial(m.text)
+                ? <SpecialContent text={m.text} />
+                : body && !placeholder ? <FormattedText text={body} /> : null}
             {m.footerText ? <Text style={styles.muted}>{m.footerText}</Text> : null}
             {m.errorMessage ? <Text style={styles.errorText}>{m.errorMessage}</Text> : null}
             <Text style={[styles.meta, m.status === "READ" && outgoing && styles.metaRead]}>

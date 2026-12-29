@@ -289,7 +289,6 @@ public class WebhookService {
             }
         }
     }
-
     private String extractText(JsonNode msg, String type) {
 
         return switch (type) {
@@ -299,11 +298,9 @@ public class WebhookService {
             case "button" -> msg.path("button").path("text").asText();
 
             case "interactive" -> {
-
                 JsonNode i = msg.path("interactive");
 
                 if ("call_permission_reply".equals(i.path("type").asText())) {
-
                     String response = i.path("call_permission_reply")
                             .path("response").asText();
 
@@ -313,26 +310,85 @@ public class WebhookService {
                 }
 
                 yield i.path("button_reply").path("title")
-                        .asText(
-                                i.path("list_reply").path("title")
-                                        .asText("[interactive]")
-                        );
+                        .asText(i.path("list_reply").path("title")
+                                .asText("[interactive]"));
             }
 
-            case "image", "video", "document", "audio", "sticker" -> {
-
+            case "image", "video", "audio", "sticker" -> {
                 String caption = msg.path(type).path("caption").asText("");
-
                 yield "[" + type + "]" + (caption.isEmpty() ? "" : " " + caption);
             }
 
-            case "location" ->
-                    "[location] " + msg.path("location").path("name").asText("");
+            case "document" -> {
+                JsonNode d = msg.path("document");
+                String file = d.path("filename").asText("file");
+                String caption = d.path("caption").asText("");
+                yield "[document] " + file + (caption.isEmpty() ? "" : "\n" + caption);
+            }
+
+            case "contacts" -> formatContacts(msg.path("contacts"));
+
+            case "location" -> formatLocation(msg.path("location"));
+
+            case "unsupported" -> {
+                String kind = msg.path("unsupported").path("type").asText("unknown");
+
+                yield switch (kind) {
+                    case "poll_creation" -> "[Poll received - cannot be shown here]";
+                    case "poll_update" -> "[Poll vote received - cannot be shown here]";
+                    default -> "[Unsupported message: " + kind + "]";
+                };
+            }
 
             default -> "[" + type + " message]";
         };
     }
 
+    private String formatContacts(JsonNode contacts) {
+
+        StringBuilder sb = new StringBuilder("[contact]");
+
+        for (JsonNode c : contacts) {
+            sb.append("\nName: ")
+                    .append(c.path("name").path("formatted_name").asText("Unknown"));
+
+            for (JsonNode p : c.path("phones")) {
+                sb.append("\nPhone: ")
+                        .append(p.path("phone").asText(p.path("wa_id").asText("")));
+            }
+
+            for (JsonNode e : c.path("emails")) {
+                sb.append("\nEmail: ").append(e.path("email").asText(""));
+            }
+
+            String org = c.path("org").path("company").asText("");
+            if (!org.isBlank()) {
+                sb.append("\nCompany: ").append(org);
+            }
+        }
+
+        return sb.toString();
+    }
+
+    private String formatLocation(JsonNode loc) {
+
+        StringBuilder sb = new StringBuilder("[location]");
+
+        String name = loc.path("name").asText("");
+        String address = loc.path("address").asText("");
+
+        if (!name.isBlank()) sb.append("\n").append(name);
+        if (!address.isBlank()) sb.append("\n").append(address);
+
+        if (loc.has("latitude") && loc.has("longitude")) {
+            sb.append("\nhttps://maps.google.com/?q=")
+                    .append(loc.path("latitude").asDouble())
+                    .append(",")
+                    .append(loc.path("longitude").asDouble());
+        }
+
+        return sb.toString();
+    }
     private LocalDateTime toLocal(long epochSeconds) {
 
         return LocalDateTime.ofInstant(

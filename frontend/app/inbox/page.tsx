@@ -183,7 +183,43 @@ function formatWa(s: string) {
         .replace(/~(\S(?:[^~\n]*\S)?)~/g, "<s>$1</s>");
 }
 
-function MediaBubble({ m }: { m: InboxMessage }) {
+const isSpecial = (text?: string) =>
+    /^\[(contact\]|location\]|poll|unsupported)/i.test(text || "");
+
+function SpecialContent({ text }: { text: string }) {
+    const [first, ...lines] = text.split("\n");
+
+    if (first === "[contact]") {
+        return (
+            <div className="wa-message-text">
+                <b><i className="bi bi-person-vcard me-2" />Contact</b>
+                {lines.map((line, i) => (
+                    <div key={i}>
+                        {line.startsWith("Phone: ")
+                            ? <a href={`tel:${line.slice(7)}`}>{line}</a>
+                            : line}
+                    </div>
+                ))}
+            </div>
+        );
+    }
+
+    if (first === "[location]") {
+        const url = lines.find((l) => l.startsWith("https://maps.google.com/"));
+
+        return (
+            <div className="wa-message-text">
+                <b><i className="bi bi-geo-alt-fill me-2" />Location</b>
+                {lines.filter((l) => l !== url).map((l, i) => <div key={i}>{l}</div>)}
+                {url && <a href={url} target="_blank" rel="noreferrer">Open in Maps</a>}
+            </div>
+        );
+    }
+
+    return <div className="wa-message-text"><i>{text.replace(/^\[|\]$/g, "")}</i></div>;
+}
+
+function MediaBubble({ m, fileName }: { m: InboxMessage; fileName?: string }) {
     const [url, setUrl] = useState("");
     const [failed, setFailed] = useState(false);
 
@@ -2116,7 +2152,7 @@ export default function InboxPage() {
                                                 title="New chat"
                                                 onClick={openNewChat}
                                             >
-                                             <i className="bi bi-plus-lg"></i>
+                                                <i className="bi bi-plus-lg"></i>
                                             </button>
                                         </div>
 
@@ -2516,7 +2552,10 @@ export default function InboxPage() {
 
                                         const hasButtons = Boolean(m.buttons?.length);
                                         const isOutbound = m.direction === "OUTBOUND";
-
+                                        const isDoc = m.messageType?.toUpperCase() === "DOCUMENT" && m.text?.startsWith("[document] ");
+                                        const [docLine, ...captionLines] = (m.text || "").split("\n");
+                                        const fileName = isDoc ? docLine.slice(11) : "";
+                                        const body = isDoc ? captionLines.join("\n") : m.text;
                                         return (
                                             <div
                                                 key={m.id}
@@ -2533,14 +2572,16 @@ export default function InboxPage() {
                                                         </div>
                                                     )}
 
-                                                    {isMediaMessage && <MediaBubble m={m} />}
+                                                    {isMediaMessage && <MediaBubble m={m} fileName={fileName} />}
 
-                                                    {m.text && !isMediaPlaceholder && (
+                                                    {isSpecial(m.text) ? (
+                                                        <SpecialContent text={m.text} />
+                                                    ) : body && !isMediaPlaceholder ? (
                                                         <div
                                                             className="wa-message-text"
-                                                            dangerouslySetInnerHTML={{ __html: formatWa(m.text) }}
+                                                            dangerouslySetInnerHTML={{ __html: formatWa(body) }}
                                                         />
-                                                    )}
+                                                    ) : null}
 
                                                     {m.footerText && (
                                                         <div className="wa-message-footer-text">
@@ -2561,10 +2602,10 @@ export default function InboxPage() {
                                                         {isOutbound && (
                                                             <span
                                                                 className={`wa-message-tick ${m.status === "READ"
-                                                                        ? "wa-tick-read"
-                                                                        : m.status === "FAILED"
-                                                                            ? "wa-tick-failed"
-                                                                            : ""
+                                                                    ? "wa-tick-read"
+                                                                    : m.status === "FAILED"
+                                                                        ? "wa-tick-failed"
+                                                                        : ""
                                                                     }`}
                                                             >
                                                                 {tick(m)}

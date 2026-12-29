@@ -103,6 +103,7 @@ export interface UploadFile {
 const EXTENSIONS: Record<string, string> = {
     "image/jpeg": "jpg",
     "image/png": "png",
+    "image/webp": "webp",
     "video/mp4": "mp4",
     "video/3gpp": "3gp",
     "audio/ogg": "ogg",
@@ -115,7 +116,11 @@ const EXTENSIONS: Record<string, string> = {
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
     "application/vnd.ms-excel": "xls",
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+    "application/vnd.ms-powerpoint": "ppt",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
+    "application/zip": "zip",
     "text/plain": "txt",
+    "text/csv": "csv",
 };
 
 const inboxService = {
@@ -177,7 +182,7 @@ const inboxService = {
         const folder = new Directory(Paths.cache, `inbox-${companyId}`);
         folder.create({ idempotent: true, intermediates: true });
 
-        const extension = EXTENSIONS[(mimeType || "").split(";")[0]] ?? "bin";
+        const extension = EXTENSIONS[(mimeType || "").split(";")[0].trim()] ?? "bin";
         const safeId = mediaId.replace(/[^a-zA-Z0-9_-]/g, "_");
         const file = new File(folder, `${safeId}.${extension}`);
 
