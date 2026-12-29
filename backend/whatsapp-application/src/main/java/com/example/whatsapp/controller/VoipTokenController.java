@@ -2,6 +2,7 @@ package com.example.whatsapp.controller;
 
 import com.example.whatsapp.entity.UserEntity;
 import com.example.whatsapp.entity.VoipTokenEntity;
+import com.example.whatsapp.repository.UserRepository;
 import com.example.whatsapp.repository.VoipTokenRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -21,11 +22,12 @@ public class VoipTokenController {
     public record TokenRequest(String token, String type) {}
 
     private final VoipTokenRepository tokens;
+    private final UserRepository users;
 
     @PostMapping("/api/users/{userId}/voip-token")
     public void save(@PathVariable Long userId, @RequestBody TokenRequest body,
-                     @AuthenticationPrincipal UserEntity viewer) {
-        checkOwner(userId, viewer);
+                     @AuthenticationPrincipal String email) {
+        checkOwner(userId, email);
 
         if (body.token() == null || body.token().isBlank()
                 || !("ios".equals(body.type()) || "android".equals(body.type()))) {
@@ -42,12 +44,14 @@ public class VoipTokenController {
 
     @PostMapping("/api/users/{userId}/voip-token/delete")
     public void delete(@PathVariable Long userId, @RequestBody TokenRequest body,
-                       @AuthenticationPrincipal UserEntity viewer) {
-        checkOwner(userId, viewer);
+                       @AuthenticationPrincipal String email) {
+        checkOwner(userId, email);
         tokens.deleteByTokenAndUserId(body.token(), userId);
     }
 
-    private void checkOwner(Long userId, UserEntity viewer) {
+    // The JWT filter stores the email as the logged-in principal
+    private void checkOwner(Long userId, String email) {
+        UserEntity viewer = email == null ? null : users.findByEmail(email).orElse(null);
         if (viewer == null || !viewer.getId().equals(userId)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
