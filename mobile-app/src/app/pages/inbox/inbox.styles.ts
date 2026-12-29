@@ -93,6 +93,10 @@ export const styles = StyleSheet.create({
         shadowRadius: 6,
         shadowOffset: { width: 0, height: 3 },
     },
+
+    card: { minWidth: 210, padding: 10, marginBottom: 4, borderRadius: 8, borderLeftWidth: 4, borderLeftColor: COLORS.primary, backgroundColor: "rgba(0,0,0,0.05)" },
+    cardTitle: { marginBottom: 4, fontSize: 15, fontWeight: "700", color: COLORS.primary },
+    link: { color: "#027eb5" },
     overlay: {
         flex: 1,
         justifyContent:
