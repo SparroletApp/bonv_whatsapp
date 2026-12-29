@@ -810,7 +810,26 @@ a {
 .wa-bubble-media-placeholder i {
     font-size: 34px;
 }
+.wa-bubble-media video {
+    display: block;
+    width: 100%;
+    max-height: 220px;
+    background: #000;
+    border-radius: 10px;
+}
 
+a.wa-bubble-media-placeholder {
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+a.wa-bubble-media-placeholder:hover {
+    background: #dde6e3;
+}
+
+.wa-bubble {
+    overflow-wrap: anywhere;
+}
 
 .wa-chat footer input {
   flex: 1;

@@ -1,4 +1,3 @@
-
 import type { TemplateCreateHeaderType } from "@/app/apiservice/templateservice";
 
 export const renderBody = (body: string, values: string[] = []) =>
@@ -7,7 +6,7 @@ export const renderBody = (body: string, values: string[] = []) =>
     );
 
 interface Props {
-    headerType?:  TemplateCreateHeaderType | null;
+    headerType?: TemplateCreateHeaderType | null;
     headerText?: string | null;
     headerMediaUrl?: string | null;
     body: string;
@@ -23,7 +22,7 @@ export default function TemplatePreview({
     body,
     footerText,
     buttonsJson,
-    values
+    values,
 }: Props) {
     let buttons: { type: string; text: string }[] = [];
 
@@ -33,23 +32,24 @@ export default function TemplatePreview({
         buttons = [];
     }
 
+    // Plain string, so VIDEO / DOCUMENT compare without type errors
+    const type = String(headerType ?? "").toUpperCase();
+
     return (
         <div className="wa-bubble-wrap">
             <div className="wa-bubble">
-
-                {headerType === "TEXT" && headerText && (
-                    <div className="wa-bubble-header">
-                        {headerText}
-                    </div>
+                {(type === "TEXT" || !type) && headerText && (
+                    <div className="wa-bubble-header">{headerText}</div>
                 )}
 
-                {headerType === "IMAGE" && (
+                {type === "IMAGE" && (
                     <div className="wa-bubble-media">
                         {headerMediaUrl ? (
                             <img
                                 src={headerMediaUrl}
                                 alt="Template header"
                                 className="wa-bubble-image"
+                                style={{ width: "100%" }}
                             />
                         ) : (
                             <div className="wa-bubble-media-placeholder">
@@ -59,11 +59,44 @@ export default function TemplatePreview({
                         )}
                     </div>
                 )}
-              
 
-                {!headerType && headerText && (
-                    <div className="wa-bubble-header">
-                        {headerText}
+                {type === "VIDEO" && (
+                    <div className="wa-bubble-media">
+                        {headerMediaUrl ? (
+                            <video
+                                key={headerMediaUrl}
+                                src={headerMediaUrl}
+                                controls
+                                preload="metadata"
+                                style={{ width: "100%", borderRadius: 6 }}
+                            />
+                        ) : (
+                            <div className="wa-bubble-media-placeholder">
+                                <i className="bi bi-camera-video" />
+                                <span>Video header</span>
+                            </div>
+                        )}
+                    </div>
+                )}
+
+                {type === "DOCUMENT" && (
+                    <div className="wa-bubble-media">
+                        {headerMediaUrl ? (
+                            <a
+                                href={headerMediaUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="wa-bubble-media-placeholder"
+                            >
+                                <i className="bi bi-file-earmark-text" />
+                                <span>Open document</span>
+                            </a>
+                        ) : (
+                            <div className="wa-bubble-media-placeholder">
+                                <i className="bi bi-file-earmark-text" />
+                                <span>Document header</span>
+                            </div>
+                        )}
                     </div>
                 )}
 
@@ -72,9 +105,7 @@ export default function TemplatePreview({
                 </div>
 
                 {footerText && (
-                    <div className="wa-bubble-footer">
-                        {footerText}
-                    </div>
+                    <div className="wa-bubble-footer">{footerText}</div>
                 )}
             </div>
 
