@@ -16,9 +16,11 @@ import com.google.firebase.messaging.MessagingErrorCode;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.Map;
 import java.util.UUID;
@@ -33,14 +35,30 @@ public class CallPushService {
     private final ConversationAssignmentService assignments;
     private final ObjectMapper mapper;
 
-    // Reads the key file named in GOOGLE_APPLICATION_CREDENTIALS
+    @Value("${firebase.type}")           private String type;
+    @Value("${firebase.project-id}")     private String projectId;
+    @Value("${firebase.private-key-id}") private String privateKeyId;
+    @Value("${firebase.private-key}")    private String privateKey;
+    @Value("${firebase.client-email}")   private String clientEmail;
+    @Value("${firebase.client-id}")      private String clientId;
+
+    // Builds the Firebase key from environment variables
     @PostConstruct
     void init() throws IOException {
-        if (FirebaseApp.getApps().isEmpty()) {
-            FirebaseApp.initializeApp(FirebaseOptions.builder()
-                    .setCredentials(GoogleCredentials.getApplicationDefault())
-                    .build());
-        }
+        if (!FirebaseApp.getApps().isEmpty()) return;
+
+        byte[] json = mapper.writeValueAsBytes(Map.of(
+                "type", type,
+                "project_id", projectId,
+                "private_key_id", privateKeyId,
+                "private_key", privateKey.replace("\\n", "\n"),
+                "client_email", clientEmail,
+                "client_id", clientId));
+
+        FirebaseApp.initializeApp(FirebaseOptions.builder()
+                .setCredentials(GoogleCredentials.fromStream(new ByteArrayInputStream(json)))
+                .setProjectId(projectId)
+                .build());
     }
 
     @Async

@@ -12,6 +12,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Instant;
+
 @RestController
 @RequiredArgsConstructor
 public class VoipTokenController {
@@ -23,13 +25,31 @@ public class VoipTokenController {
     @PostMapping("/users/{userId}/voip-token")
     public void save(@PathVariable Long userId, @RequestBody TokenRequest body,
                      @AuthenticationPrincipal UserEntity viewer) {
-        if (viewer == null || !viewer.getId().equals(userId)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        checkOwner(userId, viewer);
+
+        if (body.token() == null || body.token().isBlank()
+                || !("ios".equals(body.type()) || "android".equals(body.type()))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         }
+
+        // reuse the id if this phone's token is already saved
         Long id = tokens.findByToken(body.token())
                 .map(VoipTokenEntity::getId)
                 .orElse(null);
 
-        tokens.save(new VoipTokenEntity(id, body.token(), userId, body.type(), java.time.Instant.now()));
+        tokens.save(new VoipTokenEntity(id, body.token(), userId, body.type(), Instant.now()));
+    }
+
+    @PostMapping("/users/{userId}/voip-token/delete")
+    public void delete(@PathVariable Long userId, @RequestBody TokenRequest body,
+                       @AuthenticationPrincipal UserEntity viewer) {
+        checkOwner(userId, viewer);
+        tokens.deleteByTokenAndUserId(body.token(), userId);
+    }
+
+    private void checkOwner(Long userId, UserEntity viewer) {
+        if (viewer == null || !viewer.getId().equals(userId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
     }
 }
