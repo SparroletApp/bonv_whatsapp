@@ -2,6 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { api } from "./api";
 import { getPushToken } from "./pushtoken";
+import { removeVoipToken, saveVoipToken } from "./voiptoken";
 
 export interface UserCreateDto {
     name: string;
@@ -110,10 +111,16 @@ const userService = {
             { auth: false },
         );
         await saveSession(response);
+        saveVoipToken(response.userId).catch(console.warn);
         return response;
     },
 
     logout: async (): Promise<void> => {
+        const stored = await userService.getStoredUser();
+        if (stored) {
+            await removeVoipToken(stored.userId).catch(console.warn);
+        }
+
         await AsyncStorage.removeItem(TOKEN_KEY);
         await AsyncStorage.removeItem(USER_KEY);
     },
