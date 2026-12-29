@@ -78,3 +78,16 @@ razorpay:
 
 app:
   base-url: ${APP_BASE_URL}
+
+firebase:
+  type: ${FIREBASE_TYPE:service_account}
+  project-id: ${FIREBASE_PROJECT_ID}
+  private-key-id: ${FIREBASE_PRIVATE_KEY_ID}
+  private-key: ${FIREBASE_PRIVATE_KEY}
+  client-email: ${FIREBASE_CLIENT_EMAIL}
+  client-id: ${FIREBASE_CLIENT_ID}
+  auth-uri: ${AUTH_URI}
+  token-uri: ${TOKEN_URI}
+  auth_provider_x509_cert_url: ${AUTH_PROVIDER}
+  client_x509_cert_url: ${CLIENT_URL}
+  universe_domain: ${UNIVERSE_DOMAIN}
