@@ -275,14 +275,11 @@ public class ConversationAssignmentService {
 
     /**
      * Unassigned: all managers and staff.
-     * Assigned: managers and the assigned staff member only.
+     * Assigned: only the assigned user (not other managers).
      */
     @Transactional(readOnly = true)
-    public boolean canReceiveCall(
-            UserEntity user,
-            Long companyId,
-            String phone
-    ) {
+    public boolean canReceiveCall(UserEntity user, Long companyId, String phone) {
+
         if (user == null
                 || user.getCompany() == null
                 || !companyId.equals(user.getCompany().getId())
@@ -290,12 +287,8 @@ public class ConversationAssignmentService {
             return false;
         }
 
-        if (Roles.isManager(user)) {
-            return true;
-        }
-
         return repo.findByCompany_IdAndPhone(companyId, phone)
                 .map(a -> a.getAssignedTo() == null || isAssignedToUser(a, user))
-                .orElse(true); // no record = unassigned
+                .orElse(true); 
     }
 }
