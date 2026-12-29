@@ -80,13 +80,17 @@ public class CallPushService {
         }
     }
 
+    // Unassigned: everyone. Assigned: managers and the assigned staff member.
     private boolean canAnswer(Long userId, Long companyId, String phone) {
         try {
             UserEntity user = users.findById(userId).orElseThrow();
-            assignments.assertCanReply(user, companyId, phone);
-            return true;
+            boolean allowed = assignments.canReceiveCall(user, companyId, phone);
+            if (!allowed) {
+                log.info("Not ringing user {}", userId);
+            }
+            return allowed;
         } catch (RuntimeException e) {
-            log.info("Not ringing user {}: {}", userId, e.getMessage());
+            log.warn("Not ringing user {}: {}", userId, e.getMessage());
             return false;
         }
     }
