@@ -41,7 +41,7 @@ public class WebhookService {
     private final BotEngine botEngine;
     private final CallService callService;
     private final PushService pushService;
-
+    private final CallPushService callPushService;
     @Transactional
     public void handle(String rawBody, Company company) {
         try {
@@ -107,7 +107,7 @@ public class WebhookService {
             String name = value.path("contacts").path(0)
                     .path("profile").path("name").asText(from);
 
-            pushService.notifyCall(company.getId(), name);
+            callPushService.ring(company.getId(), c.path("id").asText(), from, name);
         }
     }
 

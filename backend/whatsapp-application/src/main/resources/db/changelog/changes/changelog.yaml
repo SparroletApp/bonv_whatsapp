@@ -434,3 +434,11 @@ databaseChangeLog:
             path: sql/create_push_token.sql
             relativeToChangelogFile: true
 
+
+  - changeSet:
+      id: create_voip_toke
+      author: amrutha
+      changes:
+        - sqlFile:
+            path: sql/create_voip_toke.sql
+            relativeToChangelogFile: true

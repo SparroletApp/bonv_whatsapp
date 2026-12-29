@@ -26,6 +26,10 @@ public class VoipTokenController {
         if (viewer == null || !viewer.getId().equals(userId)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
-        tokens.save(new VoipTokenEntity(body.token(), userId));
+        Long id = tokens.findByToken(body.token())
+                .map(VoipTokenEntity::getId)
+                .orElse(null);
+
+        tokens.save(new VoipTokenEntity(id, body.token(), userId, body.type(), java.time.Instant.now()));
     }
 }
