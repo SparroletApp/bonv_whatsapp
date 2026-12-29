@@ -325,21 +325,35 @@ function AddContact() {
                 categories.map((category) => Number(category.id))
             );
 
-            rows.forEach((row, index) => {
+            rows.forEach((rawRow, index) => {
                 const rowNumber = index + 2;
 
-                const name = String(row.name || "").trim();
-                const phone = String(row.phone || "").trim();
-                const email = String(row.email || "").trim();
-                const companyDetails = String(
-                    row.companyDetails ?? ""
-                ).trim();
+                // "Name", "Full Name", "name " -> "name", "fullname", "name"
+                const row = Object.fromEntries(
+                    Object.entries(rawRow).map(([key, value]) => [
+                        key.toLowerCase().replace(/[^a-z]/g, ""),
+                        value,
+                    ])
+                );
 
+                const name = String(
+                    row.name || row.fullname || row.contactname || ""
+                ).trim();
+                const phone = String(row.phone || row.phonenumber || "").trim();
+                const email = String(row.email || row.emailaddress || "").trim();
+                const companyDetails = String(row.companydetails ?? "").trim();
                 const role = String(row.role ?? "").trim();
-                const categoryIds = String(row.categoryIds || "")
+                const categoryIds = String(row.categoryids || "")
                     .split(",")
                     .map((id) => Number(id.trim()))
                     .filter((id) => Number.isInteger(id) && id > 0);
+
+                if (!name) {
+                    errors.push(
+                        `Row ${rowNumber}: Name is missing. Columns found: ${Object.keys(rawRow).join(", ")}`
+                    );
+                    return;
+                }
 
                 if (!phone) {
                     errors.push(
