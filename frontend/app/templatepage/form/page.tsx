@@ -606,22 +606,6 @@ export default function TemplateForm({
                                 <span className="tf-count">1 variable</span>
                             </div>
 
-                            <div className="tf-name-variable-card">
-                                <div className="tf-name-variable-icon">
-                                    <i className="bi bi-person-fill" />
-                                </div>
-                                <div className="tf-name-variable-info">
-                                    <strong>Name</strong>
-                                    <span>
-                                        WhatsApp placeholder: {"{{1}}"}
-                                    </span>
-                                </div>
-                                <span className="tf-variable-status">
-                                    <i className="bi bi-check-circle-fill" />
-                                    Added
-                                </span>
-                            </div>
-
                             <div className="tf-field tf-example-field">
                                 <label>
                                     Example contact name <span>*</span>

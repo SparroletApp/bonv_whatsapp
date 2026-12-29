@@ -291,8 +291,15 @@
     margin-bottom: 18px;
 }
 
+.tf-name-variable-info{
+    display: flex;
+    gap: 10px;
+}
+
 .tf-variable-heading h4 {
     margin: 0 0 5px;
+    display: flex;
+    gap: 10px;
     color: var(--tf-primary);
     font-size: 13px;
     font-weight: 750;
