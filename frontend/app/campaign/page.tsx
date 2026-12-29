@@ -562,7 +562,7 @@ export default function CampaignsPage() {
                                         <td>{c.sent}</td>
                                         <td>{c.sent - c.read}</td>
                                         <td>{c.read}</td>
-                                        <td>{c.replied}</td>
+                    
 
                                         <td className={c.failed ? "cmp-err" : ""}>
                                             {c.failed}
