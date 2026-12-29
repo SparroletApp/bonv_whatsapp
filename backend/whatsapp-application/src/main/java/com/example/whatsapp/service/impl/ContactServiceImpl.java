@@ -51,6 +51,7 @@ public class ContactServiceImpl implements ContactService {
                     "This phone number is already registered in your company"
             );
         }
+
         validateContactLimit(company.getId());
 
         Long[] categoryIds = validateCategoryIds(dto.getCategoryIds());
@@ -69,6 +70,20 @@ public class ContactServiceImpl implements ContactService {
                 dto.getEmail() == null || dto.getEmail().isBlank()
                         ? null
                         : dto.getEmail().trim()
+        );
+
+        // Save company details
+        contact.setCompanyDetails(
+                dto.getCompanyDetails() == null || dto.getCompanyDetails().isBlank()
+                        ? null
+                        : dto.getCompanyDetails().trim()
+        );
+
+        // Save role
+        contact.setRole(
+                dto.getRole() == null || dto.getRole().isBlank()
+                        ? null
+                        : dto.getRole().trim()
         );
 
         contact.setCategoryIds(categoryIds);
@@ -119,7 +134,6 @@ public class ContactServiceImpl implements ContactService {
                         "Company not found"
                 ));
 
-
         if (contactRepository.existsByPhoneAndCompany_IdAndIdNot(
                 phone,
                 company.getId(),
@@ -152,6 +166,20 @@ public class ContactServiceImpl implements ContactService {
                 dto.getEmail() == null || dto.getEmail().isBlank()
                         ? null
                         : dto.getEmail().trim()
+        );
+
+        // Update company details
+        contact.setCompanyDetails(
+                dto.getCompanyDetails() == null || dto.getCompanyDetails().isBlank()
+                        ? null
+                        : dto.getCompanyDetails().trim()
+        );
+
+        // Update role
+        contact.setRole(
+                dto.getRole() == null || dto.getRole().isBlank()
+                        ? null
+                        : dto.getRole().trim()
         );
 
         contact.setCategoryIds(categoryIds);
@@ -348,6 +376,12 @@ public class ContactServiceImpl implements ContactService {
         response.setName(contact.getName());
         response.setPhone(contact.getPhone());
         response.setEmail(contact.getEmail());
+
+        // Return company details
+        response.setCompanyDetails(contact.getCompanyDetails());
+
+        // Return role
+        response.setRole(contact.getRole());
 
         Long[] ids = contact.getCategoryIds();
 
