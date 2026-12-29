@@ -102,14 +102,9 @@ const inboxService = {
             }
         ),
 
-    deleteConversation: (phone: string) =>
+      deleteConversation: (phone: string) =>
         api.delete<void>(
-            `/inbox/conversations/${encodeURIComponent(phone)}`,
-            {
-                params: {
-                    companyId: getCompanyId(),
-                },
-            }
+            `/inbox/conversations/${encodeURIComponent(phone)}?companyId=${getCompanyId()}`
         ),
 
     reply: (phone: string, message: string) =>
