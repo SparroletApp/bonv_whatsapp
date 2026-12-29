@@ -410,8 +410,6 @@ function Contact() {
 
             rows.forEach((rawRow, index) => {
                 const rowNumber = index + 2;
-
-                // "Contact Name", "NAME ", "name" -> lowercase, no spaces
                 const row = Object.fromEntries(
                     Object.entries(rawRow).map(([key, value]) => [
                         key.replace(/[\s_]/g, "").toLowerCase(),
