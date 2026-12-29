@@ -895,12 +895,6 @@ const PALETTE: {
             hint: "Collect customer information",
             group: "Inputs",
         },
-        {
-            type: "condition",
-            label: "Condition",
-            hint: "Branch based on a variable",
-            group: "Logic",
-        },
     ];
 
 function defaultData(type: string): Record<string, unknown> {
