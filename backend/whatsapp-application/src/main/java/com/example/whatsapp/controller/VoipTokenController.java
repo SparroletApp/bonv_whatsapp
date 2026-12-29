@@ -22,7 +22,7 @@ public class VoipTokenController {
 
     private final VoipTokenRepository tokens;
 
-    @PostMapping("/users/{userId}/voip-token")
+    @PostMapping("/api/users/{userId}/voip-token")
     public void save(@PathVariable Long userId, @RequestBody TokenRequest body,
                      @AuthenticationPrincipal UserEntity viewer) {
         checkOwner(userId, viewer);
@@ -40,7 +40,7 @@ public class VoipTokenController {
         tokens.save(new VoipTokenEntity(id, body.token(), userId, body.type(), Instant.now()));
     }
 
-    @PostMapping("/users/{userId}/voip-token/delete")
+    @PostMapping("/api/users/{userId}/voip-token/delete")
     public void delete(@PathVariable Long userId, @RequestBody TokenRequest body,
                        @AuthenticationPrincipal UserEntity viewer) {
         checkOwner(userId, viewer);

@@ -4,10 +4,10 @@ import * as SplashScreen from "expo-splash-screen";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, View, useColorScheme } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-
 import IncomingCall from "../../lib/incomingcall";
 import { countUnseenMissed, onLogChange } from "../../lib/incominglog";
 import userService from "../../lib/userservice";
+import { saveVoipToken } from "../../lib/voiptoken";
 import UserLogin from "./pages/login/user-login";
 
 SplashScreen.preventAutoHideAsync();
@@ -61,6 +61,19 @@ export default function RootLayout() {
     refresh();
     return onLogChange(refresh);
   }, []);
+
+  // Save the call token for a logged-in user
+  useEffect(() => {
+    if (!loggedIn) return;
+    userService
+      .getStoredUser()
+      .then(async (user) => {
+        if (!user) return;
+        await saveVoipToken(user.userId);
+        console.log("VoIP token step finished for user", user.userId);
+      })
+      .catch((e) => console.warn("VoIP token save failed", e?.response?.status, e?.message));
+  }, [loggedIn]);
 
   if (loggedIn === null) {
     return (
