@@ -327,8 +327,6 @@ function AddContact() {
 
             rows.forEach((rawRow, index) => {
                 const rowNumber = index + 2;
-
-                // "Name", "Full Name", "name " -> "name", "fullname", "name"
                 const row = Object.fromEntries(
                     Object.entries(rawRow).map(([key, value]) => [
                         key.toLowerCase().replace(/[^a-z]/g, ""),

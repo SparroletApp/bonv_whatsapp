@@ -228,7 +228,6 @@ export default function CampaignsPage() {
             sent: sum((c) => c.sent),
             unread: sum((c) => c.sent - c.read),
             read: sum((c) => c.read),
-            replies: sum((c) => c.replied),
             failed: sum((c) => c.failed),
             pending: sum((c) => c.pending),
         };
@@ -258,12 +257,6 @@ export default function CampaignsPage() {
             value: stats.read,
             hint: "Opened by contacts",
             tone: "green",
-        },
-        {
-            label: "Responses",
-            value: stats.replies,
-            hint: "Replies received",
-            tone: "purple",
         },
         {
             label: "Failed",
@@ -504,7 +497,6 @@ export default function CampaignsPage() {
                                 <th>Sent</th>
                                 <th>Unread</th>
                                 <th>Read</th>
-                                <th>Replies</th>
                                 <th>Failed</th>
                                 <th>Launch time</th>
                             </tr>
@@ -737,10 +729,6 @@ export default function CampaignsPage() {
                                         <span>Read</span>
                                     </div>
 
-                                    <div>
-                                        <b>{selected.replied}</b>
-                                        <span>Replies</span>
-                                    </div>
 
                                     <div>
                                         <b>{selected.failed}</b>
