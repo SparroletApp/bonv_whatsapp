@@ -1885,7 +1885,6 @@
     }
 }
 
-/* Contact and location cards */
 .wa-card {
     min-width: 220px;
     max-width: 320px;
@@ -1914,7 +1913,6 @@
     text-decoration: underline;
 }
 
-/* File download row */
 .wa-document-link {
     display: flex;
     align-items: center;

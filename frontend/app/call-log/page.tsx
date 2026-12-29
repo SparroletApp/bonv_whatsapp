@@ -26,7 +26,6 @@ const list = (response: any): any[] => {
     return Array.isArray(response) ? response : [];
 };
 
-// Server times have no zone, so they are read as UTC (same as the inbox)
 const toTime = (value: string) => new Date(/Z$|[+-]\d{2}:\d{2}$/.test(value) ? value : `${value}Z`).getTime();
 
 const formatDate = (value: string) =>
