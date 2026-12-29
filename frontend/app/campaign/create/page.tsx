@@ -523,7 +523,7 @@ const loadCategories = async () => {
                                         <strong>
                                             {selected.length > 0
                                                 ? `${selected.length} categories selected`
-                                                : "Select contact categories"}
+                                                : "Select contact tags"}
                                         </strong>
 
                                         <small>
