@@ -442,3 +442,11 @@ databaseChangeLog:
         - sqlFile:
             path: sql/create_voip_toke.sql
             relativeToChangelogFile: true
+
+  - changeSet:
+      id: create_call_log_table
+      author: amrutha
+      changes:
+        - sqlFile:
+            path: sql/create_call_log_table.sql
+            relativeToChangelogFile: true

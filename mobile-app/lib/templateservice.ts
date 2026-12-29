@@ -66,14 +66,12 @@ export interface ButtonRuleRequest {
     targetTemplateId: number;
 }
 
-// A file picked on the phone
 export interface TemplateMediaFile {
     uri: string;
     name: string;
     type: string;
 }
 
-// The web app used sessionStorage; the app reads the saved login instead
 const getCompanyHeaders = async (): Promise<Record<string, string>> => {
     const stored = await userService.getStoredUser();
     const user =
@@ -102,7 +100,6 @@ const templateService = {
         const formData = new FormData();
 
         formData.append("type", type);
-        // React Native uploads a file from its uri
         formData.append("file", file as unknown as Blob);
 
         return api.post<TemplateMediaUploadResponse>("/templates/media-sample", formData, {

@@ -28,8 +28,9 @@ public class CallService {
     private final CompanyRepository companyRepo;
     private final WhatsappCallingClient client;
     private final ConversationAssignmentService assignments;
+    private final CallLogService callLogs;
 
-    private final Map<String, CallState> states = new ConcurrentHashMap<>();
+   private final Map<String, CallState> states = new ConcurrentHashMap<>();
     private final Map<String, String> owners = new ConcurrentHashMap<>();
     private final Map<String, IncomingCall> ringing = new ConcurrentHashMap<>();
     private final Set<String> claimed = ConcurrentHashMap.newKeySet();
@@ -52,10 +53,12 @@ public class CallService {
         String callId = client.connect(company, phone, sdp);
         owners.put(callId, companyId + ":" + phone);
         states.putIfAbsent(callId, new CallState("CALLING", null));
+        callLogs.created(callId, companyId, phone, phone, "OUTBOUND", viewer);
         return callId;
     }
 
     public List<IncomingCall> incoming(Long companyId, UserEntity viewer) {
+        // Drop old entries in case a "terminate" webhook never arrived.
         Instant cutoff = Instant.now().minusSeconds(90);
         ringing.values().removeIf(c -> c.receivedAt().isBefore(cutoff));
 
@@ -81,6 +84,7 @@ public class CallService {
 
         owners.put(callId, companyId + ":" + phone);
         states.putIfAbsent(callId, new CallState("ACCEPTED", null));
+        callLogs.answered(callId, viewer);
         ringing.remove(callId);
     }
 
@@ -96,6 +100,7 @@ public class CallService {
         }
 
         ringing.remove(callId);
+        callLogs.rejected(callId, viewer);
     }
 
     public CallState state(Long companyId, String phone, String callId, UserEntity viewer) {
@@ -119,12 +124,14 @@ public class CallService {
             String sdp = call.path("session").path("sdp").asText(null);
 
             if ("connect".equals(event) && "offer".equals(sdpType)) {
+                // The customer is calling us.
                 String phone = call.path("from").asText();
                 String name = value.path("contacts").path(0)
                         .path("profile").path("name").asText(phone);
 
                 ringing.put(id, new IncomingCall(
                         id, company.getId(), phone, name, sdp, Instant.now()));
+                callLogs.created(id, company.getId(), phone, name, "INBOUND", null);
 
             } else if ("connect".equals(event) && "answer".equals(sdpType)) {
                 states.merge(id, new CallState("CALLING", sdp),
@@ -133,6 +140,7 @@ public class CallService {
             } else if ("terminate".equals(event)) {
                 ringing.remove(id);
                 states.put(id, new CallState("ENDED", null));
+                callLogs.ended(id);
             }
         }
 
@@ -144,6 +152,12 @@ public class CallService {
                     (old, now) -> "ENDED".equals(old.status())
                             ? old
                             : new CallState(status, old.sdpAnswer()));
+
+            if ("ACCEPTED".equals(status)) {
+                callLogs.answered(id, null);
+            } else if ("REJECTED".equals(status)) {
+                callLogs.rejected(id, null);
+            }
         }
     }
 

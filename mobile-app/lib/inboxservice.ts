@@ -12,7 +12,6 @@ export interface Session {
     role: string;
 }
 
-// The web app used sessionStorage; the app reads the saved login instead
 export async function getSession(): Promise<Session> {
     const stored = await userService.getStoredUser();
 
@@ -143,8 +142,6 @@ const inboxService = {
 
     replyMedia: async (phone: string, file: UploadFile, caption?: string) => {
         const fd = new FormData();
-
-        // React Native uploads a file from its uri
         fd.append("file", file as unknown as Blob);
 
         if (caption?.trim()) {
@@ -174,7 +171,6 @@ const inboxService = {
     unassign: async (phone: string) =>
         api.post<void>(`${conversationUrl(phone)}/unassign`, {}, { params: await assignParams() }),
 
-    // Downloads media to the phone's cache and returns the local file uri
     media: async (mediaId: string, mimeType?: string | null): Promise<string> => {
         const { companyId } = await getSession();
         const token = await AsyncStorage.getItem("access_token");

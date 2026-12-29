@@ -26,7 +26,6 @@ export interface ActiveCall {
     setMuted: (muted: boolean) => void;
 }
 
-// Works whether the API client returns the body or an axios response
 const body = <T>(response: any): T => (response?.config ? response.data : response) as T;
 
 async function callUrl(phone: string) {
@@ -55,7 +54,6 @@ const whatsappCallService = {
 
     startCall: async (phone: string, onStatus?: (status: CallStatus) => void): Promise<ActiveCall> => {
         const mic = await mediaDevices.getUserMedia({ audio: true, video: false });
-        // The other person's audio plays automatically on mobile
         const pc: any = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
 
         let timer: ReturnType<typeof setTimeout> | undefined;

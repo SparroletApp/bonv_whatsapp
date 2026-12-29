@@ -74,7 +74,6 @@ const DOCUMENT_TYPES = [
     "audio/*",
 ];
 
-/* ---------- helpers ---------- */
 
 function unwrap<T>(response: any): T {
     let result = response;
@@ -112,7 +111,6 @@ const contactCategoryIds = (c: Contact): number[] =>
 const initials = (name: string) =>
     name?.split(" ").filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
 
-// Server times have no zone, so they are read as UTC
 const toTime = (value: string | number) => {
     if (typeof value === "number") return value < 1e12 ? value * 1000 : value;
     return new Date(/Z$|[+-]\d{2}:\d{2}$/.test(value) ? value : `${value}Z`).getTime();
@@ -144,7 +142,6 @@ const variables = (body: string) =>
 const tick = (status: string | null) =>
     ({ SENT: "✓", DELIVERED: "✓✓", READ: "✓✓", FAILED: "⚠" } as Record<string, string>)[status || ""] ?? "…";
 
-// WhatsApp formatting: *bold*, _italic_, ~strike~
 function FormattedText({ text }: { text: string }) {
     const parts = text.split(/(\*[^*\n]+\*|_[^_\n]+_|~[^~\n]+~)/g);
     return (
@@ -159,8 +156,6 @@ function FormattedText({ text }: { text: string }) {
         </Text>
     );
 }
-
-/* ---------- media ---------- */
 
 function AudioMessage({ uri }: { uri: string }) {
     const player = useAudioPlayer(uri);
@@ -303,7 +298,6 @@ function MessageBubble({ m }: { m: InboxMessage }) {
     );
 }
 
-/* ---------- small components ---------- */
 
 function Chip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
     return (
@@ -340,7 +334,6 @@ function Sheet({ visible, title, onClose, children }: {
     return (
         <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
             <KeyboardAvoidingView style={styles.overlay} behavior="padding">
-                {/* Dark area behind the popup: tap to close */}
                 <Pressable
                     style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0 }}
                     onPress={onClose}
@@ -363,8 +356,6 @@ const confirm = (title: string, message: string, onYes: () => void) =>
         { text: "Cancel", style: "cancel" },
         { text: "Yes", onPress: onYes },
     ]);
-
-/* ---------- screen ---------- */
 
 function Inbox() {
     const [status, setStatus] = useState<"checking" | "ready" | "disconnected">("checking");
@@ -396,8 +387,6 @@ function Inbox() {
 
     const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
     const recorderState = useAudioRecorderState(recorder);
-
-    /* loading */
 
     const loadConvs = useCallback(async () => {
         try {
@@ -443,8 +432,6 @@ function Inbox() {
                 return;
             }
             setStatus("ready");
-
-            // One failure here should not block the others
             await Promise.allSettled([
                 loadConvs(),
                 loadContacts(),
@@ -459,8 +446,6 @@ function Inbox() {
     useEffect(() => {
         initialize();
     }, [initialize]);
-
-    // Refresh every 5 seconds, only while this tab is open
     useFocusEffect(
         useCallback(() => {
             if (status !== "ready") return;
@@ -472,8 +457,6 @@ function Inbox() {
             return () => clearInterval(timer);
         }, [status, loadConvs, loadMsgs])
     );
-
-    /* derived values */
 
     const current = convs.find((c) => samePhone(c.phone, active?.phone)) ?? active;
     const remainingMs = remaining(current, now);
@@ -501,8 +484,6 @@ function Inbox() {
         .filter((c) => `${contactName(c)} ${contactPhone(c)}`.toLowerCase().includes(contactSearch.trim().toLowerCase()))
         .sort((a, b) => contactName(a).localeCompare(contactName(b)));
 
-    /* actions */
-
     const openChat = async (c: Conversation) => {
         activePhone.current = c.phone;
         setActive(c);
@@ -517,7 +498,6 @@ function Inbox() {
                 await inboxService.markRead(c.phone);
                 await loadConvs();
             } catch {
-                // It will be marked next time the chat is opened
             }
         }
     };
@@ -546,8 +526,6 @@ function Inbox() {
             } as unknown as Conversation)
         );
     };
-
-    // Runs a send or assign action once, then refreshes
     const run = async (action: () => Promise<unknown>) => {
         const phone = activePhone.current;
         try {
@@ -725,8 +703,6 @@ function Inbox() {
             setBusy(false);
         }
     };
-
-    /* rendering */
 
     if (status === "checking") {
         return (

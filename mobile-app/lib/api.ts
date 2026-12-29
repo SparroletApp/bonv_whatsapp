@@ -39,12 +39,10 @@ const request = async <T>(
     const isFormData =
         typeof FormData !== "undefined" && body instanceof FormData;
 
-    // For file uploads, tell axios it is multipart
     requestHeaders["Content-Type"] = isFormData
         ? "multipart/form-data"
         : "application/json";
 
-    // Bodies and responses are not logged: they hold passwords and tokens
     if (__DEV__) {
         console.log("API REQUEST:", method, `${API_URL}${endpoint}`);
     }
@@ -56,7 +54,6 @@ const request = async <T>(
             data: body,
             params,
             headers: requestHeaders,
-            // Send files as they are, and give uploads more time
             ...(isFormData
                 ? { transformRequest: [(data: unknown) => data], timeout: 60000 }
                 : {}),

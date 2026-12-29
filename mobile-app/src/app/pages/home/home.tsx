@@ -33,7 +33,6 @@ function unwrap(response: any): Conversation[] {
     return Array.isArray(result) ? result : [];
 }
 
-// Server times have no zone, so they are read as UTC
 const toDate = (value: string | number) => {
     if (typeof value === "number") return new Date(value < 1e12 ? value * 1000 : value);
     return new Date(/Z$|[+-]\d{2}:\d{2}$/.test(value) ? value : `${value}Z`);
@@ -72,7 +71,6 @@ function Home() {
                 : await dashboardService.getAdminDashboardCounts();
             setCounts(data);
 
-            // A chat error should not block the dashboard
             if (!admin) {
                 try {
                     setChats(unwrap(await inboxService.conversations()));
@@ -88,7 +86,6 @@ function Home() {
         }
     }, []);
 
-    // Reload every time the Home tab is opened
     useFocusEffect(
         useCallback(() => {
             loadDashboard();

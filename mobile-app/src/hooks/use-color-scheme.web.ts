@@ -7,6 +7,5 @@ function subscribe(onStoreChange: () => void) {
 }
 
 export function useColorScheme() {
-  // Match the server's fallback during hydration before reading the browser's color scheme.
   return useSyncExternalStore(subscribe, Appearance.getColorScheme, () => 'light');
 }

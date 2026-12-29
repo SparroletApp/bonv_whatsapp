@@ -4,7 +4,6 @@ import type { IncomingCallInfo } from "./incomingcallservice";
 
 const KEY = "incoming_call_log";
 
-// Lets the tab bar know when the log changes
 const listeners = new Set<() => void>();
 export const onLogChange = (listener: () => void) => {
     listeners.add(listener);

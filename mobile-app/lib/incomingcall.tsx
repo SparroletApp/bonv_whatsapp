@@ -50,7 +50,6 @@ export default function IncomingCall() {
         setMuted(value);
     };
 
-    // The user pressed Answer on the native call screen
     const answer = async (nativeId: string, requestId: string) => {
         try {
             const session = await getActiveCallSession();
@@ -61,7 +60,6 @@ export default function IncomingCall() {
             ref.current = c;
             setCurrent(c);
 
-            // The SDP offer is too big for a push, so get it from the server
             const found = (await incomingCallService.list()).find((x) => x.callId === info.callId);
             if (!found) throw new Error("The call already ended");
 
@@ -81,7 +79,6 @@ export default function IncomingCall() {
                 setTimeout(resolve, 3000);
             });
 
-            // Hung up while we were connecting
             if (ref.current !== c) return c.mic.getTracks().forEach((t: any) => t.stop());
 
             await incomingCallService.accept(info, pc.localDescription.sdp);
@@ -99,7 +96,6 @@ export default function IncomingCall() {
         const subs = [
             addCallAnsweredListener(({ id, requestId }) => answer(id, requestId)),
 
-            // The user declined or hung up on this phone
             addCallEndedListener(({ session }) => {
                 const info = toInfo(session);
                 if (!info) return;
@@ -112,7 +108,6 @@ export default function IncomingCall() {
                 else logIncoming(info, "MISSED", Date.now(), 0).catch(console.log);
             }),
 
-            // The server told us the call ended
             addReportedCallEndedListener(({ session }) => {
                 const info = toInfo(session);
                 if (ref.current?.nativeId === session.id) close();
@@ -124,7 +119,6 @@ export default function IncomingCall() {
         return () => subs.forEach((s) => s.remove());
     }, []);
 
-    // Notice when the customer hangs up
     useEffect(() => {
         if (!live || !current) return;
         const timer = setInterval(async () => {

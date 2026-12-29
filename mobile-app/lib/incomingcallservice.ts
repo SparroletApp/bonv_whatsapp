@@ -39,7 +39,6 @@ export const incomingCallService = {
         if (!(await getCompanyId())) return [];
 
         const raw: any = await api.get(`${await baseUrl()}/incoming`);
-        // Temporary: remove after testing
         console.log("INCOMING:", JSON.stringify(raw)?.slice(0, 300));
 
         const result = unwrap(raw);
