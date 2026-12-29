@@ -21,7 +21,6 @@ function isTokenValid(token: string | null): boolean {
 
         if (!decoded.sub) return false;
 
-        // Check expiry only when the token has one.
         if (typeof decoded.exp === "number") {
             return decoded.exp * 1000 > Date.now();
         }
@@ -83,12 +82,10 @@ export default function ProtectedRoute({
             isTokenValid(token) &&
             (isAdmin || (isCompanyUser && hasCompanyId));
 
-        // No session, or a broken one
         if (!hasValidSession) {
             clearSession();
 
             if (isLoginPage) {
-                // Already on a login page, so show it.
                 setIsChecking(false);
             } else {
                 router.replace(loginPath);
@@ -97,7 +94,6 @@ export default function ProtectedRoute({
             return;
         }
 
-        // Logged-in users skip the login pages
         if (isLoginPage) {
             router.replace(
                 isAdmin ? "/super-admin/dashboard" : "/dashboard"
@@ -105,7 +101,6 @@ export default function ProtectedRoute({
             return;
         }
 
-        // Keep each role in its own area
         if (isAdmin && !isSuperAdminRoute) {
             router.replace("/super-admin/dashboard");
             return;

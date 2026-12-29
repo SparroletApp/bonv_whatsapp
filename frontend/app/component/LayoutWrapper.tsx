@@ -50,7 +50,6 @@ function isTokenValid(token: string | null): boolean {
             )
         );
 
-        // Backend JWT contains subject and issued-at.
         if (!decoded.sub || !decoded.iat) {
             return false;
         }
@@ -77,8 +76,6 @@ export default function LayoutWrapper({
 }) {
     const pathname = usePathname();
     const router = useRouter();
-
-    // Tracks whether the first protected-page check has completed.
     const initialCheckCompleteRef = useRef(false);
 
     const [initialCheckComplete, setInitialCheckComplete] =
@@ -107,7 +104,6 @@ export default function LayoutWrapper({
 
     const hideSidebar = isPublicLogin;
 
-    // LOGOUT
     const handleLogout = useCallback(() => {
         sessionStorage.clear();
         localStorage.clear();
@@ -122,7 +118,6 @@ export default function LayoutWrapper({
         router.replace("/");
     }, [router]);
 
-    // REDIRECT TO LOGIN
     const redirectToLogin = useCallback(() => {
         clearAuthSession();
 
@@ -139,7 +134,6 @@ export default function LayoutWrapper({
 
     }, [pathname, router]);
 
-    // TOKEN VALIDATION
     const validateCurrentToken = useCallback(() => {
         const token =
             sessionStorage.getItem("access_token");
@@ -153,7 +147,6 @@ export default function LayoutWrapper({
 
     }, [redirectToLogin]);
 
-    // LOAD SUBSCRIPTION PLANS
     const loadPlans = useCallback(async () => {
         try {
             if (!validateCurrentToken()) return;
@@ -193,7 +186,6 @@ export default function LayoutWrapper({
 
     }, [validateCurrentToken, redirectToLogin]);
 
-    // CHECK SUBSCRIPTION
     const checkSubscription = useCallback(async () => {
 
         if (!validateCurrentToken()) return;
@@ -230,9 +222,6 @@ export default function LayoutWrapper({
             return;
         }
 
-        // IMPORTANT:
-        // Only show the full-page loader during the first check.
-        // Do not unmount Sidebar during later route changes.
         if (!initialCheckCompleteRef.current) {
             setStatus("CHECKING");
         }
@@ -298,19 +287,14 @@ export default function LayoutWrapper({
         loadPlans,
     ]);
 
-    // SUBSCRIPTION CHECK ON ROUTE CHANGE
     useEffect(() => {
 
-        // Public pages do not need the subscription loading screen.
         if (isPublicLogin) {
             setStatus("ACTIVE");
             return;
         }
 
         checkSubscription().finally(() => {
-
-            // Mark the first protected-page check as complete.
-            // This stays true during future page navigation.
             if (!initialCheckCompleteRef.current) {
                 initialCheckCompleteRef.current = true;
                 setInitialCheckComplete(true);
@@ -320,7 +304,6 @@ export default function LayoutWrapper({
 
     }, [checkSubscription, pathname, isPublicLogin]);
 
-    // AUTOMATIC TOKEN EXPIRY CHECK
     useEffect(() => {
 
         const checkExpiry = () => {
@@ -364,7 +347,6 @@ export default function LayoutWrapper({
 
     }, [redirectToLogin]);
 
-    // VERIFY PAYMENT
     const verifyPayment = async (
         payload: PaymentVerifyRequestDto
     ) => {
@@ -453,7 +435,6 @@ export default function LayoutWrapper({
         }
     };
 
-    // HANDLE PAYMENT
     const handlePayment = async () => {
 
         if (!validateCurrentToken()) return;
@@ -569,7 +550,6 @@ export default function LayoutWrapper({
         role === "MANAGER" ||
         role === "STAFF";
 
-    // SHOW LOADER ONLY FOR THE FIRST PROTECTED-PAGE CHECK
     if (
         !initialCheckComplete &&
         !isPublicLogin

@@ -67,8 +67,6 @@ export const incomingCallService = {
             cleanup();
             throw error;
         }
-
-        // Notice when the customer hangs up.
         const poll = async () => {
             try {
                 const state = await whatsappCallService.state(c.phone, c.callId);
