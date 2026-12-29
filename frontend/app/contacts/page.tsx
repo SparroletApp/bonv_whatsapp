@@ -408,17 +408,32 @@ function Contact() {
             const validContacts: ExcelContact[] = [];
             const errors: string[] = [];
 
-            rows.forEach((row, index) => {
+            rows.forEach((rawRow, index) => {
                 const rowNumber = index + 2;
 
-                const name = String(row.name || "").trim();
+                // "Contact Name", "NAME ", "name" -> lowercase, no spaces
+                const row = Object.fromEntries(
+                    Object.entries(rawRow).map(([key, value]) => [
+                        key.replace(/[\s_]/g, "").toLowerCase(),
+                        value,
+                    ])
+                );
+
+                const name = String(
+                    row.name || row.contactname || row.fullname || ""
+                ).trim();
                 const phone = String(row.phone || "").trim();
                 const email = String(row.email || "").trim();
-                const companyDetails = String(row.companyDetails ?? "").trim();
+                const companyDetails = String(row.companydetails ?? "").trim();
                 const role = String(row.role ?? "").trim();
-                const rawCategoryIds = String(
-                    row.categoryIds || ""
-                ).trim();
+                const rawCategoryIds = String(row.categoryids || "").trim();
+
+                if (!name) {
+                    errors.push(
+                        `Row ${rowNumber}: Name is missing. Columns found: ${Object.keys(rawRow).join(", ")}`
+                    );
+                    return;
+                }
 
                 const categoryIds = rawCategoryIds
                     .split(",")
