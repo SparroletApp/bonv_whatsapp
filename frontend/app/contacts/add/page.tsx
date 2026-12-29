@@ -535,22 +535,65 @@ function AddContact() {
             await Swal.fire({
                 icon: successCount > 0 ? "warning" : "error",
                 title: "Bulk Upload Completed",
+
                 html: `
-                <div style="text-align:left">
-                    <p><strong>${successCount}</strong> contacts added successfully.</p>
-                    <p><strong>${failedCount}</strong> contacts failed.</p>
-                    <hr />
-                    <strong>Failed contacts:</strong>
-                    <ul style="max-height:220px;overflow-y:auto;padding-left:20px">
-                        ${errorHtml}
-                    </ul>
-                    ${failedCount > 10
-                        ? `<p>And ${failedCount - 10} more failed contacts.</p>`
+        <div class="bulk-upload-result">
+
+            <div class="bulk-upload-stats">
+
+                <div class="upload-stat success">
+                    <div class="stat-label">
+                        Successfully Uploaded
+                    </div>
+                    <div class="stat-count">
+                        ${successCount}
+                    </div>
+                </div>
+
+                <div class="upload-stat failed">
+                    <div class="stat-label">
+                        Failed
+                    </div>
+                    <div class="stat-count">
+                        ${failedCount}
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="upload-validation">
+
+                <div class="validation-heading">
+                    Validation Issues
+                </div>
+
+                <div class="validation-list">
+                    ${errorHtml}
+                </div>
+
+                ${failedCount > 10
+                        ? `<div class="more-issues">
+                            + ${failedCount - 10} more issues
+                           </div>`
                         : ""
                     }
-                </div>
-            `,
+
+            </div>
+
+        </div>
+    `,
+
+                confirmButtonText: "OK",
                 confirmButtonColor: "#064e45",
+
+                customClass: {
+                    popup: "bulk-upload-swal",
+                    title: "bulk-upload-title",
+                    htmlContainer: "bulk-upload-html",
+                },
+
+                buttonsStyling: true,
+                allowOutsideClick: false,
             });
         }
     };

@@ -585,37 +585,73 @@ function Contact() {
                 icon: successCount > 0 ? "success" : "error",
                 title: "Bulk Upload Completed",
                 html: `
-                    <div style="text-align:left">
-                        <p>
-                            <strong>Successfully uploaded:</strong>
-                            ${successCount}
-                        </p>
+        <div class="bulk-upload-result">
 
-                        <p>
-                            <strong>Failed:</strong>
-                            ${uploadErrors.length}
-                        </p>
+            <div class="bulk-upload-stats">
 
-                        ${uploadErrors.length
+                <div class="upload-stat success">
+                    <div class="stat-label">
+                        Successfully Uploaded
+                    </div>
+                    <div class="stat-count">
+                        ${successCount}
+                    </div>
+                </div>
+
+                <div class="upload-stat failed">
+                    <div class="stat-label">
+                        Failed
+                    </div>
+                    <div class="stat-count">
+                        ${uploadErrors.length}
+                    </div>
+                </div>
+
+            </div>
+
+            ${uploadErrors.length
                         ? `
-                                    <hr/>
-                                    <p><strong>Errors:</strong></p>
+                        <div class="upload-validation">
 
-                                    <div style="max-height:180px;overflow-y:auto;text-align:left">
-                                        ${uploadErrors
+                            <div class="validation-heading">
+                                Validation Issues
+                            </div>
+
+                            <div class="validation-list">
+                                ${uploadErrors
                             .slice(0, 15)
                             .map(
                                 (item) =>
-                                    `<div>${escapeHtml(item)}</div>`
+                                    `<div class="validation-item">
+                                                ${escapeHtml(item)}
+                                            </div>`
                             )
                             .join("")}
-                                    </div>
-                                `
+                            </div>
+
+                            ${uploadErrors.length > 15
+                            ? `<div class="more-issues">
+                                        + ${uploadErrors.length - 15} more issues
+                                       </div>`
+                            : ""
+                        }
+
+                        </div>
+                    `
                         : ""
                     }
-                    </div>
-                `,
+
+        </div>
+    `,
+                confirmButtonText: "OK",
                 confirmButtonColor: "#064e45",
+                customClass: {
+                    popup: "bulk-upload-swal",
+                    title: "bulk-upload-title",
+                    htmlContainer: "bulk-upload-html"
+                },
+                buttonsStyling: true,
+                allowOutsideClick: false
             });
         } catch (err) {
             console.error("Bulk upload error:", err);
