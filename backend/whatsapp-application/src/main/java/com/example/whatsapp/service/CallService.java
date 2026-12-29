@@ -29,7 +29,6 @@ public class CallService {
     private final WhatsappCallingClient client;
     private final ConversationAssignmentService assignments;
 
-    // In memory: fine for one server instance. Use a DB table or Redis for more.
     private final Map<String, CallState> states = new ConcurrentHashMap<>();
     private final Map<String, String> owners = new ConcurrentHashMap<>();
     private final Map<String, IncomingCall> ringing = new ConcurrentHashMap<>();
@@ -56,21 +55,19 @@ public class CallService {
         return callId;
     }
 
-    /** Ringing calls that this user is allowed to answer. */
     public List<IncomingCall> incoming(Long companyId, UserEntity viewer) {
-        // Drop old entries in case a "terminate" webhook never arrived.
         Instant cutoff = Instant.now().minusSeconds(90);
         ringing.values().removeIf(c -> c.receivedAt().isBefore(cutoff));
 
         return ringing.values().stream()
                 .filter(c -> c.companyId().equals(companyId))
                 .filter(c -> !claimed.contains(c.callId()))
-                .filter(c -> canReply(viewer, companyId, c.phone()))
+                .filter(c -> assignments.canReceiveCall(viewer, companyId, c.phone()))
                 .toList();
     }
 
     public void accept(Long companyId, String phone, String callId, String sdp, UserEntity viewer) {
-        Company company = authorize(companyId, phone, viewer);
+        Company company = authorizeCall(companyId, phone, viewer);
         requireSdp(sdp);
         claim(companyId, phone, callId);
 
@@ -88,7 +85,7 @@ public class CallService {
     }
 
     public void reject(Long companyId, String phone, String callId, UserEntity viewer) {
-        Company company = authorize(companyId, phone, viewer);
+        Company company = authorizeCall(companyId, phone, viewer);
         claim(companyId, phone, callId);
 
         try {
@@ -102,18 +99,17 @@ public class CallService {
     }
 
     public CallState state(Long companyId, String phone, String callId, UserEntity viewer) {
-        authorize(companyId, phone, viewer);
+        authorizeCall(companyId, phone, viewer);
         checkOwner(companyId, phone, callId);
         return states.get(callId);
     }
 
     public void end(Long companyId, String phone, String callId, UserEntity viewer) {
-        Company company = authorize(companyId, phone, viewer);
+        Company company = authorizeCall(companyId, phone, viewer);
         checkOwner(companyId, phone, callId);
         client.terminate(company, callId);
     }
 
-    /** Handles the "value" object of a "calls" webhook. */
     public void onWebhook(JsonNode value, Company company) {
 
         for (JsonNode call : value.path("calls")) {
@@ -123,7 +119,6 @@ public class CallService {
             String sdp = call.path("session").path("sdp").asText(null);
 
             if ("connect".equals(event) && "offer".equals(sdpType)) {
-                // The customer is calling us.
                 String phone = call.path("from").asText();
                 String name = value.path("contacts").path(0)
                         .path("profile").path("name").asText(phone);
@@ -132,7 +127,6 @@ public class CallService {
                         id, company.getId(), phone, name, sdp, Instant.now()));
 
             } else if ("connect".equals(event) && "answer".equals(sdpType)) {
-                // The customer answered our call.
                 states.merge(id, new CallState("CALLING", sdp),
                         (old, now) -> new CallState(old.status(), sdp));
 
@@ -153,7 +147,6 @@ public class CallService {
         }
     }
 
-    /** Makes sure only one agent can answer or decline a call. */
     private void claim(Long companyId, String phone, String callId) {
         IncomingCall call = ringing.get(callId);
 
@@ -165,15 +158,6 @@ public class CallService {
 
         if (!claimed.add(callId)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Another user took this call.");
-        }
-    }
-
-    private boolean canReply(UserEntity viewer, Long companyId, String phone) {
-        try {
-            assignments.assertCanReply(viewer, companyId, phone);
-            return true;
-        } catch (RuntimeException e) {
-            return false;
         }
     }
 
@@ -191,7 +175,18 @@ public class CallService {
 
     private Company authorize(Long companyId, String phone, UserEntity viewer) {
         assignments.assertCanReply(viewer, companyId, phone);
+        return findCompany(companyId);
+    }
 
+    private Company authorizeCall(Long companyId, String phone, UserEntity viewer) {
+        if (!assignments.canReceiveCall(viewer, companyId, phone)) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "This call is assigned to another user.");
+        }
+        return findCompany(companyId);
+    }
+
+    private Company findCompany(Long companyId) {
         return companyRepo.findById(companyId)
                 .orElseThrow(() -> new IllegalArgumentException("Company not found."));
     }

@@ -272,4 +272,30 @@ public class ConversationAssignmentService {
         repo.findByCompany_IdAndPhone(companyId, phone)
                 .ifPresent(repo::delete);
     }
+
+    /**
+     * Unassigned: all managers and staff.
+     * Assigned: managers and the assigned staff member only.
+     */
+    @Transactional(readOnly = true)
+    public boolean canReceiveCall(
+            UserEntity user,
+            Long companyId,
+            String phone
+    ) {
+        if (user == null
+                || user.getCompany() == null
+                || !companyId.equals(user.getCompany().getId())
+                || !Boolean.TRUE.equals(user.getStatus())) {
+            return false;
+        }
+
+        if (Roles.isManager(user)) {
+            return true;
+        }
+
+        return repo.findByCompany_IdAndPhone(companyId, phone)
+                .map(a -> a.getAssignedTo() == null || isAssignedToUser(a, user))
+                .orElse(true); // no record = unassigned
+    }
 }
