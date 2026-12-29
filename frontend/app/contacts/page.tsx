@@ -27,6 +27,8 @@ type ExcelContact = {
     name?: string | null;
     phone: string;
     email?: string | null;
+    companyDetails?: string | null;
+    role?: string | null;
     categoryIds: number[];
 };
 
@@ -218,10 +220,10 @@ function Contact() {
         selectedCategoryId === null
             ? contacts
             : contacts.filter((contact) =>
-                  contact.categoryIds?.some(
-                      (id) => Number(id) === selectedCategoryId
-                  )
-              );
+                contact.categoryIds?.some(
+                    (id) => Number(id) === selectedCategoryId
+                )
+            );
 
     const totalPages = Math.ceil(filteredContacts.length / rowsPerPage);
 
@@ -311,15 +313,19 @@ function Contact() {
     const downloadExcelTemplate = () => {
         const sampleData = [
             {
-                name: "Rahul",
+                name: "John (Manager)",
                 phone: "9876543210",
-                email: "rahul@gmail.com",
+                email: "john@gmail.com",
+                companyDetails: "ABC Pvt. Ltd.",
+                role: "Sales Manager",
                 categoryIds: "1,2",
             },
             {
-                name: "Anu",
+                name: "Anu [HR]",
                 phone: "9876543211",
                 email: "anu@gmail.com",
+                companyDetails: "XYZ Solutions",
+                role: "HR Executive",
                 categoryIds: "2,3",
             },
         ];
@@ -408,7 +414,8 @@ function Contact() {
                 const name = String(row.name || "").trim();
                 const phone = String(row.phone || "").trim();
                 const email = String(row.email || "").trim();
-
+                const companyDetails = String(row.companyDetails ?? "").trim();
+                const role = String(row.role ?? "").trim();
                 const rawCategoryIds = String(
                     row.categoryIds || ""
                 ).trim();
@@ -423,13 +430,6 @@ function Contact() {
                 if (!phone) {
                     errors.push(
                         `Row ${rowNumber}: Phone number is required.`
-                    );
-                    return;
-                }
-
-                if (name && !/^[a-zA-Z\s.'-]+$/.test(name)) {
-                    errors.push(
-                        `Row ${rowNumber}: Invalid name. Only letters, spaces, dots, apostrophes and hyphens are allowed.`
                     );
                     return;
                 }
@@ -490,6 +490,8 @@ function Contact() {
                     name: name || null,
                     phone,
                     email: email || null,
+                    companyDetails: companyDetails || null,
+                    role: role || null,
                     categoryIds,
                 });
             });
@@ -501,12 +503,12 @@ function Contact() {
                     html: `
                         <div style="max-height:250px;overflow-y:auto;text-align:left">
                             ${errors
-                                .slice(0, 15)
-                                .map(
-                                    (item) =>
-                                        `<div>${escapeHtml(item)}</div>`
-                                )
-                                .join("")}
+                            .slice(0, 15)
+                            .map(
+                                (item) =>
+                                    `<div>${escapeHtml(item)}</div>`
+                            )
+                            .join("")}
                         </div>
                     `,
                     confirmButtonColor: "#064e45",
@@ -545,6 +547,8 @@ function Contact() {
                         name: contact.name || "",
                         phone: contact.phone,
                         email: contact.email || "",
+                        companyDetails: contact.companyDetails || "",
+                        role: contact.role || "",
                         categoryIds: contact.categoryIds,
                         companyId,
                     });
@@ -579,24 +583,23 @@ function Contact() {
                             ${uploadErrors.length}
                         </p>
 
-                        ${
-                            uploadErrors.length
-                                ? `
+                        ${uploadErrors.length
+                        ? `
                                     <hr/>
                                     <p><strong>Errors:</strong></p>
 
                                     <div style="max-height:180px;overflow-y:auto;text-align:left">
                                         ${uploadErrors
-                                            .slice(0, 15)
-                                            .map(
-                                                (item) =>
-                                                    `<div>${escapeHtml(item)}</div>`
-                                            )
-                                            .join("")}
+                            .slice(0, 15)
+                            .map(
+                                (item) =>
+                                    `<div>${escapeHtml(item)}</div>`
+                            )
+                            .join("")}
                                     </div>
                                 `
-                                : ""
-                        }
+                        : ""
+                    }
                     </div>
                 `,
                 confirmButtonColor: "#064e45",
@@ -686,8 +689,8 @@ function Contact() {
                 <div className="category-header">
                     <div className="manage-organize">
                         <div className="contact-header">
-                        <h2>Contacts</h2>
-                        <p>Manage and organize your contacts</p>
+                            <h2>Contacts</h2>
+                            <p>Manage and organize your contacts</p>
                         </div>
 
                         <div className="contact-tms-actions">
@@ -704,8 +707,8 @@ function Contact() {
                                 {checkingTms
                                     ? "Checking..."
                                     : tmsConnected
-                                      ? "Select Tours"
-                                      : "Connect TMS"}
+                                        ? "Select Tours"
+                                        : "Connect TMS"}
                             </button>
 
                             {tmsConnected && (
@@ -752,11 +755,10 @@ function Contact() {
                     <div className="contact-category-filter-list">
                         <button
                             type="button"
-                            className={`contact-filter-item ${
-                                selectedCategoryId === null
-                                    ? "active"
-                                    : ""
-                            }`}
+                            className={`contact-filter-item ${selectedCategoryId === null
+                                ? "active"
+                                : ""
+                                }`}
                             onClick={() => {
                                 setSelectedCategoryId(null);
                                 setCurrentPage(1);
@@ -784,12 +786,11 @@ function Contact() {
                                 <button
                                     type="button"
                                     key={category.id}
-                                    className={`contact-filter-item ${
-                                        selectedCategoryId ===
+                                    className={`contact-filter-item ${selectedCategoryId ===
                                         Number(category.id)
-                                            ? "active"
-                                            : ""
-                                    }`}
+                                        ? "active"
+                                        : ""
+                                        }`}
                                     onClick={() => {
                                         setSelectedCategoryId(
                                             Number(category.id)
@@ -814,7 +815,7 @@ function Contact() {
 
                 <div className="category-table-card">
 
-     
+
                     <div className="category-table-heading">
                         <div>
                             <h3>Contact List</h3>
@@ -822,21 +823,20 @@ function Contact() {
                             <p>
                                 {selectedCategoryId === null
                                     ? "View and manage all your contacts"
-                                    : `Showing contacts in ${
-                                          categories.find(
-                                              (category) =>
-                                                  Number(category.id) ===
-                                                  selectedCategoryId
-                                          )?.categoryName ||
-                                          "selected category"
-                                      }`}
+                                    : `Showing contacts in ${categories.find(
+                                        (category) =>
+                                            Number(category.id) ===
+                                            selectedCategoryId
+                                    )?.categoryName ||
+                                    "selected category"
+                                    }`}
                             </p>
                         </div>
 
-             
+
                         <div className="contact-header-buttons">
 
-            
+
                             <button
                                 type="button"
                                 className="category-add-btn"
@@ -1072,9 +1072,9 @@ function Contact() {
                                     {filteredContacts.length === 0
                                         ? "0 of 0"
                                         : `${startIndex + 1}-${Math.min(
-                                              startIndex + rowsPerPage,
-                                              filteredContacts.length
-                                          )} of ${filteredContacts.length}`}
+                                            startIndex + rowsPerPage,
+                                            filteredContacts.length
+                                        )} of ${filteredContacts.length}`}
                                 </span>
                             </div>
 
@@ -1100,11 +1100,10 @@ function Contact() {
                                     <button
                                         key={page}
                                         type="button"
-                                        className={`category-page-number ${
-                                            currentPage === page
-                                                ? "active"
-                                                : ""
-                                        }`}
+                                        className={`category-page-number ${currentPage === page
+                                            ? "active"
+                                            : ""
+                                            }`}
                                         onClick={() =>
                                             setCurrentPage(page)
                                         }

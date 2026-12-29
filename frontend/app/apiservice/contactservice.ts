@@ -5,6 +5,8 @@ export interface ContactCreateDto {
     name?: string | null;
     phone: string;
     email?: string | null;
+    companyDetails?: string | null;
+    role?: string | null;
     categoryIds: number[];
     companyId: number;
 }
@@ -14,7 +16,10 @@ export interface ContactResponseDto {
     name: string | null;
     phone: string;
     email: string | null;
+    companyDetails: string | null;
+    role: string | null;
     categoryIds: number[];
+    companyId: number;
     createdAt: string;
     updatedAt: string | null;
 }
@@ -24,6 +29,8 @@ export interface ContactUpdateDto {
     name?: string | null;
     phone: string;
     email?: string | null;
+    companyDetails?: string | null;
+    role?: string | null;
     categoryIds: number[];
     companyId: number;
 }

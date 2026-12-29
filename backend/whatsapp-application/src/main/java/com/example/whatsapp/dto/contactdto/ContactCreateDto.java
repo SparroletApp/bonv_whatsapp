@@ -25,4 +25,8 @@ public class ContactCreateDto {
 
     @Positive(message = "Company ID must be positive")
     private Long companyId;
+    private String companyDetails;
+
+    @Size(max = 100, message = "Role cannot exceed 100 characters")
+    private String role;
 }

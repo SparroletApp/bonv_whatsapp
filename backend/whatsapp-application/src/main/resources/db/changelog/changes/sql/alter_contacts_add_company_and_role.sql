@@ -1,0 +1,5 @@
+ALTER TABLE contacts
+    ADD COLUMN IF NOT EXISTS company_details TEXT;
+
+ALTER TABLE contacts
+    ADD COLUMN IF NOT EXISTS role VARCHAR(100);
