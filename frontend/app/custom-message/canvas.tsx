@@ -179,13 +179,63 @@ function TriggerDelete({ id }: { id: string }) {
     );
 }
 
+type HeaderData = {
+    headerType?: string;
+    headerText?: string | null;
+    headerMediaUrl?: string | null;
+};
+
+function TemplateHeader({ headerType, headerText, headerMediaUrl }: HeaderData) {
+    const [failed, setFailed] = useState(false);
+    const type = (headerType ?? "NONE").toUpperCase();
+
+    if (type === "NONE") return null;
+
+    if (type === "TEXT") {
+        return headerText ? <div className="bb-tpl-title">{headerText}</div> : null;
+    }
+
+    if (!headerMediaUrl || failed) {
+        return <div className="bb-tpl-nomedia">{type} header (preview not available)</div>;
+    }
+
+    if (type === "IMAGE") {
+        return (
+            <img
+                src={headerMediaUrl}
+                alt="Template header"
+                className="bb-tpl-media"
+                onError={() => setFailed(true)}
+            />
+        );
+    }
+
+    if (type === "VIDEO") {
+        return (
+            <video
+                src={headerMediaUrl}
+                controls
+                preload="metadata"
+                className="bb-tpl-media nodrag"
+                onError={() => setFailed(true)}
+            />
+        );
+    }
+
+    return (
+        <a href={headerMediaUrl} target="_blank" rel="noreferrer" className="nodrag">
+            Open document
+        </a>
+    );
+}
+
 function TemplateNode({ id, data }: NodeProps) {
-    const d = data as unknown as {
+    const d = data as unknown as HeaderData & {
         templateName?: string;
         body?: string;
+        footerText?: string | null;
         buttons?: { id: string; title: string; index: number }[];
     };
-
     return (
         <div className="bb-node bb-template-node">
             <div className="bb-node-head bb-template-head">
@@ -196,19 +246,19 @@ function TemplateNode({ id, data }: NodeProps) {
             <div className="bb-node-body">
                 <strong>{d.templateName}</strong>
 
+                <TemplateHeader key={d.headerMediaUrl} {...d} />
+
                 <div className="bb-template-body">
                     {d.body || "Template message"}
                 </div>
+
+                {d.footerText && <small>{d.footerText}</small>}
 
                 <div className="bb-template-buttons">
                     {(d.buttons ?? []).map((button) => (
                         <div className="bb-template-button" key={button.id}>
                             <span>{button.title}</span>
-                            <Handle
-                                type="source"
-                                position={Position.Right}
-                                id={button.id}
-                            />
+                            <Handle type="source" position={Position.Right} id={button.id} />
                         </div>
                     ))}
                 </div>
@@ -965,8 +1015,13 @@ function templateNodeFor(
         position,
         data: {
             templateId: template.id,
+            headerType: template.headerType,
+            headerText: template.headerText,
+            headerMediaUrl: template.headerMediaUrl,
+            footerText: template.footerText,
             templateName: template.name,
             body: template.body,
+
             buttons: quickReplyButtons(template).map((b) => ({
                 id: `button-${b.index}`,
                 title: b.text,
@@ -1164,9 +1219,9 @@ function Editor({
     const onDraftRef = useRef(onDraft);
     onDraftRef.current = onDraft;
 
-    const baselineRef = useRef<string | null>(null); 
-    const lastDraftRef = useRef<string>(""); 
-    const pendingRef = useRef<(() => void) | null>(null); 
+    const baselineRef = useRef<string | null>(null);
+    const lastDraftRef = useRef<string>("");
+    const pendingRef = useRef<(() => void) | null>(null);
 
     useEffect(() => {
         if (!autosave) {
