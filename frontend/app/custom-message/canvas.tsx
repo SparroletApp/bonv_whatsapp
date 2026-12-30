@@ -1691,19 +1691,19 @@ function Editor({
                 >
 
                     <details className="bb-info-card" open>
-                        <summary>ⓘ If a customer types instead of tapping</summary>
-
-                        <p>
-                            <strong>After a template:</strong> only a button tap continues
-                            this flow.
-                        </p>
-                        <p>
-                            <strong>Keyword match:</strong> if the typed message matches an
-                            active keyword bot, that bot starts.
-                        </p>
-                        <p>
-                            <strong>No match:</strong> no automatic reply is sent.
-                        </p>
+                        <div className="summary-did">
+                            <summary>ⓘ If a customer types instead of tapping</summary>
+                        </div>
+                        <div className="temp-did">
+                            <p>
+                                <strong>After a template:</strong> only a button tap continues
+                                this flow.
+                            </p>
+                            <p>
+                                <strong>Keyword match:</strong> if the typed message matches an
+                                active keyword bot, that bot starts.
+                            </p>
+                        </div>
                     </details>
                     <ReactFlow
                         nodes={nodes}
