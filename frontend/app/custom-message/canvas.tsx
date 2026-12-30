@@ -74,10 +74,17 @@ function fieldsOf(data: any): InputField[] {
     }];
 }
 
-interface ConditionData {
-    variable: string;
-    operator: string;
-    value: string;
+function nextVariable(nodes: Node[]) {
+    const used = new Set(
+        nodes
+            .filter((n) => n.type === "input")
+            .flatMap((n) => fieldsOf(n.data).map((f) => f.variable))
+    );
+
+    let i = 1;
+    while (used.has(`placeholder${i}`)) i++;
+
+    return `placeholder${i}`;
 }
 
 interface KeywordData {
@@ -845,6 +852,7 @@ function ListNode({ id, data }: NodeProps) {
 function InputNode({ id, data }: NodeProps) {
     const fields = fieldsOf(data);
     const set = useSet(id);
+    const { getNodes } = useReactFlow();
 
     const update = (fieldId: string, patch: Partial<InputField>) =>
         set({ fields: fields.map((f) => (f.id === fieldId ? { ...f, ...patch } : f)) });
@@ -853,7 +861,7 @@ function InputNode({ id, data }: NodeProps) {
         set({
             fields: [
                 ...fields.slice(0, index + 1),
-                { id: uid("f"), question: "", variable: uid("var"), inputType: "text" },
+                { id: uid("f"), question: "", variable: nextVariable(getNodes()), inputType: "text" },
                 ...fields.slice(index + 1),
             ],
         });
