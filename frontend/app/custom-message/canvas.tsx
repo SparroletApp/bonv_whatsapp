@@ -56,10 +56,22 @@ interface ImageData {
     caption: string;
 }
 
-interface InputData {
+interface InputField {
+    id: string;
     question: string;
     variable: string;
     inputType: string;
+}
+
+function fieldsOf(data: any): InputField[] {
+    if (data?.fields?.length) return data.fields;
+
+    return [{
+        id: "f_first",
+        question: data?.question ?? "",
+        variable: data?.variable ?? "name",
+        inputType: data?.inputType ?? "text",
+    }];
 }
 
 interface ConditionData {
@@ -830,100 +842,139 @@ function ListNode({ id, data }: NodeProps) {
         </Shell>
     );
 }
-
 function InputNode({ id, data }: NodeProps) {
-    const d = data as unknown as InputData;
+    const fields = fieldsOf(data);
     const set = useSet(id);
+
+    const update = (fieldId: string, patch: Partial<InputField>) =>
+        set({ fields: fields.map((f) => (f.id === fieldId ? { ...f, ...patch } : f)) });
+
+    const addAfter = (index: number) =>
+        set({
+            fields: [
+                ...fields.slice(0, index + 1),
+                { id: uid("f"), question: "", variable: uid("var"), inputType: "text" },
+                ...fields.slice(index + 1),
+            ],
+        });
+
+    const removeField = (fieldId: string) =>
+        set({ fields: fields.filter((f) => f.id !== fieldId) });
 
     return (
         <Shell id={id} title="Ask & collect" color="#db2777">
-            <textarea
-                className="nodrag nowheel"
-                rows={3}
-                placeholder="Question, e.g. What is your good name?"
-                value={d.question ?? ""}
-                onChange={(e) => set({ question: e.target.value })}
-            />
+            {fields.map((f, index) => (
+                <div key={f.id}>
+                    <div className="bb-button-heading">
+                        <strong>Question {index + 1}</strong>
 
-            <div className="bb-row">
-                <input
-                    className="nodrag"
-                    placeholder="variable"
-                    value={d.variable ?? ""}
-                    onChange={(e) =>
-                        set({
-                            variable: e.target.value.replace(/[^a-zA-Z0-9_]/g, ""),
-                        })
-                    }
-                />
+                        <div className="bb-icon-group">
+                            <button
+                                type="button"
+                                className="bb-icon bb-icon-add nodrag"
+                                title="Add question"
+                                onClick={() => addAfter(index)}
+                            >
+                                +
+                            </button>
+                            <button
+                                type="button"
+                                className="bb-icon bb-icon-remove nodrag"
+                                title="Remove question"
+                                disabled={fields.length === 1}
+                                onClick={() => removeField(f.id)}
+                            >
+                                −
+                            </button>
+                        </div>
+                    </div>
 
-                <select
-                    className="nodrag"
-                    value={d.inputType ?? "text"}
-                    onChange={(e) => set({ inputType: e.target.value })}
-                >
-                    <option value="text">Text</option>
-                    <option value="number">Number</option>
-                    <option value="email">Email</option>
-                    <option value="phone">Phone</option>
-                </select>
-            </div>
+                    <textarea
+                        className="nodrag nowheel"
+                        rows={2}
+                        placeholder="Question, e.g. What is your name?"
+                        value={f.question}
+                        onChange={(e) => update(f.id, { question: e.target.value })}
+                    />
 
-            <small>
-                Use it later as {"{{" + (d.variable || "variable") + "}}"}
-            </small>
+                    <div className="bb-row">
+                        <input
+                            className="nodrag"
+                            placeholder="variable"
+                            value={f.variable}
+                            onChange={(e) =>
+                                update(f.id, {
+                                    variable: e.target.value.replace(/[^a-zA-Z0-9_]/g, ""),
+                                })
+                            }
+                        />
+                        <select
+                            className="nodrag"
+                            value={f.inputType}
+                            onChange={(e) => update(f.id, { inputType: e.target.value })}
+                        >
+                            <option value="text">Text</option>
+                            <option value="number">Number</option>
+                            <option value="email">Email</option>
+                            <option value="phone">Phone</option>
+                        </select>
+                    </div>
+
+                    <small>Use it later as {"{{" + (f.variable || "variable") + "}}"}</small>
+                </div>
+            ))}
         </Shell>
     );
 }
 
-function ConditionNode({ id, data }: NodeProps) {
-    const d = data as unknown as ConditionData;
-    const set = useSet(id);
+// function ConditionNode({ id, data }: NodeProps) {
+//     const d = data as unknown as ConditionData;
+//     const set = useSet(id);
 
-    return (
-        <Shell id={id} title="Condition" color="#475569" output={false}>
-            <input
-                className="nodrag"
-                placeholder="variable"
-                value={d.variable ?? ""}
-                onChange={(e) =>
-                    set({
-                        variable: e.target.value.replace(/[^a-zA-Z0-9_]/g, ""),
-                    })
-                }
-            />
+//     return (
+//         <Shell id={id} title="Condition" color="#475569" output={false}>
+//             <input
+//                 className="nodrag"
+//                 placeholder="variable"
+//                 value={d.variable ?? ""}
+//                 onChange={(e) =>
+//                     set({
+//                         variable: e.target.value.replace(/[^a-zA-Z0-9_]/g, ""),
+//                     })
+//                 }
+//             />
 
-            <select
-                className="nodrag"
-                value={d.operator ?? "equals"}
-                onChange={(e) => set({ operator: e.target.value })}
-            >
-                <option value="equals">equals</option>
-                <option value="not_equals">does not equal</option>
-                <option value="contains">contains</option>
-                <option value="gt">greater than</option>
-                <option value="lt">less than</option>
-            </select>
+//             <select
+//                 className="nodrag"
+//                 value={d.operator ?? "equals"}
+//                 onChange={(e) => set({ operator: e.target.value })}
+//             >
+//                 <option value="equals">equals</option>
+//                 <option value="not_equals">does not equal</option>
+//                 <option value="contains">contains</option>
+//                 <option value="gt">greater than</option>
+//                 <option value="lt">less than</option>
+//             </select>
 
-            <input
-                className="nodrag"
-                placeholder="value"
-                value={d.value ?? ""}
-                onChange={(e) => set({ value: e.target.value })}
-            />
+//             <input
+//                 className="nodrag"
+//                 placeholder="value"
+//                 value={d.value ?? ""}
+//                 onChange={(e) => set({ value: e.target.value })}
+//             />
 
-            <div className="bb-opt bb-true">
-                <span>✓ True</span>
-                <Handle type="source" position={Position.Right} id="true" />
-            </div>
+//             <div className="bb-opt bb-true">
+//                 <span>✓ True</span>
+//                 <Handle type="source" position={Position.Right} id="true" />
+//             </div>
 
-            <div className="bb-opt bb-false">
-                <span>✕ False</span>
-                <Handle type="source" position={Position.Right} id="false" />
-            </div>
-        </Shell>
-    );
-}
+//             <div className="bb-opt bb-false">
+//                 <span>✕ False</span>
+//                 <Handle type="source" position={Position.Right} id="false" />
+//             </div>
+//         </Shell>
+//     );
+// }
 
 const nodeTypes = {
     template: TemplateNode,
@@ -1024,7 +1075,7 @@ function defaultData(type: string): Record<string, unknown> {
             };
 
         case "input":
-            return { question: "", variable: "name", inputType: "text" };
+            return { fields: fieldsOf({}) };
 
         case "delay":
             return { duration: 10, unit: "seconds" };
@@ -1078,6 +1129,11 @@ function templateNodeFor(
     };
 }
 
+const hydrate = (node: Node) =>
+    node.type === "input"
+        ? { fields: fieldsOf(node.data) }
+        : { ...defaultData(node.type ?? ""), ...(node.data ?? {}) };
+
 function buildInitial(
     template: TemplateResponse | null | undefined,
     graphJson: string | null
@@ -1098,10 +1154,7 @@ function buildInitial(
     if (!template) {
         const nodes: Node[] = savedNodes.map((node) => ({
             ...node,
-            data: {
-                ...defaultData(node.type ?? ""),
-                ...(node.data ?? {}),
-            },
+            data: hydrate(node),
             deletable: true,
         }));
 
@@ -1455,6 +1508,19 @@ function Editor({
 
         if (badWait) {
             setLocalError("Each Wait block needs a whole number, up to 23 hours.");
+            return;
+        }
+        const badInput = graph.nodes.some((n) => {
+            if (n.type !== "input") return false;
+            const fields = fieldsOf(n.data);
+            return (
+                fields.some((f) => !f.question.trim() || !f.variable) ||
+                new Set(fields.map((f) => f.variable)).size !== fields.length
+            );
+        });
+
+        if (badInput) {
+            setLocalError("Each question needs text and a unique variable name.");
             return;
         }
         const tplNode = graph.nodes.find((n) => n.type === "template");

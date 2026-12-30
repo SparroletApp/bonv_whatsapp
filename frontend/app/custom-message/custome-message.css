@@ -1,4 +1,3 @@
-
 .bb-page {
     width: 100%;
     min-height: 100vh;
@@ -9,7 +8,7 @@
     font-family: Arial, Helvetica, sans-serif;
 }
 
-.bb-page > p {
+.bb-page>p {
     color: #64748b;
     font-size: 14px;
     padding: 20px 0;
@@ -446,7 +445,7 @@
     z-index: 2;
 }
 
-.bb-palette > div {
+.bb-palette>div {
     margin-bottom: 22px;
 }
 
@@ -878,6 +877,47 @@
     box-shadow: none;
     text-align: left;
 }
+
+.bb-icon-group {
+    display: flex;
+    gap: 6px;
+}
+
+.bb-icon {
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.bb-icon-add {
+    background: #ecfdf5;
+    color: #047857;
+}
+
+.bb-icon-remove {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.bb-icon:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.bb-canvas .react-flow__node-input {
+    width: auto;
+    padding: 0;
+    border: none;
+    background: transparent;
+    box-shadow: none;
+    text-align: left;
+}
+
 .bb-mini {
     height: 29px;
     flex-shrink: 0;
@@ -930,7 +970,7 @@
     gap: 8px;
 }
 
-.bb-row > * {
+.bb-row>* {
     flex: 1;
     min-width: 0;
 }
@@ -1182,6 +1222,7 @@
 .bb-published {
     margin-top: 24px;
 }
+
 .bb-drafts h2,
 .bb-published h2 {
     font-size: 16px;
@@ -1228,6 +1269,7 @@
     font-weight: 800;
     text-align: center;
 }
+
 .bb-tpl-media {
     display: block;
     width: 100%;
@@ -1252,7 +1294,12 @@ video.bb-tpl-media {
     object-fit: contain;
     background: #000;
 }
-.bb-tpl-title { font-weight: 700; margin: 8px 0 4px; }
+
+.bb-tpl-title {
+    font-weight: 700;
+    margin: 8px 0 4px;
+}
+
 .bb-tpl-nomedia {
     padding: 24px 8px;
     margin: 8px 0;
@@ -1261,7 +1308,11 @@ video.bb-tpl-media {
     border-radius: 8px;
     color: #64748b;
 }
-.bb-template-body { white-space: pre-wrap; }
+
+.bb-template-body {
+    white-space: pre-wrap;
+}
+
 .bb-tab-active,
 .bb-tab-active:hover {
     color: #064e45;
