@@ -2040,7 +2040,6 @@
     }
 }
 
-/* Right-click menu */
 .wa-context-menu {
     position: fixed;
     z-index: 1000;
@@ -2071,7 +2070,6 @@
     background: #fff0ef;
 }
 
-/* Delete confirmation popup */
 .swal2-popup.wa-swal {
     width: 360px;
     border-radius: 16px;

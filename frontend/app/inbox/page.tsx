@@ -431,8 +431,6 @@ export default function InboxPage() {
 
         try {
             await inboxService.deleteConversation(c.phone);
-
-            // close the chat if the deleted one is open
             if (activePhoneRef.current === c.phone) {
                 activePhoneRef.current = null;
                 setActive(null);

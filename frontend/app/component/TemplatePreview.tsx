@@ -32,7 +32,6 @@ export default function TemplatePreview({
         buttons = [];
     }
 
-    // Plain string, so VIDEO / DOCUMENT compare without type errors
     const type = String(headerType ?? "").toUpperCase();
 
     return (
