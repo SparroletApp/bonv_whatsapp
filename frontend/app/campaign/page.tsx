@@ -25,12 +25,12 @@ const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 const fmt = (d: string | null) =>
     d
         ? new Date(d).toLocaleString(undefined, {
-              day: "numeric",
-              month: "short",
-              year: "numeric",
-              hour: "2-digit",
-              minute: "2-digit",
-          })
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+        })
         : "-";
 
 export default function CampaignsPage() {
@@ -173,7 +173,7 @@ export default function CampaignsPage() {
             campaignService
                 .messages(selectedId)
                 .then(setMsgs)
-                .catch(() => {});
+                .catch(() => { });
         };
 
         loadMessages();
@@ -346,8 +346,8 @@ export default function CampaignsPage() {
     const pct = (c: CampaignResponse) =>
         c.total
             ? Math.round(
-                  ((c.total - c.pending) / c.total) * 100
-              )
+                ((c.total - c.pending) / c.total) * 100
+            )
             : 0;
 
     if (checkingWhatsApp) {
@@ -526,9 +526,8 @@ export default function CampaignsPage() {
                                 paginatedItems.map((c) => (
                                     <tr
                                         key={c.id}
-                                        className={`cmp-row ${
-                                            selectedId === c.id ? "on" : ""
-                                        }`}
+                                        className={`cmp-row ${selectedId === c.id ? "on" : ""
+                                            }`}
                                         onClick={() => open(c)}
                                     >
                                         <td>
@@ -562,7 +561,7 @@ export default function CampaignsPage() {
                                         <td>{c.sent}</td>
                                         <td>{c.sent - c.read}</td>
                                         <td>{c.read}</td>
-                    
+
 
                                         <td className={c.failed ? "cmp-err" : ""}>
                                             {c.failed}
@@ -614,9 +613,8 @@ export default function CampaignsPage() {
                                 <button
                                     type="button"
                                     key={page}
-                                    className={`cmp-page-btn ${
-                                        currentPage === page ? "active" : ""
-                                    }`}
+                                    className={`cmp-page-btn ${currentPage === page ? "active" : ""
+                                        }`}
                                     onClick={() => setCurrentPage(page)}
                                 >
                                     {page}
@@ -666,8 +664,8 @@ export default function CampaignsPage() {
                                     </p>
 
                                     <p className="cmp-sub">
-                                        Launch time:{" "}
-                                        <strong>{fmt(selected.createdAt)}</strong>
+                                        {selected.status === "SCHEDULED" ? "Scheduled at:" : "Launch time:"}{" "}
+                                        <strong>{fmt(selected.scheduledAt || selected.createdAt)}</strong>
                                     </p>
                                 </div>
 
@@ -793,8 +791,8 @@ export default function CampaignsPage() {
                                                     <td>
                                                         {m.sentAt
                                                             ? new Date(
-                                                                  m.sentAt
-                                                              ).toLocaleTimeString()
+                                                                m.sentAt
+                                                            ).toLocaleTimeString()
                                                             : "-"}
                                                     </td>
 
