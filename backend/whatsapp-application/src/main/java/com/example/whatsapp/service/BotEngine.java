@@ -876,9 +876,18 @@ public class BotEngine {
             return;
         }
 
-        JsonNode data = node.path("data");
+        List<JsonNode> fields = inputFields(node.path("data"));
 
-        String inputType = str(data, "inputType").trim();
+        Map<String, String> vars = vars(session);
+
+        int index = Math.min(
+                Integer.parseInt(vars.getOrDefault("_field", "0")),
+                fields.size() - 1
+        );
+
+        JsonNode field = fields.get(index);
+
+        String inputType = str(field, "inputType").trim();
 
         if (!valid(inputType, body)) {
 
@@ -893,23 +902,30 @@ public class BotEngine {
             return;
         }
 
-        String variable = str(data, "variable").trim();
+        String variable = str(field, "variable").trim();
 
-        if (variable.isBlank()) {
-            variable = "answer";
+        vars.put(variable.isBlank() ? "answer" : variable, body);
+
+        // more questions left: ask the next one and keep waiting
+        if (index + 1 < fields.size()) {
+
+            vars.put("_field", String.valueOf(index + 1));
+
+            sendText(
+                    company,
+                    from,
+                    render(str(fields.get(index + 1), "question"), vars)
+            );
+
+            park(session, vars, "INPUT", current);
+            return;
         }
 
-        Map<String, String> vars = vars(session);
-
-        vars.put(variable, body);
-
+        // all questions answered
+        vars.remove("_field");
         putVars(session, vars);
 
-        String next = nextEdge(
-                graph,
-                current,
-                "out"
-        );
+        String next = nextEdge(graph, current, "out");
 
         if (next == null) {
 
@@ -923,13 +939,16 @@ public class BotEngine {
             return;
         }
 
-        run(
-                company,
-                graph,
-                session,
-                from,
-                next
-        );
+        run(company, graph, session, from, next);
+    }
+
+    private List<JsonNode> inputFields(JsonNode data) {
+        List<JsonNode> list = new ArrayList<>();
+        data.path("fields").forEach(list::add);
+        if (list.isEmpty()) {
+            list.add(data);
+        }
+        return list;
     }
 
     /**
@@ -1350,23 +1369,17 @@ public class BotEngine {
 
                 case "input" -> {
 
+                    // always start from the first question
+                    vars.put("_field", "0");
+
                     String question = render(
-                            str(data, "question"),
+                            str(inputFields(data).get(0), "question"),
                             vars
                     );
 
-                    sendText(
-                            company,
-                            to,
-                            question
-                    );
+                    sendText(company, to, question);
 
-                    park(
-                            session,
-                            vars,
-                            "INPUT",
-                            current
-                    );
+                    park(session, vars, "INPUT", current);
 
                     log.info(
                             "Bot session waiting for input. Flow={}, node={}, phone={}",
