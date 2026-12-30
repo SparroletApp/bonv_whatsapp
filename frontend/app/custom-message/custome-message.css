@@ -898,6 +898,9 @@
     background: #ecfdf5;
     color: #047857;
 }
+.bb-button-heading strong {
+    color: #1e293b;
+}
 
 .bb-icon-remove {
     background: #fee2e2;

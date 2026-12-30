@@ -1250,7 +1250,16 @@ function serialise(nodes: Node[], edges: Edge[]) {
             id: n.id,
             type: n.type,
             position: n.position,
-            data: n.data,
+            data:
+                n.type === "input"
+                    ? {
+                        ...n.data,
+                        // the save check still expects these, so copy Question 1
+                        question: fieldsOf(n.data)[0].question,
+                        variable: fieldsOf(n.data)[0].variable,
+                        inputType: fieldsOf(n.data)[0].inputType,
+                    }
+                    : n.data,
         })),
 
         edges: edges
