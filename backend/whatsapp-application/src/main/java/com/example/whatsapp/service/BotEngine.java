@@ -8,6 +8,7 @@ import com.example.whatsapp.entity.Company;
 import com.example.whatsapp.entity.WhatsappEntity;
 import com.example.whatsapp.repository.BotFlowRepository;
 import com.example.whatsapp.repository.BotSessionRepository;
+import com.example.whatsapp.repository.CompanyRepository;
 import com.example.whatsapp.repository.WhatsappRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -36,6 +37,7 @@ import java.util.regex.Pattern;
 public class BotEngine {
 
     private static final int MAX_STEPS = 40;
+    private static final int MAX_DELAYS = 20; // stops endless Wait loops
     private static final long SEND_GAP_MS = 400;
 
     private static final Pattern VAR =
@@ -52,6 +54,7 @@ public class BotEngine {
 
     private final BotFlowRepository flowRepo;
     private final BotSessionRepository sessionRepo;
+    private final CompanyRepository companyRepo;
     private final BotMessageSender sender;
     private final WhatsappRepository whatsappRepo;
     private final WhatsappClient client;
@@ -113,6 +116,52 @@ public class BotEngine {
         }
 
         log.info("Bot webhook processing completed for company {}", companyId);
+    }
+
+    /**
+     * Continues a flow after a Wait block. Called by BotDelayScheduler.
+     */
+    @Async
+    public void resumeAfterDelay(Long sessionId) {
+
+        try {
+
+            BotSessionEntity session =
+                    sessionRepo.findById(sessionId).orElse(null);
+
+            // skip if a new trigger took over the session in the meantime
+            if (session == null
+                    || !"NONE".equals(session.getWaitingFor())
+                    || session.getCurrentNodeId() == null) {
+                return;
+            }
+
+            Company company =
+                    companyRepo.findById(session.getCompanyId()).orElse(null);
+
+            BotFlowEntity flow =
+                    company == null ? null : activeFlow(company, session);
+
+            // bot was paused or deleted while waiting
+            if (flow == null) {
+                endSession(session);
+                return;
+            }
+
+            Graph graph = parse(flow.getGraphJson());
+
+            String next = nextEdge(graph, session.getCurrentNodeId(), "out");
+
+            if (next == null) {
+                endSession(session);
+                return;
+            }
+
+            run(company, graph, session, session.getPhone(), next);
+
+        } catch (Exception e) {
+            log.error("Could not resume delayed bot session {}", sessionId, e);
+        }
     }
 
     private void handleMessage(Company company, JsonNode msg) throws Exception {
@@ -727,7 +776,10 @@ public class BotEngine {
 
         BotSessionEntity session = opt.get();
 
-        if (waitingFor == null || "NONE".equals(waitingFor)) {
+        // a running Wait timer is not affected by ordinary text
+        if (waitingFor == null
+                || "NONE".equals(waitingFor)
+                || "DELAY".equals(waitingFor)) {
             return;
         }
 
@@ -1061,6 +1113,11 @@ public class BotEngine {
             String startId
     ) throws Exception {
 
+        // cancels any older timer for this customer
+        session.setWaitingFor("NONE");
+        session.setResumeAt(null);
+        session = sessionRepo.save(session);
+
         Map<String, String> vars = vars(session);
 
         String current = startId;
@@ -1156,6 +1213,52 @@ public class BotEngine {
                             current,
                             "out"
                     );
+                }
+
+                case "delay" -> {
+
+                    int count = Integer.parseInt(
+                            vars.getOrDefault("_delays", "0")
+                    ) + 1;
+
+                    if (count > MAX_DELAYS) {
+                        log.warn(
+                                "Too many Wait blocks executed. Flow={}",
+                                session.getFlowId()
+                        );
+                        current = null;
+                        break;
+                    }
+
+                    vars.put("_delays", String.valueOf(count));
+
+                    long seconds = delaySeconds(data);
+
+                    if (seconds <= 0) {
+                        current = nextEdge(graph, current, "out");
+                        break;
+                    }
+
+                    session.setResumeAt(
+                            LocalDateTime.now().plusSeconds(seconds)
+                    );
+
+                    park(
+                            session,
+                            vars,
+                            "DELAY",
+                            current
+                    );
+
+                    log.info(
+                            "Bot session waiting {} seconds. Flow={}, node={}, phone={}",
+                            seconds,
+                            session.getFlowId(),
+                            current,
+                            to
+                    );
+
+                    return;
                 }
 
                 case "image" -> {
@@ -1437,6 +1540,17 @@ public class BotEngine {
         );
     }
 
+    private long delaySeconds(JsonNode data) {
+
+        long duration = data.path("duration").asLong(0);
+
+        return switch (str(data, "unit")) {
+            case "minutes" -> duration * 60;
+            case "hours" -> duration * 3600;
+            default -> duration;
+        };
+    }
+
     private boolean test(
             JsonNode data,
             Map<String, String> vars
@@ -1573,6 +1687,10 @@ public class BotEngine {
 
         putVars(session, vars);
 
+        if (!"DELAY".equals(waitingFor)) {
+            session.setResumeAt(null);
+        }
+
         session.setWaitingFor(waitingFor);
         session.setCurrentNodeId(nodeId);
 
@@ -1583,6 +1701,7 @@ public class BotEngine {
 
         session.setWaitingFor("NONE");
         session.setCurrentNodeId(null);
+        session.setResumeAt(null);
 
         sessionRepo.save(session);
     }

@@ -39,6 +39,9 @@ public class BotSessionEntity {
 
     private LocalDateTime updatedAt;
 
+    @Column(name = "resume_at")
+    private LocalDateTime resumeAt;
+
     @PrePersist
     @PreUpdate
     public void touch() {
