@@ -894,6 +894,33 @@
     cursor: pointer;
 }
 
+.bb-edge-tools {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    pointer-events: all;
+    font-size: 11px;
+    font-weight: 700;
+    color: #334155;
+}
+
+.bb-edge-tools button {
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 1px solid #fecaca;
+    border-radius: 50%;
+    background: #ffffff;
+    color: #b91c1c;
+    font-size: 10px;
+    cursor: pointer;
+}
+
+.bb-edge-tools button:hover {
+    background: #fee2e2;
+}
+
 .bb-icon-add {
     background: #ecfdf5;
     color: #047857;
