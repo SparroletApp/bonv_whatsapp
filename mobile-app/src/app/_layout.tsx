@@ -49,32 +49,32 @@ export default function RootLayout() {
   }, []);
 
   useEffect(() => {
-    if (!loggedIn) {
-      setUnreadCount(0);
-      return;
+  if (!loggedIn) {
+    setUnreadCount(0);
+    return;
+  }
+
+  const unsubscribe = onUnreadChange(setUnreadCount);
+  let stopped = false;
+  let timer: ReturnType<typeof setTimeout>;
+
+  const poll = async () => {
+    // The Inbox tab already fetches every second, and the app needn't poll in the background
+    if (!onInbox && AppState.currentState !== "background") {
+      await inboxService
+        .conversations()
+        .catch((e) => console.log("Unread check failed", e?.message));
     }
+    if (!stopped) timer = setTimeout(poll, 1000);
+  };
+  poll();
 
-    const onInbox = usePathname() === "/inbox";
-
-    const unsubscribe = onUnreadChange(setUnreadCount);
-    let stopped = false;
-    let timer: ReturnType<typeof setTimeout>;
-
-    const poll = async () => {
-      // The Inbox tab already fetches every second, and the app needn't poll in the background
-      if (!onInbox && AppState.currentState !== "background") {
-        await inboxService.conversations().catch((e) => console.log("Unread check failed", e?.message));
-      }
-      if (!stopped) timer = setTimeout(poll, 1000);
-    };
-    poll();
-
-    return () => {
-      stopped = true;
-      clearTimeout(timer);
-      unsubscribe();
-    };
-  }, [loggedIn, onInbox]);
+  return () => {
+    stopped = true;
+    clearTimeout(timer);
+    unsubscribe();
+  };
+}, [loggedIn, onInbox]);
 
   useEffect(() => {
     if (loggedIn !== null) {

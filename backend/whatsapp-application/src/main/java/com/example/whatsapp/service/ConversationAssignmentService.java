@@ -276,7 +276,29 @@ public class ConversationAssignmentService {
 
     @Transactional(readOnly = true)
     public boolean canReceiveCall(UserEntity user, Long companyId, String phone) {
+        ConversationAssignment assignment =
+                repo.findByCompany_IdAndPhone(companyId, phone).orElse(null);
 
+        return isRecipient(user, companyId, assignment);
+    }
+
+    /** Everyone who should get the notification or call for this customer. */
+    @Transactional(readOnly = true)
+    public List<UserEntity> recipients(Long companyId, String phone) {
+        ConversationAssignment assignment =
+                repo.findByCompany_IdAndPhone(companyId, phone).orElse(null);
+
+        return userRepo.findByCompany_Id(companyId)
+                .stream()
+                .filter(user -> isRecipient(user, companyId, assignment))
+                .toList();
+    }
+
+    private boolean isRecipient(
+            UserEntity user,
+            Long companyId,
+            ConversationAssignment assignment
+    ) {
         if (user == null
                 || user.getCompany() == null
                 || !companyId.equals(user.getCompany().getId())
@@ -284,8 +306,9 @@ public class ConversationAssignmentService {
             return false;
         }
 
-        return repo.findByCompany_IdAndPhone(companyId, phone)
-                .map(a -> a.getAssignedTo() == null || isAssignedToUser(a, user))
-                .orElse(true);
+        return Roles.isManager(user)                       // manager: always
+                || assignment == null
+                || assignment.getAssignedTo() == null      // unassigned: all staff
+                || isAssignedToUser(assignment, user);     // assigned: that staff
     }
 }
