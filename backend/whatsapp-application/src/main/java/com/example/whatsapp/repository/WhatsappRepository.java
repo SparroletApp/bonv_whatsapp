@@ -98,7 +98,7 @@ public interface WhatsappRepository extends JpaRepository<WhatsappEntity, Long> 
     @Transactional
     @Modifying(clearAutomatically = true)
     @Query("update WhatsappEntity m set m.status = 'CANCELLED' " +
-            "where m.campaignId = :id and m.status = 'PENDING'")
+            "where m.campaignId = :id and m.status in ('PENDING', 'SCHEDULED')")
     void markCancelled(@Param("id") Long id);
 
 
@@ -144,4 +144,10 @@ public interface WhatsappRepository extends JpaRepository<WhatsappEntity, Long> 
                               @Param("phone") String phone);
 
     Optional<WhatsappEntity> findFirstByCompany_IdAndMediaId(Long companyId, String mediaId);
+    @Transactional
+    @Modifying(clearAutomatically = true)
+    @Query("update WhatsappEntity m set m.status = 'PENDING' " +
+            "where m.campaignId = :id and m.status = 'SCHEDULED'")
+    int markPending(@Param("id") Long id);
+
 }
