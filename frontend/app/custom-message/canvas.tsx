@@ -1689,6 +1689,22 @@ function Editor({
                     onDrop={onDrop}
                     onDragOver={onDragOver}
                 >
+
+                    <details className="bb-info-card" open>
+                        <summary>ⓘ If a customer types instead of tapping</summary>
+
+                        <p>
+                            <strong>After a template:</strong> only a button tap continues
+                            this flow.
+                        </p>
+                        <p>
+                            <strong>Keyword match:</strong> if the typed message matches an
+                            active keyword bot, that bot starts.
+                        </p>
+                        <p>
+                            <strong>No match:</strong> no automatic reply is sent.
+                        </p>
+                    </details>
                     <ReactFlow
                         nodes={nodes}
                         edges={edges}
