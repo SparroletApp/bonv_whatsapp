@@ -122,9 +122,32 @@ const EXTENSIONS: Record<string, string> = {
     "text/csv": "csv",
 };
 
+type UnreadListener = (count: number) => void;
+const unreadListeners = new Set<UnreadListener>();
+
+export function onUnreadChange(listener: UnreadListener) {
+    unreadListeners.add(listener);
+    return () => {
+        unreadListeners.delete(listener);
+    };
+}
+
 const inboxService = {
-    conversations: async () =>
-        api.get<Conversation[]>("/inbox/conversations", { params: await companyParams() }),
+        conversations: async () => {
+        const response = await api.get<Conversation[]>("/inbox/conversations", {
+            params: await companyParams(),
+        });
+
+        let data: any = response;
+        while (data && !Array.isArray(data) && data.data !== undefined) data = data.data;
+
+        if (Array.isArray(data)) {
+            const count = data.filter((c: Conversation) => c.unreadCount > 0).length;
+            unreadListeners.forEach((listener) => listener(count));
+        }
+
+        return response;
+    },
 
     messages: async (phone: string) =>
         api.get<InboxMessage[]>(`${conversationUrl(phone)}/messages`, {

@@ -14,7 +14,7 @@ export default function CallRoute() {
     );
 
     return (
-        <SafeAreaView style={{ flex: 1, backgroundColor: "#0b806b" }} edges={["top"]}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: "#064e45" }} edges={["top"]}>
             <Calls />
         </SafeAreaView>
     );

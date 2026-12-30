@@ -715,13 +715,6 @@ public class BotEngine {
                     flow.getId(),
                     current
             );
-
-            sendText(
-                    company,
-                    from,
-                    "Please select one of the available options."
-            );
-
             return;
         }
 
@@ -845,14 +838,6 @@ public class BotEngine {
                         session,
                         from,
                         next
-                );
-
-            } else {
-
-                sendText(
-                        company,
-                        from,
-                        "Please select one of the available options."
                 );
             }
 
