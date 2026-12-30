@@ -9,14 +9,11 @@ import {
     MiniMap,
     Handle,
     Position,
+    reconnectEdge,
     addEdge,
     useNodesState,
     useEdgesState,
     useReactFlow,
-    BaseEdge,
-    EdgeLabelRenderer,
-    getBezierPath,
-    type EdgeProps,
     type Connection,
     type Edge,
     type Node,
@@ -983,57 +980,6 @@ function InputNode({ id, data }: NodeProps) {
 //     );
 // }
 
-function DeletableEdge({
-    id,
-    sourceX,
-    sourceY,
-    targetX,
-    targetY,
-    sourcePosition,
-    targetPosition,
-    style,
-    label,
-}: EdgeProps) {
-    const { deleteElements } = useReactFlow();
-
-    const [path, labelX, labelY] = getBezierPath({
-        sourceX,
-        sourceY,
-        targetX,
-        targetY,
-        sourcePosition,
-        targetPosition,
-    });
-
-    return (
-        <>
-            <BaseEdge id={id} path={path} style={style} />
-
-            <EdgeLabelRenderer>
-                <div
-                    className="bb-edge-tools nodrag nopan"
-                    style={{
-                        transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
-                    }}
-                >
-                    {label && <span>{label}</span>}
-
-                    <button
-                        type="button"
-                        title="Disconnect"
-                        onClick={() => deleteElements({ edges: [{ id }] })}
-                    >
-                        ✕
-                    </button>
-                </div>
-            </EdgeLabelRenderer>
-        </>
-    );
-}
-
-const edgeTypes = {
-    default: DeletableEdge,
-};
 
 const nodeTypes = {
     template: TemplateNode,
@@ -1492,7 +1438,17 @@ function Editor({
         const sourceNode = nodes.find((n) => n.id === connection.source);
 
         const handleId = connection.sourceHandle ?? "out";
+        const existing = edges.find(
+            (e) =>
+                e.source === connection.source &&
+                e.target === connection.target &&
+                (e.sourceHandle ?? "out") === handleId
+        );
 
+        if (existing) {
+            setEdges((current) => current.filter((e) => e.id !== existing.id));
+            return;
+        }
         if (
             sourceNode?.type === "template" &&
             !handlesOf(sourceNode as any).includes(handleId)
@@ -1525,6 +1481,42 @@ function Editor({
                             (edge.sourceHandle ?? "out") === handleId
                         )
                 )
+            )
+        );
+    };
+
+    const reconnected = useRef(false);
+
+    const onReconnectStart = () => {
+        reconnected.current = false;
+    };
+
+    const onReconnect = (oldEdge: Edge, connection: Connection) => {
+        reconnected.current = true;
+        setEdges((current) => reconnectEdge(oldEdge, connection, current));
+    };
+
+    const onReconnectEnd = (_: unknown, edge: Edge) => {
+        if (!reconnected.current) {
+            setEdges((current) => current.filter((e) => e.id !== edge.id));
+        }
+    };
+
+    const onDotClick = (event: React.MouseEvent) => {
+        const dot = (event.target as HTMLElement).closest<HTMLElement>(
+            ".react-flow__handle"
+        );
+        if (!dot) return;
+
+        const nodeId = dot.dataset.nodeid;
+        const handleId = dot.dataset.handleid ?? "out";
+        const isSource = dot.classList.contains("source");
+
+        setEdges((current) =>
+            current.filter((e) =>
+                isSource
+                    ? !(e.source === nodeId && (e.sourceHandle ?? "out") === handleId)
+                    : e.target !== nodeId
             )
         );
     };
@@ -1703,8 +1695,11 @@ function Editor({
                         onNodesChange={onNodesChange}
                         onEdgesChange={onEdgesChange}
                         onConnect={onConnect}
+                        onReconnectStart={onReconnectStart}
+                        onReconnect={onReconnect}
+                        onReconnectEnd={onReconnectEnd}
+                        reconnectRadius={20}
                         nodeTypes={nodeTypes}
-                        edgeTypes={edgeTypes}
                         deleteKeyCode={["Backspace", "Delete"]}
                         fitView
                         fitViewOptions={{
