@@ -62,8 +62,8 @@ export default function Calls() {
             const session = await getSession();
             const chat = list(await inboxService.conversations()).find((c) => lastTen(c.phone) === lastTen(item.phone));
 
-            if (session.role !== "MANAGER" && !chat?.assignedToMe) {
-                return Alert.alert("Claim this chat before calling.");
+            if (session.role !== "MANAGER" && chat && chat.assignedToId != null && !chat.assignedToMe) {
+                return Alert.alert("This chat is assigned to another staff member.");
             }
 
             const expiry = String(chat?.windowExpiresAt ?? "");
@@ -71,7 +71,7 @@ export default function Calls() {
 
             await startCall({ phone: item.phone, name: item.name }, windowOpen);
         } catch (e: any) {
-            Alert.alert("Unable to call", e?.message || "Something went wrong.");
+            Alert.alert("Unable to call", e?.response?.data?.message || e?.message || "Something went wrong.");
         }
     };
 

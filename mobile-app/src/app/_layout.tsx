@@ -1,9 +1,11 @@
 import { Ionicons } from "@expo/vector-icons";
-import { DarkTheme, DefaultTheme, Tabs, ThemeProvider } from "expo-router";
+import { DarkTheme, DefaultTheme, Tabs, ThemeProvider, usePathname } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, View, useColorScheme } from "react-native";
+import { ActivityIndicator, AppState, View, useColorScheme } from "react-native";
+
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import inboxService, { onUnreadChange } from "../../lib/inboxservice";
 import IncomingCall from "../../lib/incomingcall";
 import { countUnseenMissed, onLogChange } from "../../lib/incominglog";
 import userService from "../../lib/userservice";
@@ -35,8 +37,9 @@ export default function RootLayout() {
   const insets = useSafeAreaInsets();
   const [loggedIn, setLoggedIn] = useState<boolean | null>(null);
   const [missedCount, setMissedCount] = useState(0);
-
+  const [unreadCount, setUnreadCount] = useState(0);
   const bottomSpace = insets.bottom + 12;
+  const onInbox = usePathname() === "/inbox";
 
   useEffect(() => {
     userService
@@ -44,6 +47,34 @@ export default function RootLayout() {
       .then(setLoggedIn)
       .catch(() => setLoggedIn(false));
   }, []);
+
+  useEffect(() => {
+    if (!loggedIn) {
+      setUnreadCount(0);
+      return;
+    }
+
+    const onInbox = usePathname() === "/inbox";
+
+    const unsubscribe = onUnreadChange(setUnreadCount);
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+
+    const poll = async () => {
+      // The Inbox tab already fetches every second, and the app needn't poll in the background
+      if (!onInbox && AppState.currentState !== "background") {
+        await inboxService.conversations().catch((e) => console.log("Unread check failed", e?.message));
+      }
+      if (!stopped) timer = setTimeout(poll, 1000);
+    };
+    poll();
+
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      unsubscribe();
+    };
+  }, [loggedIn, onInbox]);
 
   useEffect(() => {
     if (loggedIn !== null) {
@@ -103,7 +134,11 @@ export default function RootLayout() {
                 options={{
                   title: tab.title,
                   tabBarBadge:
-                    tab.name === "calls" && missedCount > 0 ? missedCount : undefined,
+                    tab.name === "calls" && missedCount > 0
+                      ? missedCount
+                      : tab.name === "inbox" && unreadCount > 0
+                        ? unreadCount
+                        : undefined,
                   tabBarBadgeStyle: { backgroundColor: "#EA3B4A", color: "#FFFFFF" },
                   tabBarIcon: ({ focused, size }) => (
                     <Ionicons

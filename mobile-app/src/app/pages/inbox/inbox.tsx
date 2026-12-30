@@ -116,6 +116,11 @@ const toTime = (value: string | number) => {
     return new Date(/Z$|[+-]\d{2}:\d{2}$/.test(value) ? value : `${value}Z`).getTime();
 };
 
+// Unread chats first, then newest message first
+const byUnreadThenLatest = (a: Conversation, b: Conversation) =>
+    Number(b.unreadCount > 0) - Number(a.unreadCount > 0) ||
+    (toTime(b.lastMessageAt) || 0) - (toTime(a.lastMessageAt) || 0);
+
 const clock = (value: string) => {
     const time = value ? toTime(value) : NaN;
     if (Number.isNaN(time)) return "";
@@ -245,7 +250,7 @@ function SpecialContent({ text }: { text: string }) {
         return <Text style={styles.muted}>{text.replace(/^\[|\]$/g, "")}</Text>;
     }
 
-       return (
+    return (
         <View style={styles.card}>
             <Text style={styles.cardTitle}>
                 {first === "[contact]" ? "👤 Contact" : "📍 Location"}
@@ -270,6 +275,7 @@ function SpecialContent({ text }: { text: string }) {
         </View>
     );
 }
+
 function MessageBubble({ m }: { m: InboxMessage }) {
     const outgoing = m.direction === "OUTBOUND";
     const type = (m.messageType?.toUpperCase() === "TEMPLATE" ? m.headerType : m.messageType)?.toUpperCase() ?? "";
@@ -298,6 +304,37 @@ function MessageBubble({ m }: { m: InboxMessage }) {
     );
 }
 
+function ConversationRow({ c, now, onPress }: { c: Conversation; now: number; onPress: () => void }) {
+    const unread = c.unreadCount > 0;
+    const left = remaining(c, now);
+    return (
+        <Pressable style={[styles.row, unread && styles.rowUnread]} onPress={onPress}>
+            <View style={styles.avatar}>
+                <Text style={styles.avatarText}>{initials(c.name)}</Text>
+            </View>
+            <View style={styles.flex}>
+                <View style={styles.between}>
+                    <Text style={[styles.name, unread && styles.nameUnread]} numberOfLines={1}>
+                        {c.name || c.phone}
+                    </Text>
+                    <Text style={[styles.muted, unread && styles.timeUnread]}>{clock(c.lastMessageAt)}</Text>
+                </View>
+                <View style={styles.between}>
+                    <Text style={[styles.previewText, unread && styles.previewUnread]} numberOfLines={1}>
+                        {c.lastDirection === "OUTBOUND" ? `${tick(c.lastMessageStatus)} ` : ""}
+                        {c.lastMessage || "No messages yet"}
+                    </Text>
+                    {unread ? <Text style={styles.badge}>{c.unreadCount}</Text> : null}
+                </View>
+                <Text style={styles.tag}>
+                    {left > 0 ? `${duration(left)} left` : "Window closed"}
+                    {" · "}
+                    {c.assignedToId == null ? "Unassigned" : c.assignedToMe ? "Assigned to you" : c.assignedToName}
+                </Text>
+            </View>
+        </Pressable>
+    );
+}
 
 function Chip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
     return (
@@ -325,6 +362,7 @@ function IconButton(props: {
         </Pressable>
     );
 }
+
 function Sheet({ visible, title, onClose, children }: {
     visible: boolean;
     title: string;
@@ -446,39 +484,65 @@ function Inbox() {
     useEffect(() => {
         initialize();
     }, [initialize]);
+
     useFocusEffect(
         useCallback(() => {
             if (status !== "ready") return;
-            const timer = setInterval(() => {
+            let stopped = false;
+            let timer: ReturnType<typeof setTimeout>;
+
+            // Fetch, wait for the response, then fetch again 1 second later
+            const poll = async () => {
                 setNow(Date.now());
-                loadConvs();
-                if (activePhone.current) loadMsgs(activePhone.current);
-            }, 5000);
-            return () => clearInterval(timer);
+                await Promise.all([
+                    loadConvs(),
+                    activePhone.current ? loadMsgs(activePhone.current) : Promise.resolve(),
+                ]);
+                if (!stopped) timer = setTimeout(poll, 1000);
+            };
+            poll();
+
+            return () => {
+                stopped = true;
+                clearTimeout(timer);
+            };
         }, [status, loadConvs, loadMsgs])
     );
+    // Mark the open chat as read, including messages that arrive while it is open
+    useEffect(() => {
+        if (!active) return;
+        const open = convs.find((c) => samePhone(c.phone, active.phone));
+        if (open && open.unreadCount > 0) {
+            inboxService
+                .markRead(open.phone)
+                .then(loadConvs)
+                .catch((e) => console.log("Unable to mark as read", errorText(e)));
+        }
+    }, [active, convs, loadConvs]);
 
     const current = convs.find((c) => samePhone(c.phone, active?.phone)) ?? active;
     const remainingMs = remaining(current, now);
     const windowOpen = remainingMs > 0;
     const isAssigned = current?.assignedToId != null;
-   const canWrite = isManager || !isAssigned || current?.assignedToMe === true;
+    const canWrite = isManager || !isAssigned || current?.assignedToMe === true;
     const canReply = windowOpen && canWrite;
     const activeContact = contacts.find((c) => samePhone(contactPhone(c), active?.phone));
 
     const query = search.trim().toLowerCase();
-    const visibleConvs = convs.filter((c) => {
-        if (!(c.name || "").toLowerCase().includes(query) && !(c.phone || "").includes(query)) return false;
-        if (filter === "UNREAD" && c.unreadCount <= 0) return false;
-        if (filter === "CLOSED" && remaining(c, now) > 0) return false;
-        if (filter === "UNASSIGNED" && c.assignedToId != null) return false;
-        if (categoryId !== null) {
-            return contacts.some(
-                (contact) => samePhone(contactPhone(contact), c.phone) && contactCategoryIds(contact).includes(categoryId)
-            );
-        }
-        return true;
-    });
+    const visibleConvs = convs
+        .filter((c) => {
+            if (!(c.name || "").toLowerCase().includes(query) && !(c.phone || "").includes(query)) return false;
+            if (filter === "UNREAD" && c.unreadCount <= 0) return false;
+            if (filter === "CLOSED" && remaining(c, now) > 0) return false;
+            if (filter === "UNASSIGNED" && c.assignedToId != null) return false;
+            if (categoryId !== null) {
+                return contacts.some(
+                    (contact) => samePhone(contactPhone(contact), c.phone) && contactCategoryIds(contact).includes(categoryId)
+                );
+            }
+            return true;
+        })
+        .sort(byUnreadThenLatest);
 
     const visibleContacts = contacts
         .filter((c) => `${contactName(c)} ${contactPhone(c)}`.toLowerCase().includes(contactSearch.trim().toLowerCase()))
@@ -493,13 +557,6 @@ function Inbox() {
         setError("");
         setNow(Date.now());
         await loadMsgs(c.phone);
-        if (c.unreadCount > 0) {
-            try {
-                await inboxService.markRead(c.phone);
-                await loadConvs();
-            } catch {
-            }
-        }
     };
 
     const closeChat = async () => {
@@ -526,6 +583,7 @@ function Inbox() {
             } as unknown as Conversation)
         );
     };
+
     const run = async (action: () => Promise<unknown>) => {
         const phone = activePhone.current;
         try {
@@ -778,31 +836,7 @@ function Inbox() {
                 keyExtractor={(c) => c.phone}
                 contentContainerStyle={styles.list}
                 ListEmptyComponent={<Text style={styles.empty}>No conversations found</Text>}
-                renderItem={({ item: c }) => (
-                    <Pressable style={styles.row} onPress={() => openChat(c)}>
-                        <View style={styles.avatar}>
-                            <Text style={styles.avatarText}>{initials(c.name)}</Text>
-                        </View>
-                        <View style={styles.flex}>
-                            <View style={styles.between}>
-                                <Text style={styles.name} numberOfLines={1}>{c.name || c.phone}</Text>
-                                <Text style={styles.muted}>{clock(c.lastMessageAt)}</Text>
-                            </View>
-                            <View style={styles.between}>
-                                <Text style={styles.previewText} numberOfLines={1}>
-                                    {c.lastDirection === "OUTBOUND" ? `${tick(c.lastMessageStatus)} ` : ""}
-                                    {c.lastMessage || "No messages yet"}
-                                </Text>
-                                {c.unreadCount > 0 ? <Text style={styles.badge}>{c.unreadCount}</Text> : null}
-                            </View>
-                            <Text style={styles.tag}>
-                                {remaining(c, now) > 0 ? `${duration(remaining(c, now))} left` : "Window closed"}
-                                {" · "}
-                                {c.assignedToId == null ? "Unassigned" : c.assignedToMe ? "Assigned to you" : c.assignedToName}
-                            </Text>
-                        </View>
-                    </Pressable>
-                )}
+                renderItem={({ item }) => <ConversationRow c={item} now={now} onPress={() => openChat(item)} />}
             />
 
             <Pressable
@@ -827,6 +861,7 @@ function Inbox() {
                 ))}
                 {visibleContacts.length === 0 ? <Text style={styles.empty}>No contacts found</Text> : null}
             </Sheet>
+
             <Modal visible={active !== null} animationType="slide" onRequestClose={closeChat} statusBarTranslucent>
                 <SafeAreaProvider>
                     <StatusBar style="light" />
