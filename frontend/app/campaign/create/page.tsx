@@ -39,7 +39,8 @@ const MEDIA_HEADERS = ["IMAGE", "VIDEO", "DOCUMENT"];
 
 export default function CampaignCreatePage() {
     const nav = useRouter();
-
+    const [sendLater, setSendLater] = useState(false);
+    const [scheduledAt, setScheduledAt] = useState("");
     const [name, setName] = useState("");
     const [categories, setCategories] = useState<
         (CategoryResponseDto & {
@@ -127,47 +128,47 @@ export default function CampaignCreatePage() {
         setTemplates(data);
     };
 
-    
-const loadCategories = async () => {
-    try {
-        const storedCompanyId = sessionStorage.getItem("companyId");
-        const companyId = Number(storedCompanyId);
 
-        if (
-            !storedCompanyId ||
-            !Number.isInteger(companyId) ||
-            companyId <= 0
-        ) {
-            setError("Company ID not found. Please login again.");
+    const loadCategories = async () => {
+        try {
+            const storedCompanyId = sessionStorage.getItem("companyId");
+            const companyId = Number(storedCompanyId);
+
+            if (
+                !storedCompanyId ||
+                !Number.isInteger(companyId) ||
+                companyId <= 0
+            ) {
+                setError("Company ID not found. Please login again.");
+                setCategories([]);
+                return;
+            }
+
+            const [categoryResponse, contacts] = await Promise.all([
+                categoryService.getCategoriesByCompanyId({ companyId }),
+                contactService.getContactsByCompanyId({ companyId })
+            ]);
+
+            const categoriesWithCount = categoryResponse.map((category) => {
+                const contactCount = contacts.filter((contact) =>
+                    contact.categoryIds?.includes(category.id)
+                ).length;
+
+                return {
+                    ...category,
+                    name: category.categoryName,
+                    contactCount
+                };
+            });
+
+            setCategories(categoriesWithCount);
+
+        } catch (error) {
+            console.error("Error loading campaign categories:", error);
             setCategories([]);
-            return;
+            setError(apiError(error));
         }
-
-        const [categoryResponse, contacts] = await Promise.all([
-            categoryService.getCategoriesByCompanyId({ companyId }),
-            contactService.getContactsByCompanyId({ companyId })
-        ]);
-
-        const categoriesWithCount = categoryResponse.map((category) => {
-            const contactCount = contacts.filter((contact) =>
-                contact.categoryIds?.includes(category.id)
-            ).length;
-
-            return {
-                ...category,
-                name: category.categoryName,
-                contactCount
-            };
-        });
-
-        setCategories(categoriesWithCount);
-
-    } catch (error) {
-        console.error("Error loading campaign categories:", error);
-        setCategories([]);
-        setError(apiError(error));
-    }
-};
+    };
 
 
     const refreshFromMeta = async (silent = false) => {
@@ -198,7 +199,7 @@ const loadCategories = async () => {
         loadCategories();
         refreshFromMeta(true);
     }, []);
-    
+
     useEffect(() => {
         if (
             templateId !== "" &&
@@ -308,7 +309,10 @@ const loadCategories = async () => {
             setError("Company ID not found in session. Please login again.");
             return;
         }
-
+        if (sendLater && (!scheduledAt || new Date(scheduledAt) <= new Date())) {
+            setError("Please choose a future date and time.");
+            return;
+        }
         setLaunching(true);
 
         try {
@@ -322,6 +326,7 @@ const loadCategories = async () => {
                         : m.kind
                 ),
                 companyId: companyId,
+                scheduledAt: sendLater ? new Date(scheduledAt).toISOString() : null,
             });
 
             nav.push(CAMPAIGNS_PAGE);
@@ -468,6 +473,25 @@ const loadCategories = async () => {
 
                                 <small>{name.length}/100</small>
                             </div>
+                        </div>
+                        <div className="cc-field cc-schedule">
+                            <label className="cc-schedule-toggle">
+                                <input
+                                    type="checkbox"
+                                    checked={sendLater}
+                                    onChange={(e) => setSendLater(e.target.checked)}
+                                />
+                                Schedule for later
+                            </label>
+
+                            {sendLater && (
+                                <input
+                                    type="datetime-local"
+                                    aria-label="Scheduled date and time"
+                                    value={scheduledAt}
+                                    onChange={(e) => setScheduledAt(e.target.value)}
+                                />
+                            )}
                         </div>
                     </section>
                     <section className="cc-card">
@@ -1250,18 +1274,19 @@ const loadCategories = async () => {
                                 selected.length === 0 ||
                                 !template ||
                                 !variablesReady ||
-                                (needsMedia && !mediaReady)
+                                (needsMedia && !mediaReady) ||
+                                (sendLater && !scheduledAt)
                             }
                             onClick={launch}
                         >
                             {launching ? (
                                 <>
                                     <span className="cc-loader" />
-                                    Launching campaign...
+                                    {sendLater ? "Scheduling campaign..." : "Launching campaign..."}
                                 </>
                             ) : (
                                 <>
-                                    Launch campaign
+                                    {sendLater ? "Schedule campaign" : "Launch campaign"}
                                     <i className="bi bi-arrow-right" />
                                 </>
                             )}
@@ -1269,7 +1294,9 @@ const loadCategories = async () => {
 
                         <p className="cc-launch-note">
                             <i className="bi bi-shield-lock" />
-                            Your campaign will start immediately after launch.
+                            {sendLater
+                                ? "Your campaign will start at the scheduled time."
+                                : "Your campaign will start immediately after launch."}
                         </p>
 
                     </div>

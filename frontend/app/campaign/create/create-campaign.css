@@ -19,6 +19,25 @@
     font-family: inherit;
 }
 
+.cc-schedule {
+    margin-top: 20px;
+}
+
+.cc-field .cc-schedule-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+}
+
+.cc-field .cc-schedule-toggle input {
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    margin: 0;
+    accent-color: var(--cc-primary);
+    cursor: pointer;
+}
 .cc-page * {
     box-sizing: border-box;
 }
