@@ -13,6 +13,10 @@ import {
     useNodesState,
     useEdgesState,
     useReactFlow,
+    BaseEdge,
+    EdgeLabelRenderer,
+    getBezierPath,
+    type EdgeProps,
     type Connection,
     type Edge,
     type Node,
@@ -938,7 +942,6 @@ function InputNode({ id, data }: NodeProps) {
 // function ConditionNode({ id, data }: NodeProps) {
 //     const d = data as unknown as ConditionData;
 //     const set = useSet(id);
-
 //     return (
 //         <Shell id={id} title="Condition" color="#475569" output={false}>
 //             <input
@@ -951,7 +954,6 @@ function InputNode({ id, data }: NodeProps) {
 //                     })
 //                 }
 //             />
-
 //             <select
 //                 className="nodrag"
 //                 value={d.operator ?? "equals"}
@@ -963,19 +965,16 @@ function InputNode({ id, data }: NodeProps) {
 //                 <option value="gt">greater than</option>
 //                 <option value="lt">less than</option>
 //             </select>
-
 //             <input
 //                 className="nodrag"
 //                 placeholder="value"
 //                 value={d.value ?? ""}
 //                 onChange={(e) => set({ value: e.target.value })}
 //             />
-
 //             <div className="bb-opt bb-true">
 //                 <span>✓ True</span>
 //                 <Handle type="source" position={Position.Right} id="true" />
 //             </div>
-
 //             <div className="bb-opt bb-false">
 //                 <span>✕ False</span>
 //                 <Handle type="source" position={Position.Right} id="false" />
@@ -983,6 +982,58 @@ function InputNode({ id, data }: NodeProps) {
 //         </Shell>
 //     );
 // }
+
+function DeletableEdge({
+    id,
+    sourceX,
+    sourceY,
+    targetX,
+    targetY,
+    sourcePosition,
+    targetPosition,
+    style,
+    label,
+}: EdgeProps) {
+    const { deleteElements } = useReactFlow();
+
+    const [path, labelX, labelY] = getBezierPath({
+        sourceX,
+        sourceY,
+        targetX,
+        targetY,
+        sourcePosition,
+        targetPosition,
+    });
+
+    return (
+        <>
+            <BaseEdge id={id} path={path} style={style} />
+
+            <EdgeLabelRenderer>
+                <div
+                    className="bb-edge-tools nodrag nopan"
+                    style={{
+                        transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
+                    }}
+                >
+                    {label && <span>{label}</span>}
+
+                    <button
+                        type="button"
+                        title="Disconnect"
+                        onClick={() => deleteElements({ edges: [{ id }] })}
+                    >
+                        ✕
+                    </button>
+                </div>
+            </EdgeLabelRenderer>
+        </>
+    );
+}
+
+const edgeTypes = {
+    default: DeletableEdge,
+};
 
 const nodeTypes = {
     template: TemplateNode,
@@ -1653,6 +1704,7 @@ function Editor({
                         onEdgesChange={onEdgesChange}
                         onConnect={onConnect}
                         nodeTypes={nodeTypes}
+                        edgeTypes={edgeTypes}
                         deleteKeyCode={["Backspace", "Delete"]}
                         fitView
                         fitViewOptions={{
