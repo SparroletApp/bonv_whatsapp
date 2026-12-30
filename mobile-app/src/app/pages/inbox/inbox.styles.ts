@@ -78,9 +78,9 @@ export const styles = StyleSheet.create({
     errorBanner: { padding: 8, textAlign: "center", color: COLORS.error, backgroundColor: COLORS.errorLight },
 
     rowUnread: {
-        backgroundColor: "#E7F6EC",
+        backgroundColor: "#e4f1eb",
         borderLeftWidth: 4,
-        borderLeftColor: "#25D366",
+        borderLeftColor: "#064e45",
     },
     nameUnread: {
         fontWeight: "800",
@@ -92,7 +92,7 @@ export const styles = StyleSheet.create({
     },
     timeUnread: {
         fontWeight: "700",
-        color: "#128C4A",
+        color: "#e4f1eb",
     },
     fab: {
         position: "absolute",
@@ -103,7 +103,7 @@ export const styles = StyleSheet.create({
         borderRadius: 16,
         alignItems: "center",
         justifyContent: "center",
-        backgroundColor: "#0b806b",
+        backgroundColor: "#e4f1eb",
         elevation: 6,
         color: "#ffff",
         shadowColor: "#ffffff",
