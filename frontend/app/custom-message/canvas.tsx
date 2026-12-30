@@ -73,6 +73,11 @@ interface KeywordData {
     matchType: string;
 }
 
+interface DelayData {
+    duration: number | "";
+    unit: string;
+}
+
 export interface FlowInitial {
     name: string;
     active: boolean;
@@ -324,6 +329,41 @@ function TextNode({ id, data }: NodeProps) {
                 value={d.text ?? ""}
                 onChange={(e) => set({ text: e.target.value })}
             />
+        </Shell>
+    );
+}
+
+function DelayNode({ id, data }: NodeProps) {
+    const d = data as unknown as DelayData;
+    const set = useSet(id);
+
+    return (
+        <Shell id={id} title="Wait" color="#0f766e">
+            <div className="bb-row">
+                <input
+                    className="nodrag"
+                    type="number"
+                    min={1}
+                    value={d.duration ?? ""}
+                    onChange={(e) =>
+                        set({
+                            duration: e.target.value === "" ? "" : Number(e.target.value),
+                        })
+                    }
+                />
+
+                <select
+                    className="nodrag"
+                    value={d.unit ?? "seconds"}
+                    onChange={(e) => set({ unit: e.target.value })}
+                >
+                    <option value="seconds">Seconds</option>
+                    <option value="minutes">Minutes</option>
+                    <option value="hours">Hours</option>
+                </select>
+            </div>
+
+            <small>The next block runs after this time.</small>
         </Shell>
     );
 }
@@ -894,7 +934,7 @@ const nodeTypes = {
     quickReply: QuickReplyNode,
     list: ListNode,
     input: InputNode,
-    condition: ConditionNode,
+    delay: DelayNode,
 };
 
 const PALETTE: {
@@ -945,6 +985,12 @@ const PALETTE: {
             hint: "Collect customer information",
             group: "Inputs",
         },
+        {
+            type: "delay",
+            label: "Wait",
+            hint: "Pause before the next message",
+            group: "Timing",
+        },
     ];
 
 function defaultData(type: string): Record<string, unknown> {
@@ -980,8 +1026,8 @@ function defaultData(type: string): Record<string, unknown> {
         case "input":
             return { question: "", variable: "name", inputType: "text" };
 
-        case "condition":
-            return { variable: "", operator: "equals", value: "" };
+        case "delay":
+            return { duration: 10, unit: "seconds" };
 
         default:
             return {};
@@ -1394,7 +1440,23 @@ function Editor({
         }
 
         const graph = serialise(nodes, edges);
+        const badWait = graph.nodes.some((n) => {
+            if (n.type !== "delay") return false;
 
+            const { duration, unit } = n.data as unknown as DelayData;
+            const multiplier = unit === "hours" ? 3600 : unit === "minutes" ? 60 : 1;
+
+            return (
+                !Number.isInteger(duration) ||
+                Number(duration) < 1 ||
+                Number(duration) * multiplier > 23 * 3600
+            );
+        });
+
+        if (badWait) {
+            setLocalError("Each Wait block needs a whole number, up to 23 hours.");
+            return;
+        }
         const tplNode = graph.nodes.find((n) => n.type === "template");
         const kwNode = graph.nodes.find((n) => n.type === "keyword");
 
