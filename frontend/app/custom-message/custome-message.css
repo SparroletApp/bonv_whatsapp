@@ -870,6 +870,14 @@
     font-weight: 700;
 }
 
+.bb-canvas .react-flow__node-input {
+    width: auto;
+    padding: 0;
+    border: none;
+    background: transparent;
+    box-shadow: none;
+    text-align: left;
+}
 .bb-mini {
     height: 29px;
     flex-shrink: 0;
