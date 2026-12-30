@@ -953,7 +953,7 @@
     top: 12px;
     left: 12px;
     z-index: 5;
-
+    cursor: pointer;
     box-sizing: border-box;
     padding: 10px 12px;
     background: #ffffff;
@@ -973,7 +973,7 @@
 }
 
 .bb-info-card p {
-    margin: 8px 0 0;
+    margin: 3px 0 0;
 }
 
 .bb-mini {

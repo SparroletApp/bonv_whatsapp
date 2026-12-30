@@ -1401,7 +1401,7 @@ function Editor({
         nodes.some((n) => n.type === "template" || n.type === "keyword");
 
     const TRIGGER_LIMIT_MESSAGE =
-        "A bot can have only one trigger. Remove the existing one (✕) first.";
+        "If a customer types a message instead of tapping a template button, this flow won't continue. A matching keyword bot will start; otherwise no reply is sent.";
 
     const addNode = (type: string, position: { x: number; y: number }) => {
         if (type === "keyword" && hasTrigger()) {
@@ -1690,7 +1690,7 @@ function Editor({
                     onDragOver={onDragOver}
                 >
 
-                    <details className="bb-info-card" open>
+                    {/* <details className="bb-info-card" open>
                         <div className="summary-did">
                             <summary>ⓘ If a customer types instead of tapping</summary>
                         </div>
@@ -1704,7 +1704,7 @@ function Editor({
                                 active keyword bot, that bot starts.
                             </p>
                         </div>
-                    </details>
+                    </details> */}
                     <ReactFlow
                         nodes={nodes}
                         edges={edges}
