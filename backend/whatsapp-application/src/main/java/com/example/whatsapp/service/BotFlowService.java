@@ -41,8 +41,11 @@ public class BotFlowService {
             "quickReply",
             "list",
             "input",
-            "condition"
+            "condition",
+            "delay"
     );
+
+    private static final long MAX_WAIT_SECONDS = 23 * 60 * 60;
 
     private static final Set<String> INPUT_TYPES =
             Set.of("text", "number", "email", "phone");
@@ -422,6 +425,8 @@ public class BotFlowService {
                     }
                 }
 
+                case "delay" -> validateDelay(data);
+
                 default -> throw new IllegalArgumentException("Unsupported node type: " + type);
             }
         }
@@ -430,6 +435,27 @@ public class BotFlowService {
             if (!ids.contains(str(edge, "source")) || !ids.contains(str(edge, "target"))) {
                 throw new IllegalArgumentException("A connection points to a node that does not exist");
             }
+        }
+    }
+
+
+    private void validateDelay(JsonNode data) {
+
+        JsonNode duration = data.path("duration");
+
+        if (!duration.isIntegralNumber() || duration.asLong() < 1) {
+            throw new IllegalArgumentException("Wait time must be a whole number, at least 1");
+        }
+
+        long multiplier = switch (str(data, "unit")) {
+            case "seconds" -> 1;
+            case "minutes" -> 60;
+            case "hours" -> 3600;
+            default -> throw new IllegalArgumentException("Unsupported wait unit");
+        };
+
+        if (duration.asLong() > MAX_WAIT_SECONDS / multiplier) {
+            throw new IllegalArgumentException("Wait time can be at most 23 hours");
         }
     }
 
