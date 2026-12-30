@@ -976,8 +976,6 @@ export default function InboxPage() {
     useEffect(() => {
         let cancelled = false;
 
-        let interval: ReturnType<typeof setInterval> | null = null;
-
         const initializeInbox = async () => {
             const role = (sessionStorage.getItem("role") || "")
                 .trim()
@@ -987,47 +985,46 @@ export default function InboxPage() {
 
             const connected = await checkWhatsAppConnection();
 
-            if (cancelled || !connected) {
-                return;
-            }
+            if (cancelled || !connected) return;
 
             await Promise.all([
                 loadConvs(),
                 loadCategoriesAndContacts(),
                 loadStaff(),
             ]);
-
-            if (cancelled) return;
-
-            interval = setInterval(() => {
-                loadConvs();
-            }, 5000);
         };
 
         initializeInbox();
 
         return () => {
             cancelled = true;
-
-            if (interval) {
-                clearInterval(interval);
-            }
         };
     }, []);
 
     useEffect(() => {
-        if (!active?.phone) return;
+        if (!whatsappConnected) return;
 
-        activePhoneRef.current = active.phone;
+        let stopped = false;
+        let timer: ReturnType<typeof setTimeout>;
 
-        loadMsgs(active.phone);
+        const poll = async () => {
+            const phone = activePhoneRef.current;
 
-        const interval = setInterval(() => {
-            loadMsgs(active.phone);
-        }, 5000);
+            await Promise.all([
+                loadConvs(),
+                phone ? loadMsgs(phone) : Promise.resolve(),
+            ]);
 
-        return () => clearInterval(interval);
-    }, [active?.phone]);
+            if (!stopped) timer = setTimeout(poll, 1000);
+        };
+
+        poll();
+
+        return () => {
+            stopped = true;
+            clearTimeout(timer);
+        };
+    }, [whatsappConnected]);
 
 
     useEffect(() => {
