@@ -949,7 +949,8 @@
 }
 
 .bb-mini {
-    height: 29px;
+    padding: 7px;
+    margin-bottom: 7px;
     flex-shrink: 0;
     background: #fee2e2;
     color: #b91c1c;
