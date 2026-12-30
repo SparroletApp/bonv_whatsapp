@@ -216,14 +216,20 @@ function Contact() {
         void checkTmsConnection();
     }, [fetchContacts, checkTmsConnection]);
 
-    const filteredContacts =
+    const filteredContacts = (
         selectedCategoryId === null
             ? contacts
             : contacts.filter((contact) =>
                 contact.categoryIds?.some(
                     (id) => Number(id) === selectedCategoryId
                 )
-            );
+            )
+    ).sort((a, b) => {
+        return (
+            new Date(b.createdAt || 0).getTime() -
+            new Date(a.createdAt || 0).getTime()
+        );
+    });
 
     const totalPages = Math.ceil(filteredContacts.length / rowsPerPage);
 
