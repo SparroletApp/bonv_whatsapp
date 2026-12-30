@@ -326,7 +326,7 @@ export default function CampaignCreatePage() {
                         : m.kind
                 ),
                 companyId: companyId,
-                scheduledAt: sendLater ? new Date(scheduledAt).toISOString() : null,
+                scheduledAt: sendLater ? scheduledAt : null,
             });
 
             nav.push(CAMPAIGNS_PAGE);
