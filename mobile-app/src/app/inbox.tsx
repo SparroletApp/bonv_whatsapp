@@ -18,7 +18,7 @@ export default function InboxRoute() {
 
     return (
         <View style={{ flex: 1 }}>
-            <View style={{ height: insets.top, backgroundColor: "#0b806b" }} />
+            <View style={{ height: insets.top, backgroundColor: "#064e45" }} />
 
             <View style={{ flex: 1, marginTop: -insets.top }}>
                 <Inbox />
@@ -26,7 +26,7 @@ export default function InboxRoute() {
 
             <View
                 pointerEvents="none"
-                style={{ position: "absolute", top: 0, left: 0, right: 0, height: insets.top, backgroundColor: "#0b806b" }}
+                style={{ position: "absolute", top: 0, left: 0, right: 0, height: insets.top, backgroundColor: "#064e45" }}
             />
         </View>
     );

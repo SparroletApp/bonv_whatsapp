@@ -462,7 +462,7 @@ function Inbox() {
     const remainingMs = remaining(current, now);
     const windowOpen = remainingMs > 0;
     const isAssigned = current?.assignedToId != null;
-    const canWrite = isManager || current?.assignedToMe === true;
+   const canWrite = isManager || !isAssigned || current?.assignedToMe === true;
     const canReply = windowOpen && canWrite;
     const activeContact = contacts.find((c) => samePhone(contactPhone(c), active?.phone));
 

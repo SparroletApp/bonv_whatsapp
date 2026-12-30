@@ -115,10 +115,11 @@ public class ConversationAssignmentService {
 
         ConversationAssignment assignment =
                 repo.findByCompany_IdAndPhone(companyId, phone)
-                        .orElseThrow(() -> new ResponseStatusException(
-                                HttpStatus.FORBIDDEN,
-                                "Claim this conversation before replying"
-                        ));
+                        .orElse(null);
+
+        if (assignment == null || assignment.getAssignedTo() == null) {
+            return;
+        }
 
         if (!isAssignedToUser(assignment, user)) {
             throw new ResponseStatusException(

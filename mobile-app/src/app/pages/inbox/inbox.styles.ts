@@ -1,10 +1,10 @@
 import { StyleSheet } from "react-native";
 
 export const COLORS = {
-    primary: "#0b806b",
-    primaryLight: "#e3f2ef",
+    primary: "#064e45",
+    primaryLight: "#e7f3ed",
     outgoing: "#d5f0e9",
-    chat: "#f1f5f4",
+    chat: "#e7f3ed",
     white: "#ffffff",
     text: "#111827",
     muted: "#6b7280",
@@ -25,7 +25,7 @@ export const styles = StyleSheet.create({
     header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: COLORS.primary, padding: 16 },
     headerTitle: { fontSize: 20, fontWeight: "700", color: COLORS.white },
     headerSubtitle: { fontSize: 12, color: COLORS.primaryLight },
-    search: { margin: 12, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 24, backgroundColor: COLORS.chat, color: COLORS.text },
+    search: { margin: 12, paddingHorizontal: 16, paddingVertical: 13, borderRadius: 10, backgroundColor: COLORS.chat, color: COLORS.text },
     chips: { paddingHorizontal: 12, paddingBottom: 8, gap: 8 },
     wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginVertical: 12 },
     chip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 18, borderWidth: 1, borderColor: COLORS.border },
@@ -70,7 +70,7 @@ export const styles = StyleSheet.create({
     attachment: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, borderTopWidth: 1, borderTopColor: COLORS.border },
     thumbnail: { width: 44, height: 44, borderRadius: 6 },
     composer: { flexDirection: "row", alignItems: "center", padding: 6, borderTopWidth: 1, borderTopColor: COLORS.border },
-    input: { flex: 1, maxHeight: 150, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 22, backgroundColor: COLORS.chat, color: COLORS.text },
+    input: { flex: 1, maxHeight: 150, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 14, backgroundColor: COLORS.chat, color: COLORS.text },
     recording: { flex: 1, textAlign: "center", color: COLORS.error },
     iconButton: { padding: 8 },
     disabled: { opacity: 0.35 },
