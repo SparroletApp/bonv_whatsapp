@@ -345,7 +345,7 @@ function TextNode({ id, data }: NodeProps) {
                 className="nodrag nowheel"
                 rows={4}
                 maxLength={4096}
-                placeholder="Type your custom message. Use {{name}} for collected variables."
+                placeholder="Type your custom message"
                 value={d.text ?? ""}
                 onChange={(e) => set({ text: e.target.value })}
             />
@@ -907,7 +907,7 @@ function InputNode({ id, data }: NodeProps) {
                     />
 
                     <div className="bb-row">
-                        <input
+                        {/* <input
                             className="nodrag"
                             placeholder="variable"
                             value={f.variable}
@@ -916,7 +916,7 @@ function InputNode({ id, data }: NodeProps) {
                                     variable: e.target.value.replace(/[^a-zA-Z0-9_]/g, ""),
                                 })
                             }
-                        />
+                        /> */}
                         <select
                             className="nodrag"
                             value={f.inputType}
@@ -929,7 +929,7 @@ function InputNode({ id, data }: NodeProps) {
                         </select>
                     </div>
 
-                    <small>Use it later as {"{{" + (f.variable || "variable") + "}}"}</small>
+                    {/* <small>Use it later as {"{{" + (f.variable || "variable") + "}}"}</small> */}
                 </div>
             ))}
         </Shell>
@@ -1417,11 +1417,13 @@ function Editor({
                 id: uid(type),
                 type,
                 position,
-                data: defaultData(type),
+                data:
+                    type === "input"
+                        ? { fields: [{ ...fieldsOf({})[0], variable: nextVariable(current) }] }
+                        : defaultData(type),
             },
         ]);
     };
-
     const addTemplate = (t: TemplateResponse) => {
         if (hasTrigger()) {
             setLocalError(TRIGGER_LIMIT_MESSAGE);

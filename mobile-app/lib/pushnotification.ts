@@ -13,6 +13,7 @@ Notifications.setNotificationHandler({
     }),
 });
 
+
 export async function registerForCalls() {
     await Notifications.setNotificationChannelAsync("calls", {
         name: "Incoming calls",
