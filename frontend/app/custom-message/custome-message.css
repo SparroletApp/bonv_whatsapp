@@ -635,6 +635,7 @@
 .bb-canvas .react-flow__controls-button {
     width: 30px;
     height: 30px;
+    color: #043c35;
     background: #ffffff;
     border-bottom: 1px solid #e2e8f0;
 }
