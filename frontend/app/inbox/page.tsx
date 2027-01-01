@@ -529,7 +529,15 @@ export default function InboxPage() {
             setCheckingWhatsApp(false);
         }
     };
+    const displayName = (phone?: string, fallback?: string | null) => {
+        const keys = getPhoneKeys(phone);
 
+        const contact = allContacts.find((item) =>
+            getPhoneKeys(item.phone).some((key) => keys.includes(key))
+        );
+
+        return contact?.name?.trim() || fallback?.trim() || `+${normalizePhone(phone)}`;
+    };
     const findActiveContact = () => {
         if (!active?.phone) return null;
         const activePhoneKeys = getPhoneKeys(active.phone);
@@ -2357,14 +2365,14 @@ export default function InboxPage() {
                                                 }}
                                             >
                                                 <div className="wa-contact-avatar">
-                                                    {getInitials(c.name)}
+                                                   {getInitials(displayName(c.phone, c.name))}
                                                 </div>
 
                                                 <div className="wa-conversation-content">
 
                                                     <div className="wa-conversation-heading">
                                                         <strong>
-                                                            {c.name}
+                                                         {displayName(c.phone, c.name)}
                                                         </strong>
                                                     </div>
 
@@ -2498,12 +2506,12 @@ export default function InboxPage() {
 
                                     <div className="wa-chat-contact">
                                         <div className="wa-contact-avatar wa-header-avatar">
-                                            {getInitials(active.name)}
+                                            {getInitials(displayName(active.phone, active.name))}
                                         </div>
 
                                         <div className="wa-chat-contact-info">
                                             <strong>
-                                                {active.name || active.phone}
+                                                {displayName(active.phone, active.name)}
                                             </strong>
 
                                             <span>
@@ -2988,7 +2996,7 @@ export default function InboxPage() {
 
                                         <div>
                                             <strong>
-                                                {active.name || "Customer"}
+                                               {displayName(active.phone, active.name)}
                                             </strong>
 
                                             <span>+{active.phone}</span>
